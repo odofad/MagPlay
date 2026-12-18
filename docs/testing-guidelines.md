@@ -96,7 +96,7 @@ The fast suite must still fail on:
 
 ## 10. Hardware tests
 
-Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). If dora's graphics are emulated (PLAN §10), dora tests correctness only, and the graphics checks and the timing and CPU figures are taken on the ThinkPad and then the 705 G4. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
+Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). dora's VM has no GPU passthrough (PLAN §11), so dora tests correctness only; the real-GPU checks, smoothness by eye and the timing and CPU figures are taken on the ThinkPad and then the 705 G4. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
 
 **Before**
 - Build the named commit in release mode and record the sha256 of the binary.

@@ -17,7 +17,7 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 
 ## Subfolders (made when first used)
 
-- `prompts/` — instructions for a Claude Code session run on another machine (such as dora), started with one line: "Follow docs/prompts/<file>"
+- `prompts/` — instructions for a Claude Code session run on another machine (such as eagle), started with one line: "Follow docs/prompts/<file>"
 - `tests/` — hardware test reports, captures in `tests/assets/`
 - `audits/` — code audits and reviews
 

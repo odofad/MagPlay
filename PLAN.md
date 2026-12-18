@@ -76,7 +76,7 @@ Rust hosts can use `magplay-core` and `magplay-view` directly. Every other host 
 - Sound: `cpal` (ALSA on Linux, which reaches PipeWire through `pipewire-alsa`). Resampling to the device rate through FFmpeg's `swresample`.
 - Protocol: `serde` / `serde_json`.
 
-Keep the dependency list short, and justify each new crate in its commit message (as in Magvault's coding rulebook §11).
+Keep the dependency list short, and justify each new crate in its commit message (`docs/coding-rulebook.md` §11, which lists the crates and why).
 
 **Threads**
 - A demux and decode thread fills a bounded queue of decoded video frames and audio samples.
@@ -134,10 +134,10 @@ Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `b
 
 ## 5. Testing
 
-Follow Magvault's testing guidelines (`docs/testing-guidelines.md` in `odofad/magvault`), adapted to a player.
+Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a player).
 
 - **Fixtures made by script**, never committed binaries. A script makes short clips with FFmpeg's test sources:
-  - the frame number burnt into the picture;
+  - the frame number burnt into the picture, as text and as a machine-readable block code that the tests read;
   - each audio channel a different tone;
   - a white flash with a beep on every whole second, for checking picture and sound stay in step.
 
@@ -155,7 +155,7 @@ Follow Magvault's testing guidelines (`docs/testing-guidelines.md` in `odofad/ma
   - Wayland and X11;
   - a real Magvault proxy;
   - the timing targets in section 2.
-- `cargo fmt`, `cargo clippy -D warnings` and the tests must pass before each commit.
+- `tests/run.sh fast` (rustfmt, Clippy `-D warnings`, unit, headless and contract tests, the compliance measure) before each commit; `tests/run.sh full` (every fixture, the sync test, a release build) before each push.
 
 ## 6. Packaging
 
@@ -165,7 +165,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | Workspace, the fixture script, CI (fmt, clippy, tests), this plan's protocol as Rust types | `cargo test` passes on an empty core |
+| M0 | Workspace with shared lints, `rustfmt.toml` and `clippy.toml` (coding rulebook §1), the fixture script, `tests/run.sh fast\|full`, the compliance measure, CI, this plan's protocol as Rust types | `tests/run.sh full` passes on an empty core, every compliance count is zero |
 | M1 | Open and play video only, at the exact rate, in a `wgpu` window; `hello`, `open`, `play`, `pause`, `position`, `state`, `quit` | A fixture plays smoothly and `position` counts frames correctly |
 | M2 | Sound: the audio clock, channel list, mixing, mute, volume, meters; picture and sound in step | The flash and beep test passes |
 | M3 | Seek, step and the frame cache; shuttle forward; timecode and the overlay | The seek and step tests pass at every GOP, and the targets are met |
@@ -181,7 +181,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 
 ## 9. Working rules
 
-- House style follows Magvault's rulebooks (`odofad/magvault`, `docs/`): the coding rulebook (functions up to about 60 lines, files up to 800, no bool parameters, no global state, errors as values, every module tested), the commit rulebook (one logical change per commit, a subject line saying what changed, a body saying why) and the testing guidelines.
+- House style is Magvault's, adapted to a player, in MagPlay's own `docs/`: `design-philosophy.md`, `coding-rulebook.md`, `commit-rulebook.md`, `testing-guidelines.md`, with `glossary.md`, `formats.md` and `key-command-parity.md`. Where they and Magvault's differ, MagPlay's win for this repository; each difference says why.
 - Plain, short sentences in docs and messages. This plan is the record: when a decision is made, it is written here with its date.
 
 ## 10. Open points (for the owner)
@@ -189,7 +189,13 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 - **Reverse playback** at more than 1×: in version 1, or later.
 - **Name** of the binary and crates: `magplay`, as the repository.
 - **Mac and Windows:** not planned, but kept possible. Decide whether a Mac build is ever wanted before M5 freezes the packaging.
+- **Rust version for the PPA.** Launchpad builds with no network, so with Ubuntu's own `rustc`, not rustup. Magvault's minimum is 1.89 (it has no PPA build yet). `wgpu`, `winit` and `cpal` set their own minimums. Decide before M0 pins versions: build with the target LTS's packaged `rustc` (and pick crate versions it can build), or with a newer toolchain in the PPA. Magvault's Phase 9 PPA meets the same question.
+- **Hardware test machine.** The testing guidelines (§10) need a desktop with a GPU, Wayland and X11, and a sound device. Which machine, and is it a Magvault client (rafiki) or another?
+- **Log file.** The log goes to standard error (section 2, item 9), for the host to keep. When MagPlay is run by hand with no host, should it also keep its own daily log file, as Magvault does, or only standard error?
+- **`J` and `L` presses** (`docs/key-command-parity.md`): proposed, `L` from pause or reverse goes to 1×, then each press doubles to 8×; `J` from pause or forward goes to −1×. Confirm, or give the behaviour wanted.
+- **`Shift+←` / `Shift+→`, "one second":** proposed, the rate rounded to whole frames (24 at 23.976, 30 at 29.97, 60 at 59.94). The other choice is one timecode second (same frame label, one second on), which with drop-frame timecode differs by the dropped labels at a minute's edge. Confirm, or choose.
 
 ## 11. Decisions
 
 - **18 December 2026. Licence:** Apache License 2.0, Copyright 2026 Painted Dog TV (Pty) Ltd. The text is in `LICENSE`, the copyright line in `NOTICE`. FFmpeg is linked dynamically from the system, so FFmpeg's LGPL builds allow it.
+- **18 December 2026. House rules:** MagPlay has its own rulebooks and references in `docs/`, adapted from Magvault's (section 9). Additions to the plan from them: the block code in the fixtures' frame numbers (section 5), the fast and full suites (section 5), and the tooling and compliance measure in M0 (section 7). The compliance counts start and stay at zero.

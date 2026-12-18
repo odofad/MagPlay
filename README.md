@@ -39,9 +39,26 @@ host program                      magplay
 
 The full protocol is in [PLAN.md](PLAN.md), section 4.
 
+## Design principles
+
+From [docs/design-philosophy.md](docs/design-philosophy.md), which follows Magvault's:
+
+- **A player, not an editor.** It never writes the media it plays.
+- **The host decides** what plays. MagPlay reports what the person sees.
+- **Exact frames, at the exact rate.** Frame N is the frame shown.
+- **Every channel, never downmixed.**
+- **The protocol is a contract.** Within `magplay/1`, things are only added.
+- **Light by default**, **plain text** everywhere, **fail soft, never hang**.
+
 ## Building
 
-Not yet. The target is Ubuntu LTS, with FFmpeg's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback.
+Not yet. The target is Ubuntu LTS, with FFmpeg's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback. Rust edition 2021; the minimum Rust version is set in M0 (PLAN.md, open points).
+
+## Documentation
+
+- [PLAN.md](PLAN.md) — requirements, design, the protocol, milestones and decisions.
+- [docs/coding-rulebook.md](docs/coding-rulebook.md), [docs/commit-rulebook.md](docs/commit-rulebook.md), [docs/testing-guidelines.md](docs/testing-guidelines.md) — the house rules, adapted from Magvault's.
+- [docs/README.md](docs/README.md) — every other document.
 
 ## Licence
 

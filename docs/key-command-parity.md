@@ -12,8 +12,8 @@ A key whose command takes a value works the value out from the current state (fo
 | `J` | `rate` | proposed: from pause or forward, `-1`; further presses stay at `-1` until reverse above 1× is decided | **proposed** (PLAN §10) |
 | `→` | `step` | `frames: 1` | as PLAN |
 | `←` | `step` | `frames: -1` | as PLAN |
-| `Shift+→` | `step` | one second of frames forward | **open**: how many frames is one second at 23.976, 29.97 and 59.94 (PLAN §10) |
-| `Shift+←` | `step` | one second of frames back | **open**, as above |
+| `Shift+→` | `step` | proposed: the rate rounded to whole frames forward (24 at 23.976, 30 at 29.97, 60 at 59.94) | **proposed** (PLAN §10) |
+| `Shift+←` | `step` | proposed: the same number of frames back | **proposed** (PLAN §10) |
 | `F` | `window` | `fullscreen`: the opposite of now | as PLAN |
 | `M` | `audio` | `mute`: the opposite of now | as PLAN |
 | `O` | `overlay` | `on`: the opposite of now | as PLAN |

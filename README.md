@@ -1,0 +1,48 @@
+# MagPlay
+
+A light, frame-accurate video player for proxies, written in Rust. Other programs drive it.
+
+MagPlay opens a window, plays one clip at its exact frame rate with every audio channel, and lets the person scrub, step and shuttle through it. It does nothing else: no library, no playlists, no editing. The program that starts it decides what to play and when, and gets told what the person is looking at.
+
+It was made for the Logging screen of [Magvault](https://github.com/odofad/magvault), the camera-media archive, and is meant to be reused by Magvault's sister projects (the Library, and others listed in `project-scope-features.md` in `odofad/database`).
+
+**Status:** planned, not started. See [PLAN.md](PLAN.md).
+
+## What it does
+
+- Plays a clip at its **exact frame rate** (23.976, 25, 29.97, 50, 59.94…), with no conversion.
+- **Frame-accurate**: seek to a frame number and the picture shown is that frame. Step one frame forward or back.
+- **J / K / L shuttle**: forward at 1×, 2×, 4× and 8×, and reverse.
+- **Every audio channel**: shows a meter per channel and lets the person choose what they hear. For example, solo the lav on channel 2 of an interview.
+- **Timecode, frame number and time** in an overlay.
+- **Driven by another program** through one-line JSON messages on standard input and output (protocol `magplay/1`). Rust programs can also embed it as a library.
+- **Light**: a 320p proxy plays on one CPU core with room to spare. The picture is drawn on the GPU through `wgpu` (Vulkan, with a GL fallback).
+
+## What it is not
+
+- Not a media library, a playlist player or an editor. No in and out points, no exports. The calling program can build those.
+- Not a network client: it plays local files. A program that has its media elsewhere copies it locally first.
+- Never writes to the media it plays.
+
+## How a program uses it
+
+```text
+host program                      magplay
+  start `magplay` as a child ──►  {"event":"hello","protocol":"magplay/1",…}
+  {"cmd":"open","path":"/cache/A001.mp4","start_tc":"10:04:12:05"}
+                                  {"event":"opened","frames":1520,"fps":"25/1",…}
+  {"cmd":"play"}            ──►   {"event":"position","frame":12,"tc":"10:04:12:17",…}
+  {"cmd":"step","frames":-1}──►   {"event":"position","frame":11,…}
+  (the person presses `b` in the player window)
+                                  {"event":"key","key":"b"}
+```
+
+The full protocol is in [PLAN.md](PLAN.md), section 4.
+
+## Building
+
+Not yet. The target is Ubuntu LTS, with FFmpeg's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback.
+
+## Licence
+
+To be decided by the owner (PLAN.md, open points).

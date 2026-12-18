@@ -1,0 +1,192 @@
+# MagPlay plan
+
+Written 18 December 2026, when the repository was created. The owner decided on that day that Magvault's Logging screen needs a light playback window. It is to be written in Rust, using up-to-date graphics (Vulkan) and FFmpeg, and kept in its own repository so that Magvault's sister projects can use it too. This plan is the starting point for the agent that builds it.
+
+## 1. Goal
+
+A small player that another program starts, tells what to play, and listens to. One window, one clip at a time, frame-accurate, with every audio channel. A logger watching a clip should never wait for it and never wonder which frame they are on.
+
+**First user:** Magvault's Logging screen (Magvault PLAN, Phase 8). The logger moves through a mag's clips in a terminal UI, and MagPlay shows the selected clip beside it. The logger's keys work in both windows: keys pressed in MagPlay's window that it does not use are passed back to Magvault (section 4).
+
+**Later users:** the Library sister project (browsing, clip lists), and anything else that needs "show this clip, exactly".
+
+## 2. Requirements
+
+**Must, in version 1**
+1. **Play local files** that FFmpeg can decode. The main target is Magvault's proxies:
+   - 320p H.264 in MP4, at the source's exact frame rate (interlaced sources become progressive at the same frame count);
+   - every audio channel of the source kept, never downmixed; possibly in several audio streams (cameras often record 4 mono tracks);
+   - optional HQ proxies in HEVC, possibly 10-bit, shown as SDR.
+2. **Exact frame rate:** the clip's own rate, as a rational number (`30000/1001`). No conversion and no dropped or repeated frames when the machine keeps up.
+3. **Frame-accurate seek:** "go to frame N" shows frame N. Frame numbers count from 0 at the first video frame.
+4. **Step** ±1 frame, and ±N. Stepping back must feel instant: keep a cache of recently decoded frames.
+5. **Shuttle (J / K / L):** forward at 1×, 2×, 4× and 8×; pause; reverse at 1× (more if cheap). Sound plays at 1× forward only; at other speeds it is muted.
+6. **Audio:**
+   - every channel of every audio stream listed as one flat list (stream 0 channel 0, stream 0 channel 1, …);
+   - the host or the person chooses which channels are heard, how they map to left and right (default: all mixed to both sides, at equal level), the volume and mute;
+   - a level meter per channel in the overlay.
+7. **Overlay** (can be turned off):
+   - timecode;
+   - frame number and frame count;
+   - time;
+   - speed;
+   - a title the host sets;
+   - the channel meters.
+
+   Timecode comes from the file's timecode tag if it has one, else from `start_tc` given by the host, else none (frame and time only).
+8. **Window:** resizable, the picture always in its aspect ratio (letterboxed). Size and position are remembered between runs. Full screen on `F`. Wayland and X11.
+9. **Driven over standard input and output**: JSON Lines, protocol `magplay/1` (section 4). Standard error carries the log only.
+10. **Its own keys** in its window:
+    - `Space` play / pause;
+    - `J` `K` `L` shuttle;
+    - `←` `→` frame step;
+    - `Shift+←` `Shift+→` one second;
+    - `F` full screen;
+    - `M` mute;
+    - `O` overlay.
+
+    The host can turn any of them off.
+11. **Never writes** to the media it plays. Its own state (window place) goes in `$XDG_STATE_HOME/magplay/`.
+
+**Not in version 1**
+- Network sources and streaming: the host copies files locally first.
+- Playlists, in and out points, editing, exporting, subtitles, HDR tone mapping, colour management beyond the standard conversion, Mac and Windows builds (the design must not rule them out: `wgpu`, `winit` and `cpal` all run there).
+
+**Targets**
+
+| What | Target |
+|---|---|
+| Opening a 320p proxy | under 300 ms to the first frame |
+| Seek to any frame (local, 320p) | under 100 ms |
+| Step back one frame inside the cache | under 20 ms |
+| CPU while playing a 320p proxy | under 15 % of one core |
+
+## 3. Design
+
+**Parts (one Cargo workspace)**
+- `magplay-core` (library): opening, decoding, the frame cache, the clocks, audio mixing and the commands. No window. It can run headless, which tests use.
+- `magplay-view` (library): the window and drawing: `winit` + `wgpu`. YUV planes are uploaded as textures and converted to RGB in a shader (BT.601 / BT.709 from the stream's colour tags), so no CPU colour conversion.
+- `magplay` (binary): the protocol on stdin and stdout, putting the two together.
+
+Rust hosts can use `magplay-core` and `magplay-view` directly. Every other host uses the binary.
+
+**Libraries**
+- Decoding: FFmpeg through `ffmpeg-next`, linked against the system's FFmpeg. Check which FFmpeg versions the crate supports against what the target Ubuntu LTS ships.
+- Window: `winit`. Drawing: `wgpu` (Vulkan first, its GL backend as the fallback).
+- Sound: `cpal` (ALSA on Linux, which reaches PipeWire through `pipewire-alsa`). Resampling to the device rate through FFmpeg's `swresample`.
+- Protocol: `serde` / `serde_json`.
+
+Keep the dependency list short, and justify each new crate in its commit message (as in Magvault's coding rulebook §11).
+
+**Threads**
+- A demux and decode thread fills a bounded queue of decoded video frames and audio samples.
+- The audio thread (`cpal`'s callback) pulls samples, mixes the chosen channels, and **is the clock** while sound plays.
+- With sound muted, or at a speed other than 1×, a monotonic clock is the master instead.
+- The window thread shows the frame whose time has come against the master clock, and reads the window's keys.
+- The protocol thread reads stdin and writes stdout.
+
+The threads talk through channels, with no shared mutable state beyond them.
+
+**Seeking and stepping**
+- Seek: FFmpeg seeks to the keyframe at or before the target, then decodes forward, throwing frames away until the target frame. Frame N is identified by its presentation time, never by counting packets.
+- The frame cache keeps decoded frames around the current position: about 250 at 320p (roughly 70 MB), and fewer at HQ sizes. It is bounded by memory, not by frame count. Stepping back and reverse playback read from the cache and decode the previous group of pictures when they run out.
+- Magvault encodes its proxies with a keyframe every second, which keeps every seek short. MagPlay must still work with any GOP, just more slowly.
+
+**Errors**
+- A file that won't open, or a stream that won't decode, is an `error` event with a stable `code` and a message. MagPlay keeps running and waits for the next `open`.
+- A broken frame inside a playing clip is skipped, logged and counted. Playback carries on.
+- MagPlay exits only on `quit`, or when stdin closes: the host died, so it goes too.
+
+## 4. Protocol `magplay/1`
+
+JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's stdin, and MagPlay writes events to stdout. A command may carry an `id`; the reply event (`ok` or `error`) carries the same `id`. Unknown fields are ignored. Unknown commands get an `error` event. Within `magplay/1` nothing is removed or changes meaning; additions are allowed.
+
+**Commands**
+
+| Command | Fields | Does |
+|---|---|---|
+| `open` | `path`; optional `title`, `start_tc` (`HH:MM:SS:FF`, `;` for drop-frame), `frame` (start there), `play` (bool) | Opens a clip, replacing the current one |
+| `play`, `pause`, `toggle` | | |
+| `seek` | `frame`, or `seconds`, or `tc` | Goes there and shows that frame (paused or playing as before) |
+| `step` | `frames` (±N) | Steps, pausing first |
+| `rate` | `value`: −1, 0, 1, 2, 4, 8 | Shuttle speed (0 = pause) |
+| `loop` | `on` (bool) | Loops the clip |
+| `audio` | optional `channels` (list of flat channel numbers heard), `map` (`"mix"` or `"lr"`), `volume` (0–2), `mute` (bool) | Sound choices |
+| `overlay` | `on` (bool); optional `title` | |
+| `keys` | `own` (list of keys MagPlay handles itself; the rest go to the host) | |
+| `window` | optional `fullscreen`, `on_top`, `geometry` (`WxH+X+Y`) | |
+| `close` | | Closes the clip, keeps the window |
+| `quit` | | Exits |
+
+**Events**
+
+| Event | Fields | When |
+|---|---|---|
+| `hello` | `protocol` (`magplay/1`), `version`, `backend` (`vulkan` / `gl`) | First line, once |
+| `ok` / `error` | `id`; `error` also has `code` and `message` | Reply to a command with an `id`; `error` also for problems without one |
+| `opened` | `path`, `frames`, `fps` (rational string), `duration_s`, `width`, `height`, `timecode` (start, or null), `audio`: a list of `{stream, channel, layout_name}` | After `open` succeeds |
+| `position` | `frame`, `seconds`, `tc` (or null), `rate` | On every change while paused, and at most 10 times a second while playing |
+| `state` | `state`: `playing` / `paused` / `ended` | On change |
+| `key` | `key` (as `winit` names it), `mods` | A key pressed in the window that MagPlay does not handle |
+| `closed` | | After `close` |
+
+Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits).
+
+## 5. Testing
+
+Follow Magvault's testing guidelines (`docs/testing-guidelines.md` in `odofad/magvault`), adapted to a player.
+
+- **Fixtures made by script**, never committed binaries. A script makes short clips with FFmpeg's test sources:
+  - the frame number burnt into the picture;
+  - each audio channel a different tone;
+  - a white flash with a beep on every whole second, for checking picture and sound stay in step.
+
+  It makes them at 23.976, 25, 29.97 (drop-frame timecode), 50 and 59.94, with GOPs of 1, 25 and 250, and with 2, 4 and 8 channels, including a file with 4 mono streams.
+- **Headless tests** (`magplay-core`, no window):
+  - seek to frame N decodes the frame whose burnt-in number is N;
+  - stepping back and forth across GOP edges;
+  - the channel list;
+  - the mixing;
+  - timecode maths (drop-frame included);
+  - the protocol round trip through the binary, with the window disabled by a test switch.
+- **Picture and sound in step:** with a null audio sink, the flash frames and the beeps must line up within one frame over a minute of playback.
+- **By hand, on real hardware**, before each release:
+  - Vulkan and the GL fallback;
+  - Wayland and X11;
+  - a real Magvault proxy;
+  - the timing targets in section 2.
+- `cargo fmt`, `cargo clippy -D warnings` and the tests must pass before each commit.
+
+## 6. Packaging
+
+Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on Launchpad with no network, so the source package carries every Rust dependency (`cargo vendor`). The system packages are FFmpeg's libraries, Vulkan's loader and ALSA. Magvault depends on the `magplay` package and starts `magplay` from the PATH.
+
+## 7. Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | Workspace, the fixture script, CI (fmt, clippy, tests), this plan's protocol as Rust types | `cargo test` passes on an empty core |
+| M1 | Open and play video only, at the exact rate, in a `wgpu` window; `hello`, `open`, `play`, `pause`, `position`, `state`, `quit` | A fixture plays smoothly and `position` counts frames correctly |
+| M2 | Sound: the audio clock, channel list, mixing, mute, volume, meters; picture and sound in step | The flash and beep test passes |
+| M3 | Seek, step and the frame cache; shuttle forward; timecode and the overlay | The seek and step tests pass at every GOP, and the targets are met |
+| M4 | Reverse, `key` events and `keys`, `window`, remembered geometry, errors with codes, headless mode for hosts' tests | Magvault can drive it end to end from a test |
+| M5 | Packaging (PPA), a manual page, `docs/protocol.md` | Installs on a clean Ubuntu LTS and plays a Magvault proxy |
+
+## 8. How Magvault will use it (for orientation; built on Magvault's side)
+
+- Magvault's Logging screen starts `magplay` on the machine in front of the logger, as the Magvault client, and keeps one player for the whole session.
+- When the selection moves, Magvault sends `open` with the proxy's local path, the clip's name as the title and the clip's start timecode. A client logging the server's mags fetches the 320p proxy into a local cache through Magvault's gate first.
+- Magvault turns off the keys it uses for logging (`keys`), so a logger can press `b` (B-roll) or `2` (Wide) in either window. MagPlay sends those keys back as `key` events.
+- Magvault never asks MagPlay to change a file, and MagPlay never needs to know about mags, projects or clips.
+
+## 9. Working rules
+
+- House style follows Magvault's rulebooks (`odofad/magvault`, `docs/`): the coding rulebook (functions up to about 60 lines, files up to 800, no bool parameters, no global state, errors as values, every module tested), the commit rulebook (one logical change per commit, a subject line saying what changed, a body saying why) and the testing guidelines.
+- Plain, short sentences in docs and messages. This plan is the record: when a decision is made, it is written here with its date.
+
+## 10. Open points (for the owner)
+
+- **Licence.** FFmpeg is linked dynamically from the system, so FFmpeg's LGPL builds allow any licence.
+- **Reverse playback** at more than 1×: in version 1, or later.
+- **Name** of the binary and crates: `magplay`, as the repository.
+- **Mac and Windows:** not planned, but kept possible. Decide whether a Mac build is ever wanted before M5 freezes the packaging.

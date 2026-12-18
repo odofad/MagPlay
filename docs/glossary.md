@@ -19,6 +19,9 @@ The stable `code` of an `error` event (`not_found`, `bad_value`, …). Hosts mat
 **Headless**  
 `magplay-core` running with no window and no sound device, as the tests run it.
 
+**Log**  
+MagPlay's log lines, on standard error and in daily files under `$XDG_STATE_HOME/magplay/logs/`, in Magvault's line format.
+
 ## Media
 
 **Clip**  
@@ -68,7 +71,7 @@ Go to a frame (or a time, or a timecode) and show it.
 Move by a number of frames, pausing first.
 
 **Shuttle / rate**  
-Playback speed and direction: `-1`, `0` (pause), `1`, `2`, `4`, `8`. Set with the `J` `K` `L` keys or the `rate` command. Sound plays at `1` only.
+Playback speed and direction: `-1`, `0` (pause), `1`, `2`, `4`, `8`. Set with the `j` `k` `l` keys or the `rate` command. Sound plays at `1` only.
 
 **Master clock**  
 The clock that decides which frame is due. While sound plays at `1` it is the **audio clock** (how far the sound device has played). Muted, or at another rate, it is a monotonic clock.
@@ -93,7 +96,7 @@ The level of one channel, shown in the overlay.
 ## Window
 
 **Overlay**  
-Text and meters drawn over the picture: timecode, frame number and count, time, speed, the title and the channel meters. `O` or the `overlay` command turns it off.
+Text and meters drawn over the picture: timecode, frame number and count, time, speed, the title and the channel meters. `o` or the `overlay` command turns it off.
 
 **Letterbox**  
 Black bars that keep the picture in its aspect ratio when the window's shape differs.

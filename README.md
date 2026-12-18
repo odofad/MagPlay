@@ -52,7 +52,7 @@ From [docs/design-philosophy.md](docs/design-philosophy.md), which follows Magva
 
 ## Building
 
-Not yet. The target is Ubuntu LTS, with FFmpeg's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback. Rust edition 2021; the minimum Rust version is set in M0 (PLAN.md, open points).
+Not yet. The target is Ubuntu 26.04 LTS, as for the whole Magvault suite, with FFmpeg 8.0's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback. Rust edition 2021; minimum Rust version **1.93**, the Rust that Ubuntu 26.04 ships and the PPA builds with.
 
 ## Documentation
 

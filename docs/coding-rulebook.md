@@ -13,7 +13,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour rules in `PLA
 - `clippy.toml`: `too-many-lines-threshold = 100`, `allow-unwrap-in-tests = true`, `allow-expect-in-tests = true` (as Magvault).
 - Workspace lints in the root `Cargo.toml`, shared by every crate: Clippy `too_many_lines`, `unwrap_used`, `fn_params_excessive_bools`, `undocumented_unsafe_blocks`, `print_stdout`, `print_stderr`, `dbg_macro`, `float_cmp`, `cast_possible_truncation`, `cast_sign_loss` at `warn` (so `-D warnings` makes them errors); `missing_docs` at `warn` in the two library crates.
 - Prefer `#[expect(..., reason = "...")]` over `#[allow(...)]` when suppressing a lint. The reason says why the rule does not fit here.
-- Edition and minimum Rust version: Magvault's (edition 2021, `rust-version = "1.89"`) unless a pinned dependency needs more. Then the higher version is set in `Cargo.toml`, written in the README and recorded in `PLAN.md` with its date. It must also build with the `rustc` that the PPA builds with (PLAN §10, open point).
+- Edition 2021 (as Magvault). `rust-version = "1.93"`: Ubuntu 26.04's own Rust, which Launchpad builds the PPA with (PLAN §11, 18 December 2026). Clippy's `incompatible_msrv` lint checks it, and CI builds with 1.93 exactly. A crate version that needs newer Rust cannot be used. Raising the version is the owner's decision.
 - **The compliance measure** (`tests/compliance.sh`, as Magvault's) counts the breaches of this rulebook that can be counted: functions over 60 and over 100 lines, files over 800 lines, `unwrap` calls, `unsafe` outside `sys` modules, bool parameters, global statics, prints in library code, string literals for protocol words, errors matched by text, ignored results, fixed sleeps in tests, modules without docs or unit tests. MagPlay starts at zero, so the baseline is zero and stays there. A breach needs an `#[expect]` with a reason, and the measure counts those too.
 
 ## 2. Project Structure
@@ -122,7 +122,9 @@ As Magvault §8:
 ## 9. Logging & Output
 
 - **Standard output carries the protocol and nothing else.** One writer owns it (`magplay/src/protocol`). A stray `println!` corrupts the host's stream, so the library crates never print (Clippy `print_stdout` and `print_stderr`).
-- **Standard error carries the log only.** All logging goes through one log module: one line per entry, `LEVEL module: message`. Control characters in a message are escaped.
+- **The log** goes through one log module to two places: standard error, and MagPlay's own daily file `$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log` (UTC days). Both use Magvault's line format: `2026-12-18T13:58:03Z  INFO   audio     message` (UTC time, level, module, message). One entry per line; control characters in a message are escaped.
+- Files older than 30 days are deleted at startup (Magvault's default). Debug lines are off unless the `--debug` switch is given.
+- A log file that cannot be written is not an error: MagPlay logs to standard error only and says so once.
 - Log lines are a contract (as Magvault): changing their wording updates the docs and tests in the same change.
 - Log what is needed to diagnose later: the file opened, its streams and rates, the backend chosen, frames skipped and why, device changes, errors with their code.
 - Never log per frame at the default level. Per-frame detail is at `trace`, off by default, and never inside the audio callback (§18).
@@ -153,14 +155,14 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 - Pin versions in `Cargo.lock`. Shared versions live in the workspace `Cargo.toml`.
 - Turn off default features and enable only what is used (`wgpu`: Vulkan and GL; `winit`: Wayland and X11). Review features when a version changes.
 - Everything must build offline from `cargo vendor` output (PLAN §6), so no build script downloads anything.
-- Check which FFmpeg versions `ffmpeg-next` supports against what the target Ubuntu LTS ships before choosing a version (PLAN §3).
+- FFmpeg is Ubuntu 26.04's, 8.0. The `ffmpeg-next` version chosen must build against it (PLAN §3).
 
 ## 12. Never Touch the Media
 
 MagPlay's version of Magvault's data-integrity rules (§12 there).
 
 - Media files are opened read-only. No code path writes, renames, locks or deletes a file it plays.
-- MagPlay writes only its state file under `$XDG_STATE_HOME/magplay/` (PLAN §2.11).
+- MagPlay writes only its state file and its log files, under `$XDG_STATE_HOME/magplay/` (PLAN §2.11).
 - The state file is written to a temporary file in the same folder, then renamed.
 - A state file that is missing or broken is not an error: MagPlay uses defaults and logs a warning.
 

@@ -34,19 +34,19 @@ A small player that another program starts, tells what to play, and listens to. 
    - the channel meters.
 
    Timecode comes from the file's timecode tag if it has one, else from `start_tc` given by the host, else none (frame and time only).
-8. **Window:** resizable, the picture always in its aspect ratio (letterboxed). Size and position are remembered between runs. Full screen on `F`. Wayland and X11.
-9. **Driven over standard input and output**: JSON Lines, protocol `magplay/1` (section 4). Standard error carries the log only.
-10. **Its own keys** in its window:
+8. **Window:** resizable, the picture always in its aspect ratio (letterboxed). Size and position are remembered between runs. Full screen on `f`. Wayland and X11.
+9. **Driven over standard input and output**: JSON Lines, protocol `magplay/1` (section 4). Standard error carries the log only. MagPlay also keeps the log in its own daily files (`$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log`, UTC days, Magvault's line format, 30 days kept), whether a host started it or a person did.
+10. **Its own keys** in its window (`docs/key-command-parity.md` has the exact values; decided 18 December 2026):
     - `Space` play / pause;
-    - `J` `K` `L` shuttle;
+    - `j` `k` `l` shuttle (`j` / `l` again: faster), `k` held with `j` / `l`: one frame;
     - `←` `→` frame step;
-    - `Shift+←` `Shift+→` one second;
-    - `F` full screen;
-    - `M` mute;
-    - `O` overlay.
+    - `Shift+←` `Shift+→` one second: the clip's rate rounded to whole frames (24, 25, 30, 50, 60);
+    - `f` full screen, `Esc` leaves full screen;
+    - `Shift+M` mute (plain `m` is Magvault's slow-motion key);
+    - `o` overlay.
 
-    The host can turn any of them off.
-11. **Never writes** to the media it plays. Its own state (window place) goes in `$XDG_STATE_HOME/magplay/`.
+    The host can turn any of them off. Every other key goes to the host.
+11. **Never writes** to the media it plays. Its own state (window place) and its log go in `$XDG_STATE_HOME/magplay/`.
 
 **Not in version 1**
 - Network sources and streaming: the host copies files locally first.
@@ -71,7 +71,7 @@ A small player that another program starts, tells what to play, and listens to. 
 Rust hosts can use `magplay-core` and `magplay-view` directly. Every other host uses the binary.
 
 **Libraries**
-- Decoding: FFmpeg through `ffmpeg-next`, linked against the system's FFmpeg. Check which FFmpeg versions the crate supports against what the target Ubuntu LTS ships.
+- Decoding: FFmpeg through `ffmpeg-next`, linked against the system's FFmpeg. Ubuntu 26.04 ships FFmpeg 8.0 (`libavcodec62`); `ffmpeg-next` supports FFmpeg up to 8.0. M0 picks the crate version that builds against 8.0 with Rust 1.93.
 - Window: `winit`. Drawing: `wgpu` (Vulkan first, its GL backend as the fallback).
 - Sound: `cpal` (ALSA on Linux, which reaches PipeWire through `pipewire-alsa`). Resampling to the device rate through FFmpeg's `swresample`.
 - Protocol: `serde` / `serde_json`.
@@ -159,7 +159,7 @@ Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a
 
 ## 6. Packaging
 
-Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on Launchpad with no network, so the source package carries every Rust dependency (`cargo vendor`). The system packages are FFmpeg's libraries, Vulkan's loader and ALSA. Magvault depends on the `magplay` package and starts `magplay` from the PATH.
+Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole suite, a PPA, built from source on Launchpad with no network, so the source package carries every Rust dependency (`cargo vendor`) and builds with Ubuntu 26.04's own Rust (1.93). The system packages are FFmpeg's libraries, Vulkan's loader and ALSA. Magvault depends on the `magplay` package and starts `magplay` from the PATH.
 
 ## 7. Milestones
 
@@ -170,7 +170,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 | M2 | Sound: the audio clock, channel list, mixing, mute, volume, meters; picture and sound in step | The flash and beep test passes |
 | M3 | Seek, step and the frame cache; shuttle forward; timecode and the overlay | The seek and step tests pass at every GOP, and the targets are met |
 | M4 | Reverse, `key` events and `keys`, `window`, remembered geometry, errors with codes, headless mode for hosts' tests | Magvault can drive it end to end from a test |
-| M5 | Packaging (PPA), a manual page, `docs/protocol.md` | Installs on a clean Ubuntu LTS and plays a Magvault proxy |
+| M5 | Packaging (PPA), a manual page, `docs/protocol.md` | Installs on a clean Ubuntu 26.04 and plays a Magvault proxy |
 
 ## 8. How Magvault will use it (for orientation; built on Magvault's side)
 
@@ -186,16 +186,17 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 
 ## 10. Open points (for the owner)
 
-- **Reverse playback** at more than 1×: in version 1, or later.
+- **Reverse playback** at more than 1×: in version 1, or later. (Until decided, `j` pressed again stays at −1×.)
 - **Name** of the binary and crates: `magplay`, as the repository.
 - **Mac and Windows:** not planned, but kept possible. Decide whether a Mac build is ever wanted before M5 freezes the packaging.
-- **Rust version for the PPA.** Launchpad builds with no network, so with Ubuntu's own `rustc`, not rustup. Magvault's minimum is 1.89 (it has no PPA build yet). `wgpu`, `winit` and `cpal` set their own minimums. Decide before M0 pins versions: build with the target LTS's packaged `rustc` (and pick crate versions it can build), or with a newer toolchain in the PPA. Magvault's Phase 9 PPA meets the same question.
-- **Hardware test machine.** The testing guidelines (§10) need a desktop with a GPU, Wayland and X11, and a sound device. Which machine, and is it a Magvault client (rafiki) or another?
-- **Log file.** The log goes to standard error (section 2, item 9), for the host to keep. When MagPlay is run by hand with no host, should it also keep its own daily log file, as Magvault does, or only standard error?
-- **`J` and `L` presses** (`docs/key-command-parity.md`): proposed, `L` from pause or reverse goes to 1×, then each press doubles to 8×; `J` from pause or forward goes to −1×. Confirm, or give the behaviour wanted.
-- **`Shift+←` / `Shift+→`, "one second":** proposed, the rate rounded to whole frames (24 at 23.976, 30 at 29.97, 60 at 59.94). The other choice is one timecode second (same frame label, one second on), which with drop-frame timecode differs by the dropped labels at a minute's edge. Confirm, or choose.
 
 ## 11. Decisions
 
 - **18 December 2026. Licence:** Apache License 2.0, Copyright 2026 Painted Dog TV (Pty) Ltd. The text is in `LICENSE`, the copyright line in `NOTICE`. FFmpeg is linked dynamically from the system, so FFmpeg's LGPL builds allow it.
 - **18 December 2026. House rules:** MagPlay has its own rulebooks and references in `docs/`, adapted from Magvault's (section 9). Additions to the plan from them: the block code in the fixtures' frame numbers (section 5), the fast and full suites (section 5), and the tooling and compliance measure in M0 (section 7). The compliance counts start and stay at zero.
+- **18 December 2026. Owner's answers to the open points of the same day:**
+  - **Ubuntu 26.04 LTS** is the target for the whole suite. So MagPlay builds with 26.04's own Rust, **1.93** (`rust-version = "1.93"`), which is what Launchpad uses for the PPA with no network; every crate version must build with it. FFmpeg is 26.04's **8.0**.
+  - **dora** is the hardware test machine (testing guidelines §10). Its details go in the first test report.
+  - **MagPlay keeps its own log**: daily files as Magvault's, as well as standard error (section 2, item 9).
+  - **Keys:** checked against Magvault's Logging keys, then against common Linux players and editors (mpv, VLC, Kdenlive, Shotcut, DaVinci Resolve). Chosen: `j` `k` `l` as Resolve (again: faster; the other direction goes straight to 1×), `k` held with `j` / `l` for one frame, `f` and `Esc` for full screen, and mute on `Shift+M`, because plain `m` is Magvault's slow-motion key. `docs/key-command-parity.md` has the table and the check.
+  - **`Shift+←` / `Shift+→`** step one second at the clip's own rate: its rate rounded to whole frames (24 at 23.976, 25, 30 at 29.97, 50, 60 at 59.94).

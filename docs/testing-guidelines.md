@@ -87,7 +87,7 @@ As Magvault (its compliance plan, Q3):
 - **Fast suite** (`tests/run.sh fast`, a few minutes at most): rustfmt check, Clippy `-D warnings`, unit tests, headless tests on the short set, the contract transcripts, the compliance measure. Before every commit.
 - **Full suite** (`tests/run.sh full`): everything above, plus headless tests on every fixture, the one-minute sync test and a release build. Before every push and at the end of each milestone.
 
-Both run with `--offline`, as the PPA build does.
+Both run with `--offline` and with Rust 1.93, as the PPA build does on Ubuntu 26.04.
 
 The fast suite must still fail on:
 - any change to the protocol's lines, error codes, exit codes or log wording;
@@ -96,11 +96,11 @@ The fast suite must still fail on:
 
 ## 10. Hardware tests
 
-A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
+The hardware test machine is **dora** (PLAN §11, 18 December 2026); its details are recorded in each report. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
 
 **Before**
 - Build the named commit in release mode and record the sha256 of the binary.
-- Record the machine: CPU, GPU and driver (Mesa or vendor, with versions), the Vulkan loader, the session (Wayland or X11, and the compositor), the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release.
+- Record the machine (dora unless the prompt names another): CPU, GPU and driver (Mesa or vendor, with versions), the Vulkan loader, the session (Wayland or X11, and the compositor), the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release (26.04).
 - Make the fixtures with `fixtures/make.sh` from the same commit. Bring at least one real Magvault 320p proxy and, when the step needs it, an HQ proxy.
 
 **During**

@@ -24,7 +24,7 @@ MagPlay's own keys are few. The host can turn any of them off. A key MagPlay doe
 A 320p proxy plays on one CPU core with room to spare. The GPU draws the picture and converts its colours. MagPlay runs on the same modest machines as Magvault's clients.
 
 ## 8. Everything is plain text
-The protocol is JSON Lines: one object per line, readable by a person. The log is plain lines on standard error. MagPlay's only state (where its window was) is a small plain-text file with a version line. You can read all of it with `cat`.
+The protocol is JSON Lines: one object per line, readable by a person. The log is plain lines, on standard error and in daily files, in Magvault's format. MagPlay's only state (where its window was) is a small plain-text file with a version line. You can read all of it with `cat`.
 
 ## 9. Fail soft, never hang
 A file that will not open is an `error` event, and MagPlay waits for the next `open`. A broken frame is skipped, logged and counted. If the host dies (standard input closes), MagPlay goes too. The host is never left waiting without an answer.
@@ -33,6 +33,6 @@ A file that will not open is an `error` event, and MagPlay waits for the next `o
 Each milestone (PLAN §7) leaves a player that builds, passes its tests and does what that milestone promises. Nothing is half-built and left broken. Tests on real hardware are part of the process, not an afterthought.
 
 ## 11. Linux first, portable by design
-The target is Ubuntu LTS. The parts chosen (`wgpu`, `winit`, `cpal`, FFmpeg) also run on Mac and Windows, and the code must not rule them out (coding rulebook §24).
+The target is Ubuntu 26.04 LTS, as for the whole Magvault suite. The parts chosen (`wgpu`, `winit`, `cpal`, FFmpeg) also run on Mac and Windows, and the code must not rule them out (coding rulebook §24).
 
 That is the philosophy: a small, exact, keyboard-driven player that another program drives, that plays every frame and every channel as recorded, and that never touches the media.

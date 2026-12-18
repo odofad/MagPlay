@@ -12,7 +12,7 @@ It was made for the Logging screen of [Magvault](https://github.com/odofad/magva
 
 - Plays a clip at its **exact frame rate** (23.976, 25, 29.97, 50, 59.94…), with no conversion.
 - **Frame-accurate**: seek to a frame number and the picture shown is that frame. Step one frame forward or back.
-- **J / K / L shuttle**: forward at 1×, 2×, 4× and 8×, and reverse.
+- **j / k / l shuttle**: forward and reverse at 1×, 2×, 4× and 8×.
 - **Every audio channel**: shows a meter per channel and lets the person choose what they hear. For example, solo the lav on channel 2 of an interview.
 - **Timecode, frame number and time** in an overlay.
 - **Driven by another program** through one-line JSON messages on standard input and output (protocol `magplay/1`). Rust programs can also embed it as a library.

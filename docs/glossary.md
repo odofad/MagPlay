@@ -71,7 +71,7 @@ Go to a frame (or a time, or a timecode) and show it.
 Move by a number of frames, pausing first.
 
 **Shuttle / rate**  
-Playback speed and direction: `-1`, `0` (pause), `1`, `2`, `4`, `8`. Set with the `j` `k` `l` keys or the `rate` command. Sound plays at `1` only.
+Playback speed and direction: `-8`, `-4`, `-2`, `-1`, `0` (pause), `1`, `2`, `4`, `8`. Set with the `j` `k` `l` keys or the `rate` command. Sound plays at `1` only.
 
 **Master clock**  
 The clock that decides which frame is due. While sound plays at `1` it is the **audio clock** (how far the sound device has played). Muted, or at another rate, it is a monotonic clock.

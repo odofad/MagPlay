@@ -13,7 +13,7 @@ Keys are named without Shift unless Shift is written: `m` is the plain key, `Shi
 | `Space` | `toggle` | — | every player and editor |
 | `k` | `rate` | `0` (pause; pressing again stays paused) | Resolve, Kdenlive, Shotcut, Premiere, Avid |
 | `l` | `rate` | from pause or reverse: `1`; each further press doubles: `2`, `4`, `8`; stays at `8` | Resolve, Kdenlive, Shotcut; frame.io uses the same 1, 2, 4, 8 |
-| `j` | `rate` | from pause or forward: `-1`; further presses stay at `-1` until reverse above 1× is decided (PLAN §10), then `-2`, `-4`, `-8` as `l` | as `l` |
+| `j` | `rate` | from pause or forward: `-1`; each further press doubles: `-2`, `-4`, `-8`; stays at `-8` | as `l` |
 | `k` held + `l` | `step` | `frames: 1` | Resolve, Shotcut, Final Cut |
 | `k` held + `j` | `step` | `frames: -1` | Resolve, Shotcut, Final Cut |
 | `→` | `step` | `frames: 1` | Resolve, Kdenlive, Shotcut, Premiere |

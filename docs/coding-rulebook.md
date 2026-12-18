@@ -265,7 +265,7 @@ As Magvault §18:
 
 ## 24. Portability
 
-Mac and Windows are not built but must stay possible (PLAN §2, design philosophy §11).
+MagPlay is built for Ubuntu 26.04 only: no Mac build, and Windows is not planned (PLAN §11, 18 December 2026). Portability is kept only where it costs nothing:
 
 - Platform-specific code lives in one module per crate, behind `cfg`, with the other platforms' arms marked as not supported.
 - Paths are `Path`/`PathBuf`, never strings joined with `/`. The state folder comes from one function.

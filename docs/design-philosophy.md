@@ -32,7 +32,7 @@ A file that will not open is an `error` event, and MagPlay waits for the next `o
 ## 10. Milestone by milestone, always usable
 Each milestone (PLAN §7) leaves a player that builds, passes its tests and does what that milestone promises. Nothing is half-built and left broken. Tests on real hardware are part of the process, not an afterthought.
 
-## 11. Linux first, portable by design
-The target is Ubuntu 26.04 LTS, as for the whole Magvault suite. The parts chosen (`wgpu`, `winit`, `cpal`, FFmpeg) also run on Mac and Windows, and the code must not rule them out (coding rulebook §24).
+## 11. Ubuntu only
+The target is Ubuntu 26.04 LTS, as for the whole Magvault suite, and nothing else: no Mac build, no Windows build. The parts chosen happen to run elsewhere, and the code keeps the cheap habits that leave that door open (coding rulebook §24), but no work goes into other platforms.
 
 That is the philosophy: a small, exact, keyboard-driven player that another program drives, that plays every frame and every channel as recorded, and that never touches the media.

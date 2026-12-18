@@ -96,7 +96,7 @@ The fast suite must still fail on:
 
 ## 10. Hardware tests
 
-Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). At pre-alpha dora has two places (PLAN §11): its VM (emulated graphics, no GPU passthrough) for correctness and for Magvault driving MagPlay, and dora's host, on the metal, for the real-GPU checks, smoothness by eye and the timing and CPU figures. The ThinkPad and then the 705 G4 repeat the hardware test on their own GPUs. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
+Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). At pre-alpha dora has two places (PLAN §11): its VM (emulated graphics, no GPU passthrough) for correctness and for Magvault driving MagPlay, and dora's host, on the metal (stock Ubuntu 26.04 GNOME on Wayland, Ryzen 3 2200G with Radeon Vega on RADV, 16 GB; Goofy's console PC), for the real-GPU checks, smoothness by eye and the timing and CPU figures. The ThinkPad and then the 705 G4 repeat the hardware test on their own GPUs. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
 
 **Before**
 - Build the named commit in release mode and record the sha256 of the binary.
@@ -111,7 +111,7 @@ Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): 
 - A slip (a wrong command, a file in the wrong place) is recorded in the report with what was done about it.
 
 **After**
-- Put the machine back as the prompt says.
+- Put the machine back as the prompt says. On dora's host that means Goofy's desktop as it was: MagPlay closed, no windows left, nothing installed or changed without the owner's yes.
 - Write the report to `docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/<same name>/`.
 - The report has: the status line; the machine; the rules kept (and any broken); a PASS / FAIL / SKIPPED table, one row per step; each step's evidence (transcript lines with timestamps, log lines, captures); the timing table against PLAN §2; the screen review (section 11); numbered findings, each with a suggested fix; the sha256.
 - Captures and transcripts must not hold media beyond single frames, nor real people's names from a real proxy's title: use the clip's file name or a test title.

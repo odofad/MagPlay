@@ -21,7 +21,7 @@ How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requir
 
 ## S0. Spike: prove the parts on Ubuntu 26.04 and dora
 
-Hardware steps follow the test stages (PLAN §11, Magvault D43). dora has two places to test: **its VM** (`magvault-client`, emulated graphics, no GPU passthrough) for correctness and for driving MagPlay from Magvault, and **dora's host, on the metal**, for the real GPU: backends, smoothness by eye, timing and CPU figures. The ThinkPad (alpha) and the HP EliteDesk 705 G4 (beta) repeat the hardware test on their own GPUs.
+Hardware steps follow the test stages (PLAN §11, Magvault D43). dora has two places to test: **its VM** (`magvault-client`, emulated graphics, no GPU passthrough) for correctness and for driving MagPlay from Magvault, and **dora's host, on the metal** (stock Ubuntu 26.04 GNOME on Wayland, Ryzen 3 2200G, Radeon Vega on RADV: the same family as the logging station's graphics; Goofy's console PC, so tests leave it as they found it), for the real GPU: backends, smoothness by eye, timing and CPU figures. The ThinkPad (alpha) and the HP EliteDesk 705 G4 (beta) repeat the hardware test on their own GPUs.
 
 A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is written into `PLAN.md` §11 (with the date) and into M0.1's crate versions.
 
@@ -121,7 +121,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 |---|---|---|---|
 | M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
 | M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on dora: Magvault's Logging keys reach the host | M |
-| M4.3 | `window`: `fullscreen` and `size`; a compositor rule on the app id places the window (checked with a tiling compositor, as the logging station will use) | Contract transcripts; on dora | M |
+| M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set (checked on dora's GNOME). Placing by a compositor rule needs a tiling compositor, which dora's stock desktop does not have: checked on the logging station at beta, or earlier on dora only if the owner allows one to be installed | Contract transcripts; on dora | M |
 | M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
@@ -159,7 +159,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown (headless tests); checked by eye on dora's host, not its VM |
 | Overlay text needs a crate and a font | One more dependency and a package dependency | S0.6 picks the smallest; justified in its commit |
 | `winit` renames keys between versions | The `key` event's names change: a protocol break | MagPlay names its own keys (PLAN §4, agreed with Magvault), mapped from `winit`'s in one place (M4.2) |
-| dora's VM has emulated graphics; dora's host GPU is not the logging station's | Problems on the 705 G4's Radeon (RADV) or the ThinkPad's GPU show up only at alpha or beta | Real-GPU checks on dora's host now; the ThinkPad (alpha) and the 705 G4 (beta) run the full hardware test first thing on arrival |
+| dora's VM has emulated graphics; the ThinkPad's GPU is not known yet | Problems on the ThinkPad's GPU show up only at alpha | dora's host (Radeon Vega, RADV) is close to the 705 G4's graphics, so most RADV problems show up now; the ThinkPad and the 705 G4 run the full hardware test first thing on arrival |
 | Long GOPs (HQ proxies, other sources) | Slow seeks and fewer frames in reverse | Allowed by PLAN; the fixtures at GOP 250 measure it |
 
 ## Not in this plan

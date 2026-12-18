@@ -1,0 +1,19 @@
+# MagPlay formats
+
+Coding rulebook §21: every format has a version, a round-trip test, and control characters escaped. This is MagPlay's version of Magvault's `docs/formats.md`. Nothing is built yet; the Milestone column says when each format arrives. Update this table in the commit that builds or changes a format.
+
+**Columns:**
+- **Crosses programs:** written by one program and read by another (MagPlay and its host). These are contracts and only grow (coding rulebook §15).
+- **Version:** where the format names itself.
+- **Round trip:** the test that writes and reads it back.
+- **Recorded:** a reference copy in `tests/contract/`, so any change shows up as a difference.
+
+| Format | Where | Written by | Read by | Crosses programs | Version | Round trip | Recorded | Milestone |
+|---|---|---|---|---|---|---|---|---|
+| Protocol `magplay/1` (commands, events) | stdin, stdout; JSON Lines, UTF-8 | host (commands), MagPlay (events) | MagPlay, host | yes | `hello` event: `protocol: magplay/1` | every `Command` and `Event` type, through `serde_json` | yes | M0 (types), M1–M4 |
+| Log lines | stderr, `LEVEL module: message` | MagPlay | people, the host's log | yes (a host may keep them) | none: a stream, exempt as Magvault's ephemeral files | — | yes, the lines a transcript expects | M1 |
+| Exit codes | process exit status | MagPlay | host | yes | listed with the protocol | — | yes | M1, M4 |
+| State file | `$XDG_STATE_HOME/magplay/state.txt`, `key: value` lines | MagPlay | MagPlay | no | `format: magplay-state/1` | written and read back, and a broken file read as defaults | no | M4 |
+| Fixture manifest | `fixtures/out/manifest.txt` | `fixtures/make.sh` | the tests | no (test only) | `format: magplay-fixtures/1` | the tests read what the script wrote | no | M0 |
+
+The protocol's full text is PLAN §4 until M5 moves it to `docs/protocol.md`.

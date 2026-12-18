@@ -1,0 +1,21 @@
+# MagPlay docs
+
+Living documents stay in this folder. Test reports and reviews go in subfolders, as in Magvault (`docs/` in `odofad/magvault`).
+
+## Root (current reference)
+
+- `design-philosophy.md` — the principles MagPlay is built around
+- `glossary.md` — the terms used in the plan, the code and the docs
+- `coding-rulebook.md` — coding rules for all new and changed code
+- `commit-rulebook.md` — how commits are written and what they contain
+- `testing-guidelines.md` — how tests are written and run, how a hardware test is run and reported
+- `formats.md` — every format MagPlay reads or writes, with its version and test
+- `key-command-parity.md` — every window key and the protocol command it runs
+- `protocol.md` — the protocol `magplay/1` for host authors (from M5; until then PLAN §4)
+
+## Subfolders (made when first used)
+
+- `tests/` — hardware test reports, captures in `tests/assets/`
+- `audits/` — code audits and reviews
+
+`PLAN.md` at the repo root remains the source of truth for behaviour, the protocol and decisions.

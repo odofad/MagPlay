@@ -45,4 +45,6 @@ Not yet. The target is Ubuntu LTS, with FFmpeg's libraries from the system (`lib
 
 ## Licence
 
-To be decided by the owner (PLAN.md, open points).
+Copyright 2026 Painted Dog TV (Pty) Ltd.
+
+Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).

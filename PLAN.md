@@ -186,7 +186,10 @@ Same rules as Magvault (its PLAN D21): Ubuntu LTS, a PPA, built from source on L
 
 ## 10. Open points (for the owner)
 
-- **Licence.** FFmpeg is linked dynamically from the system, so FFmpeg's LGPL builds allow any licence.
 - **Reverse playback** at more than 1×: in version 1, or later.
 - **Name** of the binary and crates: `magplay`, as the repository.
 - **Mac and Windows:** not planned, but kept possible. Decide whether a Mac build is ever wanted before M5 freezes the packaging.
+
+## 11. Decisions
+
+- **18 December 2026. Licence:** Apache License 2.0, Copyright 2026 Painted Dog TV (Pty) Ltd. The text is in `LICENSE`, the copyright line in `NOTICE`. FFmpeg is linked dynamically from the system, so FFmpeg's LGPL builds allow it.

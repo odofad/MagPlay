@@ -96,11 +96,11 @@ The fast suite must still fail on:
 
 ## 10. Hardware tests
 
-Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). dora's VM has no GPU passthrough (PLAN §11), so dora tests correctness only; the real-GPU checks, smoothness by eye and the timing and CPU figures are taken on the ThinkPad and then the 705 G4. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
+Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). At pre-alpha dora has two places (PLAN §11): its VM (emulated graphics, no GPU passthrough) for correctness and for Magvault driving MagPlay, and dora's host, on the metal, for the real-GPU checks, smoothness by eye and the timing and CPU figures. The ThinkPad and then the 705 G4 repeat the hardware test on their own GPUs. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
 
 **Before**
 - Build the named commit in release mode and record the sha256 of the binary.
-- Record the machine (the current stage's, unless the prompt names another): CPU, GPU and driver (Mesa or vendor, with versions; real or emulated), the Vulkan loader, the compositor, the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release (26.04).
+- Record the machine (the current stage's, unless the prompt names another; on dora, host or VM): CPU, GPU and driver (Mesa or vendor, with versions; real or emulated), the Vulkan loader, the compositor, the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release (26.04).
 - Make the fixtures with `fixtures/make.sh` from the same commit. Bring at least one real Magvault 320p proxy and, when the step needs it, an HQ proxy.
 
 **During**

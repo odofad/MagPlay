@@ -11,6 +11,8 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 - `testing-guidelines.md` — how tests are written and run, how a hardware test is run and reported
 - `formats.md` — every format MagPlay reads or writes, with its version and test
 - `key-command-parity.md` — every window key and the protocol command it runs
+- `build-plan.md` — the order MagPlay is built in: a spike, then each milestone's steps, tests and hardware checks
+- `magvault-questions.md` — questions for the Magvault team, and which build steps wait on them
 - `protocol.md` — the protocol `magplay/1` for host authors (from M5; until then PLAN §4)
 
 ## Subfolders (made when first used)

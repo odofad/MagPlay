@@ -1,0 +1,164 @@
+# MagPlay build plan
+
+How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requirements, design, protocol, milestones). This says **in what order** and **how each step is proved**. Written 18 December 2026. When a step is done, mark its number with ✓ (`M1.3 ✓`) in the commit that finishes it.
+
+## How to read it
+
+- Milestones are PLAN §7's: M0 to M5. Before M0 there is one spike, S0.
+- Each milestone is split into steps. **One step is one commit** (or a few, if the commit rulebook asks for a split), and every step leaves a build that passes `tests/run.sh fast`. A milestone ends with `tests/run.sh full` and a hardware test on dora (testing guidelines §10).
+- Each step says what it adds, how it is tested, and its size: **S** (an hour or two), **M** (about a day), **L** (several days).
+- **Blocked by** names a question for the Magvault team (`docs/magvault-questions.md`, Q1…) or an open point (PLAN §10) that must be answered before that step starts. Steps not blocked can go ahead.
+- After each milestone, **Magvault can** says what the Logging screen can use from it.
+
+## Order and why
+
+1. **Riskiest first.** The crates must build together with Ubuntu 26.04's Rust 1.93 and FFmpeg 8.0, and the GPU must work on dora, before anything is built on them. That is S0.
+2. **Tooling before code** (M0), so every line is written under the rules from the start. MagPlay has no formatting-only commit and no compliance debt to clear later.
+3. **Picture, then sound, then movement** (M1, M2, M3), as PLAN §7. Each one is a usable player.
+4. **The host's needs last** (M4) only where they do not block Magvault. If Magvault needs key forwarding or headless mode sooner (Q9, Q14), those steps move forward; they do not depend on M2 or M3.
+
+---
+
+## S0. Spike: prove the parts on Ubuntu 26.04 and dora
+
+A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is written into `PLAN.md` §11 (with the date) and into M0.1's crate versions.
+
+| # | Step | Proves | Size |
+|---|---|---|---|
+| S0.1 | On Ubuntu 26.04 with its own `rustc` 1.93 and `cargo` (from apt, no rustup): pick versions of `ffmpeg-next`, `wgpu`, `winit`, `cpal`, `serde`, `serde_json` that build together with `rust-version = "1.93"` against `libavcodec-dev` 8.0. Run `cargo vendor` and build `--offline`. | The PPA can build MagPlay | M |
+| S0.2 | Open a 320p fixture with `ffmpeg-next`, decode 100 frames, print their PTS, time base and colour tags. Same for a 10-bit HEVC clip. | Decoding works; colour tags are readable | S |
+| S0.3 | On dora: a `winit` window, `wgpu` on Vulkan, then forced to GL. Upload a YUV frame and show it. | Both backends work on dora's GPU | M |
+| S0.4 | On dora: the same window under native Wayland and under XWayland (winit's X11 backend, forced). Try size, position and always-on-top on each. | What the window can do on Ubuntu 26.04 (feeds the open point in PLAN §10, and Q5–Q7) | S |
+| S0.5 | On dora: `cpal` plays an 8-channel tone set to the default device through PipeWire (`pipewire-alsa`); read the device's rate, period and latency. | Sound works; gives the audio clock's latency | S |
+| S0.6 | Pick the overlay's text drawing: a small glyph rasteriser (`ab_glyph`) with a font from an Ubuntu package (`fonts-dejavu-core`, read from its fixed path), or a larger text crate. Draw a timecode and a title with accented letters. | The overlay can draw names in any Latin script; the extra crate is justified | S |
+
+**Done when:** a short note in `PLAN.md` §11 lists the chosen versions, what worked on dora, and the window findings. The spike branch is deleted.
+
+---
+
+## M0. Tooling and skeleton
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M0.1 | Workspace: root `Cargo.toml` (members, shared lints, shared dependency versions from S0, `rust-version = "1.93"`, edition 2021), three empty crates, `rustfmt.toml`, `clippy.toml`, `Cargo.lock`, `.gitignore` (`target/`, `fixtures/out/`, `vendor/`) | `cargo build`, `cargo clippy`, `cargo fmt --check` | S |
+| M0.2 | `tests/compliance.sh`: Magvault's measure, ported and narrowed to the coding rulebook §1 list; baseline all zero | It fails on a planted breach of each kind, then the plant is removed | M |
+| M0.3 | `tests/run.sh fast\|full` | Runs clean on the skeleton | S |
+| M0.4 | CI: GitHub Actions running in an `ubuntu:26.04` container, toolchain from apt (`rustc`, `cargo`, `rustfmt`, `rust-clippy`, FFmpeg `-dev` packages), `fast` on every push, `full` on `main`, an `--offline` build from `cargo vendor` | A green run | M |
+| M0.5 | `fixtures/make.sh` and `fixtures/out/manifest.txt`: every clip in PLAN §5, with the block code for the frame number, one tone per channel, the flash and beep every second, broken files | A check in `tests/` reads each clip with `ffprobe` and compares it with the manifest; running the script twice gives the same streams | L |
+| M0.6 | The block-code reader (test support in `magplay-core`): reads the frame number from a decoded frame | Reads every frame of the GOP-1 fixture at 320p correctly | M |
+| M0.7 | The protocol as Rust types in `magplay-core`: `Command`, `Event`, `ErrorCode`, field types (`FrameNumber`, rates as rationals, the timecode string), `serde` renames | Round trip of every command and event in PLAN §4; unknown fields ignored; an unknown command is a `bad_command` value | M |
+| M0.8 | Time types: `TimeBase`, `FrameRate`, `Pts`, `FrameNumber`, frame ↔ PTS conversion with integer rationals | Unit tests at 23.976, 25, 29.97, 50, 59.94, with odd time bases (1/90000, 1/1000, 1001/30000) and non-zero start times | M |
+
+**Done when:** `tests/run.sh full` passes in CI, every compliance count is zero (PLAN §7). No hardware test: nothing runs on a screen yet.
+**Magvault can:** read the protocol types (if it is ever a Rust host) and plan against them.
+
+---
+
+## M1. Video: open and play, exactly
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M1.1 | Log module: stderr and the daily file, Magvault's line format, escaping, 30-day pruning, `--debug` | Unit tests as Magvault's log tests; a log file that cannot be written falls back to stderr | M |
+| M1.2 | Open: probe streams, rate, time base, size, colour tags, frame count, duration; errors `not_found`, `unreadable`, `no_video` | Headless tests on fixtures and the broken files | M |
+| M1.3 | Decode thread: video frames into a bounded queue, YUV planes kept as decoded (8-bit and 10-bit 4:2:0), frames identified by PTS; broken frames skipped, logged, counted | Headless: the frames delivered carry burnt-in numbers 0, 1, 2 … in order, at every rate | M |
+| M1.4 | Clocks: the `Clock` trait, the monotonic clock, `ManualClock` for tests | Unit tests | S |
+| M1.5 | Player state machine: `play`, `pause`, `toggle`, `ended`; applies `Command`s only (coding rulebook §13); `position` limited to 10 a second while playing | Headless with `ManualClock`: the right frame is due at each tick; events in order | M |
+| M1.6 | Binary: the protocol thread, the one stdout writer, `hello`, `ok` / `error` with `id`, `bad_command`, `quit`, exit when stdin closes; the test switch that turns the window off | The first contract transcripts in `tests/contract/` | M |
+| M1.7 | View: `winit` window, `wgpu` surface, Vulkan then GL, `backend` in `hello`, `no_gpu` | On dora (both backends); in CI only that the code builds | M |
+| M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit), letterboxing, resize | On dora: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
+| M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on dora: a fixture at each rate plays smoothly | M |
+| M1.10 | Smallest window size chosen and recorded in `PLAN.md`; `docs/key-command-parity.md` marks the keys built | Doc check | S |
+
+**Hardware test (dora):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, Wayland (and XWayland if S0.4 says MagPlay uses it); first frame time; CPU while playing. Report in `docs/tests/`.
+**Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7).
+**Magvault can:** start `magplay`, `open` the selected clip's proxy, play, pause and show it beside the Logging screen, with no sound yet.
+
+---
+
+## M2. Sound, and picture and sound in step
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M2.1 | The channel list: every channel of every audio stream, flat numbers, layout names; `audio` in `opened` | Headless: 2-, 4- and 8-channel fixtures and the 4-mono-streams file give the expected list | S |
+| M2.2 | Audio decode: `swresample` to `f32` at the device rate, per stream, kept apart (never downmixed) | Headless: each channel's tone is found at its frequency | M |
+| M2.3 | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
+| M2.4 | The mixer: chosen channels, `mix` and `lr`, volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
+| M2.5 | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On dora; headless for `no_device` | M |
+| M2.6 | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
+| M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on dora: screenshots of the 8-channel meters | M |
+| M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
+
+**Hardware test (dora):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
+**Done when:** the flash and beep test passes (PLAN §7).
+**Magvault can:** hear the clip, choose the channels (Q11), and show the meters.
+
+---
+
+## M3. Seek, step, cache, shuttle forward, timecode, overlay
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M3.1 | Seek by frame: to the keyframe at or before, decode forward to the target PTS; `seek` with `frame` and `seconds`; `open` with `frame` | Headless: seek to N shows the frame whose burnt-in number is N, at GOP 1, 25 and 250, and at every rate | M |
+| M3.2 | The frame cache, bounded by bytes, around the current position | Unit tests on its bounds; headless: a step back inside the cache decodes nothing | M |
+| M3.3 | `step` ±N; `←` `→`, `Shift+←` `Shift+→` (one second at the clip's rate, rounded); `k` held with `j` / `l` | Headless across GOP edges; clamped at frame 0 and the last frame | M |
+| M3.4 | Shuttle forward: `rate` 1, 2, 4, 8; `l`; `k`; frames skipped above 1×, never behind the clock; sound muted above 1× | Headless with `ManualClock`: frames shown rise and keep up with the clock | M |
+| M3.5 | Timecode: from the file's tag, else `start_tc`, else none; drop-frame at 29.97 and 59.94; `tc` in `position`; `seek` by `tc` | Unit tests at every boundary (coding rulebook §16); the fixture with a tag and the one without | M |
+| M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `o`; the `overlay` command; text drawn as chosen in S0.6 | On dora: screenshots at the smallest size and full screen; a title with accented letters | L |
+| M3.7 | `loop` | Headless: the frame after the last is frame 0 | S |
+| M3.8 | Measure the targets (PLAN §2) in a release build on dora; fix what misses | The numbers in the test report | M |
+
+**Hardware test (dora):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
+**Done when:** the seek and step tests pass at every GOP, and the targets are met (PLAN §7).
+**Magvault can:** log properly: the logger moves through a clip by frame and by second, shuttles, and reads the timecode.
+
+---
+
+## M4. Reverse, the host's controls, errors, headless mode
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
+| M4.2 | `key` events for every key MagPlay does not own; the `keys` command; key names fixed by MagPlay (Q8) | Contract transcripts; on dora: Magvault's Logging keys reach the host | M |
+| M4.3 | `window`: `fullscreen`, `on_top`, `geometry`, as the open point on Wayland decides | Contract transcripts; on dora | M |
+| M4.4 | The state file (`format: magplay-state/1`): window size (and place, where the open point allows), written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
+| M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
+| M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
+| M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
+
+**Hardware test (dora):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; window behaviour on Wayland.
+**Done when:** Magvault can drive it end to end from a test (PLAN §7).
+**Magvault can:** everything in its Phase 8 needs from a player.
+
+---
+
+## M5. Packaging and the host authors' docs
+
+| # | Step | Tested by | Size |
+|---|---|---|---|
+| M5.1 | `debian/`: source package with vendored crates, built with 26.04's Rust 1.93 offline; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), the font package from S0.6 | `sbuild` or `pbuilder` with no network, as Launchpad | L |
+| M5.2 | The PPA (Q16), a version scheme, upload | The package builds on Launchpad | M |
+| M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes | `man ./magplay.1` reads correctly | S |
+| M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
+| M5.5 | Clean install on Ubuntu 26.04 (dora, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
+
+**Done when:** installs on a clean Ubuntu 26.04 and plays a Magvault proxy (PLAN §7).
+**Magvault can:** depend on the `magplay` package (Q15).
+
+---
+
+## Risks
+
+| Risk | What it would do | How the plan meets it |
+|---|---|---|
+| The crates cannot all build with Rust 1.93 | No PPA, or older crates | S0.1 first; pick versions to fit; raising Rust is the owner's decision |
+| Wayland gives a program no window position and no always-on-top | Requirement 8 (position remembered) and `window` `on_top` / `geometry` cannot work as written on Ubuntu 26.04's default desktop | S0.4 measures it; open point in PLAN §10; Q5–Q7 ask what Magvault needs |
+| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on dora; Q4 asks which machines log |
+| Audio latency is unknown or changes when PipeWire changes period | Picture and sound drift | S0.5 measures; M2.6 reads latency from the device; the sync test |
+| Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown; checked by eye on dora |
+| Overlay text needs a crate and a font | One more dependency and a package dependency | S0.6 picks the smallest; justified in its commit |
+| `winit` renames keys between versions | The `key` event's names change: a protocol break | MagPlay names its own keys (M4.2, Q8), mapped from `winit`'s in one place |
+| Long GOPs (HQ proxies, other sources) | Slow seeks and fewer frames in reverse | Allowed by PLAN; the fixtures at GOP 250 measure it |
+
+## Not in this plan
+
+Anything PLAN §2 lists as not in version 1. Work on Magvault's side (its Logging screen, its tests) is Magvault's plan; this plan only lists where the two meet.

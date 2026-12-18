@@ -165,6 +165,8 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 ## 7. Milestones
 
+`docs/build-plan.md` breaks each milestone into steps, one commit each, with its tests and a hardware test on dora at the end, and starts with a spike (S0) that proves the crates and the GPU on Ubuntu 26.04.
+
 | # | Milestone | Done when |
 |---|---|---|
 | M0 | Workspace with shared lints, `rustfmt.toml` and `clippy.toml` (coding rulebook §1), the fixture script, `tests/run.sh fast\|full`, the compliance measure, CI, this plan's protocol as Rust types | `tests/run.sh full` passes on an empty core, every compliance count is zero |
@@ -178,8 +180,9 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 - Magvault's Logging screen starts `magplay` on the machine in front of the logger, as the Magvault client, and keeps one player for the whole session.
 - When the selection moves, Magvault sends `open` with the proxy's local path, the clip's name as the title and the clip's start timecode. A client logging the server's mags fetches the 320p proxy into a local cache through Magvault's gate first.
-- Magvault turns off the keys it uses for logging (`keys`), so a logger can press `b` (B-roll) or `2` (Wide) in either window. MagPlay sends those keys back as `key` events.
+- Every key MagPlay does not own goes back to Magvault as a `key` event, so a logger can press `b` (B-roll) or `2` (Wide) in either window. MagPlay's own keys avoid Magvault's Logging keys (`docs/key-command-parity.md`); Magvault turns one off with `keys` only if it ever needs it.
 - Magvault never asks MagPlay to change a file, and MagPlay never needs to know about mags, projects or clips.
+- Questions for the Magvault team are in `docs/magvault-questions.md`; their answers are recorded in section 11.
 
 ## 9. Working rules
 
@@ -188,7 +191,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 ## 10. Open points (for the owner)
 
-None at the moment. New ones are added here with what each depends on.
+- **The window on Wayland** (found 18 December 2026). Ubuntu 26.04's desktop runs on Wayland only, and on Wayland a program can neither place its window nor keep it on top; only its size is its own. Requirement 8 (position remembered) and `window` `on_top` and `geometry`'s position cannot work as written. Proposed: native Wayland; MagPlay remembers and sets its size; position and on-top are left to the desktop (the logger uses the window's menu), and MagPlay logs that it ignored them. The other choice is to run through XWayland, which gets position and on-top back but can look soft on scaled screens. The spike (build plan S0.4) checks both on dora first; Magvault's needs are questions Q5–Q7. Decide before M4.
 
 
 ## 11. Decisions

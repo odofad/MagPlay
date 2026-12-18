@@ -101,6 +101,9 @@ Text and meters drawn over the picture: timecode, frame number and count, time, 
 **Letterbox**  
 Black bars that keep the picture in its aspect ratio when the window's shape differs.
 
+**Compositor**  
+The Wayland program that draws the desktop and places windows: GNOME's on Ubuntu Desktop, sway on Magvault's Ubuntu Server logging stations. Hosts and compositors find MagPlay's window by its app id, `magplay`.
+
 **Backend**  
 How `wgpu` reaches the GPU: `vulkan`, or `gl` as the fallback. Reported in `hello`.
 

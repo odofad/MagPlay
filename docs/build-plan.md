@@ -121,7 +121,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 |---|---|---|---|
 | M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
 | M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on dora: Magvault's Logging keys reach the host | M |
-| M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set (checked on dora's GNOME). Placing by a compositor rule needs a tiling compositor, which dora's stock desktop does not have: checked on the logging station at beta, or earlier on dora only if the owner allows one to be installed | Contract transcripts; on dora | M |
+| M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set (checked on dora's GNOME). Under sway, a `for_window [app_id="magplay"]` rule places it: checked on Magvault's logging station (a Magvault build, beta at the latest), or earlier on dora only if the owner allows sway there | Contract transcripts; on dora | M |
 | M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
@@ -139,7 +139,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 |---|---|---|---|
 | M5.1 | `debian/`: source package with vendored crates, built with 26.04's Rust 1.93 offline; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), the font package from S0.6 | `sbuild` or `pbuilder` with no network, as Launchpad | L |
 | M5.2 | Into Magvault's PPA (from its Phase 9), with version numbers in line with Magvault's | The package builds on Launchpad | M |
-| M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes | `man ./magplay.1` reads correctly | S |
+| M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes, the app id, and an example sway rule for hosts that place it | `man ./magplay.1` reads correctly | S |
 | M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
 | M5.5 | Clean install on Ubuntu 26.04 (dora, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
 
@@ -153,7 +153,8 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | Risk | What it would do | How the plan meets it |
 |---|---|---|
 | The crates cannot all build with Rust 1.93 | No PPA, or older crates | S0.1 first; pick versions to fit; raising Rust is the owner's decision |
-| Wayland gives a program no window position and no always-on-top | The window cannot place itself | Decided: native Wayland only; size remembered; placing by the desktop or a compositor rule on the app id `magplay` (PLAN §2, item 8) |
+| Wayland gives a program no window position and no always-on-top | The window cannot place itself | Decided: native Wayland only; size remembered; GNOME's snapping on the desktop, a sway rule on the app id `magplay` on Magvault's logging stations (PLAN §2, item 8) |
+| Behaviour differs between GNOME and sway (full screen, resize, focus, keys) | A bug seen only on the logging station | Both are targets (PLAN §2, item 8); sway is tested on Magvault's station, or on dora if the owner allows |
 | GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on dora; the logging station's Radeon has Vulkan through RADV; the ThinkPad is checked at alpha |
 | Audio latency is unknown or changes when PipeWire changes period | Picture and sound drift | S0.5 measures; M2.6 reads latency from the device; the sync test |
 | Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown (headless tests); checked by eye on dora's host, not its VM |

@@ -36,7 +36,7 @@ A small player that another program starts, tells what to play, and listens to. 
    - the channel meters.
 
    Timecode comes from the file's timecode tag if it has one, else from `start_tc` given by the host, else none (frame and time only).
-8. **Window:** resizable, the picture always in its aspect ratio (letterboxed). Size and position are remembered between runs. Full screen on `f`. Wayland and X11.
+8. **Window:** resizable, the picture always in its aspect ratio (letterboxed). Its size is remembered between runs; its position is the desktop's. Full screen on `f`. **Native Wayland only**, never X11 or XWayland. The window's Wayland app id is fixed as `magplay`, so a desktop or a tiling compositor can place it by rule (on the logging station: the terminal left, MagPlay right, nothing placed by hand). Staying on top is the logger's choice, from the window's own menu.
 9. **Driven over standard input and output**: JSON Lines, protocol `magplay/1` (section 4). Standard error carries the log only. MagPlay also keeps the log in its own daily files (`$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log`, UTC days, Magvault's line format, 30 days kept), whether a host started it or a person did.
 10. **Its own keys** in its window (`docs/key-command-parity.md` has the exact values; decided 18 December 2026):
     - `Space` play / pause;
@@ -48,7 +48,7 @@ A small player that another program starts, tells what to play, and listens to. 
     - `Shift+O` overlay (plain `o` is Magvault's Voice-over key).
 
     The host can turn any of them off. Every other key goes to the host.
-11. **Never writes** to the media it plays. Its own state (window place) and its log go in `$XDG_STATE_HOME/magplay/`.
+11. **Never writes** to the media it plays. Its own state (the window's size) and its log go in `$XDG_STATE_HOME/magplay/`.
 
 **Not in version 1**
 - Network sources and streaming: the host copies files locally first.
@@ -117,7 +117,7 @@ JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's st
 | `audio` | optional `channels` (list of flat channel numbers heard), `map` (`"mix"` or `"lr"`), `volume` (0–2), `mute` (bool) | Sound choices |
 | `overlay` | `on` (bool); optional `title` | |
 | `keys` | `own` (list of keys MagPlay handles itself; the rest go to the host) | |
-| `window` | optional `fullscreen`, `on_top`, `geometry` (`WxH+X+Y`) | |
+| `window` | optional `fullscreen` (bool), `size` (`WxH`, in the window's logical pixels) | Position and staying on top are the desktop's (section 2, item 8) |
 | `close` | | Closes the clip, keeps the window |
 | `quit` | | Exits |
 
@@ -135,7 +135,7 @@ JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's st
 
 Key names (decided 18 December 2026 with Magvault, its Q8; they map one-to-one onto crossterm's): a printable key is the character it produces (`"m"`, `"M"`, `"2"`, `"["`); a named key is `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`, `"Enter"`, `"Esc"`, `"Tab"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"Space"`, `"F1"`…`"F12"`. For a printable character, `"shift"` is in `mods` only when Shift changes nothing visible: `"M"` comes with `mods: []`, `Shift+Space` with `["shift"]`. MagPlay maps `winit`'s keys to these names in one place, so a `winit` upgrade cannot change them.
 
-Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits).
+Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits), `no_display` (no Wayland session to open a window in: exits).
 
 ## 5. Testing
 
@@ -158,18 +158,19 @@ Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a
 - **Picture and sound in step:** with a null audio sink, the flash frames and the beeps must line up within one frame over a minute of playback.
 - **By hand, on real hardware**, before each release:
   - Vulkan and the GL fallback;
-  - Wayland and X11;
+  - on Wayland (the only session MagPlay runs in);
+  - the machines of each test stage (testing guidelines §10);
   - a real Magvault proxy;
   - the timing targets in section 2.
 - `tests/run.sh fast` (rustfmt, Clippy `-D warnings`, unit, headless and contract tests, the compliance measure) before each commit; `tests/run.sh full` (every fixture, the sync test, a release build) before each push.
 
 ## 6. Packaging
 
-Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole suite, a PPA, built from source on Launchpad with no network, so the source package carries every Rust dependency (`cargo vendor`) and builds with Ubuntu 26.04's own Rust (1.93). The system packages are FFmpeg's libraries, Vulkan's loader and ALSA. Magvault depends on the `magplay` package and starts `magplay` from the PATH.
+Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole suite, Magvault's own PPA (from its Phase 9), with version numbers in line with Magvault's (decided 18 December 2026), built from source on Launchpad with no network, so the source package carries every Rust dependency (`cargo vendor`) and builds with Ubuntu 26.04's own Rust (1.93). The system packages are FFmpeg's libraries, Vulkan's loader and ALSA. Magvault depends on the `magplay` package and starts `magplay` from the PATH.
 
 ## 7. Milestones
 
-`docs/build-plan.md` breaks each milestone into steps, one commit each, with its tests and a hardware test on dora at the end, and starts with a spike (S0) that proves the crates and the GPU on Ubuntu 26.04.
+`docs/build-plan.md` breaks each milestone into steps, one commit each, with its tests and a hardware test at the end (on the machines of the current test stage), and starts with a spike (S0) that proves the crates and the GPU on Ubuntu 26.04.
 
 | # | Milestone | Done when |
 |---|---|---|
@@ -177,7 +178,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 | M1 | Open and play video only, at the exact rate, in a `wgpu` window; `hello`, `open`, `play`, `pause`, `position`, `state`, `quit` | A fixture plays smoothly and `position` counts frames correctly |
 | M2 | Sound: the audio clock, channel list, mixing, mute, volume, meters; picture and sound in step | The flash and beep test passes |
 | M3 | Seek, step and the frame cache; shuttle forward; timecode and the overlay | The seek and step tests pass at every GOP, and the targets are met |
-| M4 | Reverse, `key` events and `keys`, `window`, remembered geometry, errors with codes, headless mode for hosts' tests | Magvault can drive it end to end from a test |
+| M4 | Reverse, `key` events and `keys`, `window`, the remembered size, errors with codes, headless mode for hosts' tests | Magvault can drive it end to end from a test |
 | M5 | Packaging (PPA), a manual page, `docs/protocol.md` | Installs on a clean Ubuntu 26.04 and plays a Magvault proxy |
 
 ## 8. How Magvault will use it (for orientation; built on Magvault's side)
@@ -185,7 +186,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 - Magvault's Logging screen starts `magplay` on the machine in front of the logger, as the Magvault client, and keeps one player for the whole session.
 - When the selection moves, Magvault sends `open` with the proxy's local path, the clip's name as the title, and `play: true` from frame 0: the player follows the selection. It sends no `start_tc` (Magvault keeps no clip timecode), so timecode comes from the file's tag or there is none. A client logging the server's mags fetches the 320p proxy into a local cache through Magvault's gate first, and sends `open` only once the file is complete.
 - On `open`, MagPlay keeps the sound choice (channels, map, volume, mute); the speed goes back to 1× when `play` is true, else pause.
-- Magvault does not copy MagPlay's standard error; it logs `error` events at WARN and MagPlay's exit. Logging works without MagPlay (missing, or `no_gpu`), so Magvault's package only `Recommends` `magplay`.
+- Magvault does not copy MagPlay's standard error; it logs `error` events at WARN and MagPlay's exit. Logging works without MagPlay (missing, `no_gpu` or `no_display`), so Magvault's package only `Recommends` `magplay`.
 - Every key MagPlay does not own goes back to Magvault as a `key` event, so a logger can press `b` (B-roll) or `2` (Wide) in either window. MagPlay's own keys avoid Magvault's Logging keys (`docs/key-command-parity.md`); Magvault turns one off with `keys` only if it ever needs it.
 - Magvault never asks MagPlay to change a file, and MagPlay never needs to know about mags, projects or clips.
 - Questions for the Magvault team are in `docs/magvault-questions.md`; their answers are recorded in section 11.
@@ -197,10 +198,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 ## 10. Open points (for the owner)
 
-- **The window on Wayland** (found 18 December 2026). Ubuntu 26.04's desktop runs on Wayland only, and on Wayland a program can neither place its window nor keep it on top; only its size is its own. Requirement 8 (position remembered) and `window` `on_top` and `geometry`'s position cannot work as written. Proposed by both MagPlay and Magvault (its answers to Q5–Q7): native Wayland, not XWayland; MagPlay remembers and sets its size; position is left to the desktop (the logger places the window once per session); `on_top` does nothing on Wayland and MagPlay logs that it ignored it; Magvault sends no position. The spike (build plan S0.4) checks it on dora. **Owner to confirm.**
-- **The logging workstations** (Magvault's Q4 answer). Loggers work at a Linux workstation with a desktop, never over SSH. Which workstations and GPUs are they, and does dora (a VM) stand in for them for now? If dora's GPU is emulated in software, the GL and Vulkan checks and the CPU target will not mean much there.
-- **PPA and versions** (Magvault's Q16 answer, recommended): the same PPA as Magvault, from its Phase 9, with MagPlay's own version numbers (`1.0.0` at M5). **Owner to confirm.**
-- **Real proxies on dora** (Magvault's Q18 answer): two or three 320p proxies from serval's ServalTest mags copied to dora, and one HQ proxy queued on serval first (there is none yet). **Owner** to approve and say who copies them.
+- **dora's GPU:** does the VM on dora have a real GPU passed through, or emulated graphics? If emulated, dora tests correctness only, and graphics and CPU figures wait for the ThinkPad (alpha) and the HP EliteDesk 705 G4 (beta). **Owner to fill in.**
 
 
 ## 11. Decisions
@@ -226,3 +224,8 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
   - **Position** is only shown, never stored; 10 a second is plenty.
   - **Tests:** Magvault's Phase 8 suites drive MagPlay headless (event order, keys from the player's window, Logging without MagPlay). Phase 8 needs M1–M4 with headless mode when it starts; no date yet.
   - **Packaging and logs:** Magvault `Recommends` `magplay`. It does not copy MagPlay's standard error.
+- **18 December 2026. Owner's answers to the points left from Magvault's answers:**
+  - **Native Wayland only, never X11 or XWayland.** The size is remembered; the position is the desktop's, and the logger places the window once per session; staying on top is the logger's choice from the window's menu. The window has the fixed Wayland app id `magplay`, so a compositor can place it by rule: on the dedicated logging station the terminal goes left and MagPlay right. So `window` takes `fullscreen` and `size` only (section 4; `on_top` and `geometry`'s position are gone before they were built), the state file keeps the size only, `winit` is built for Wayland alone, and a machine with no Wayland session gets the new error `no_display`.
+  - **Test stages (Magvault PLAN D43):** pre-alpha (now): serval as server, the VM on dora as client; alpha: elever as server, a real ThinkPad client over a long WAN link; beta: serilla as server and a dedicated logging station, an HP EliteDesk 705 G4 (AMD Ryzen, integrated Radeon, Vulkan through Mesa's RADV). serval stays the full test box at every stage. Hardware tests follow the stage (testing guidelines §10).
+  - **PPA:** Magvault's PPA (from its Phase 9), with MagPlay's version numbers in line with Magvault's, not MagPlay's own `1.0.0`.
+  - **Real proxies:** Wium copies two or three 320p proxies of real footage from elever's mags to dora (elever is outside the runner's allowed hosts); serval's ServalTest proxies may be used too. Neither server has an HQ proxy yet; one must be encoded first.

@@ -69,7 +69,7 @@ As Magvault §3: the Rust Style Guide and API Guidelines; `UpperCamelCase` types
 
 Use the standard library and `serde`'s errors. Do not add `thiserror` or `anyhow` (as Magvault).
 
-- `magplay-core` has one `Error` type with an `ErrorCode` enum and a context message. `ErrorCode` holds the protocol's stable codes (`not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device`, `no_gpu`) and nothing else. An internal failure that has no code of its own maps to the nearest one, chosen in one place.
+- `magplay-core` has one `Error` type with an `ErrorCode` enum and a context message. `ErrorCode` holds the protocol's stable codes (`not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device`, `no_gpu`, `no_display`) and nothing else. An internal failure that has no code of its own maps to the nearest one, chosen in one place.
 - Callers match on the code, never on the message text.
 - Prefer `?`. Add context at boundaries: opening a file, FFmpeg calls, the audio device, the GPU, the state file.
 - No `unwrap()` outside tests. `expect()` only for a true invariant, and the message states the invariant.
@@ -145,7 +145,7 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 |---|---|---|
 | `ffmpeg-next` | Decoding, seeking, `swresample` (PLAN §3); links the system's FFmpeg | `magplay-core` |
 | `cpal` | The sound device (ALSA, reaching PipeWire) | `magplay-core` |
-| `winit` | The window and keys, Wayland and X11 | `magplay-view` |
+| `winit` | The window and keys, on Wayland only | `magplay-view` |
 | `wgpu` | Drawing: Vulkan first, GL as the fallback | `magplay-view` |
 | `serde` (derive) | The protocol's types (`Command`, `Event`) | `magplay-core` |
 | `serde_json` | Reading and writing the protocol's JSON Lines | `magplay` |
@@ -153,7 +153,7 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 - Any other crate (a lock-free ring for the audio thread, for example) is added only with a reason in its commit message (PLAN §3), and this table is updated in the same commit.
 - No crate for errors, logging frameworks, argument parsing or async runtimes. The standard library does these.
 - Pin versions in `Cargo.lock`. Shared versions live in the workspace `Cargo.toml`.
-- Turn off default features and enable only what is used (`wgpu`: Vulkan and GL; `winit`: Wayland and X11). Review features when a version changes.
+- Turn off default features and enable only what is used (`wgpu`: Vulkan and GL; `winit`: Wayland only, never its X11 feature). Review features when a version changes.
 - Everything must build offline from `cargo vendor` output (PLAN §6), so no build script downloads anything.
 - FFmpeg is Ubuntu 26.04's, 8.0. The `ffmpeg-next` version chosen must build against it (PLAN §3).
 
@@ -229,12 +229,13 @@ The `cpal` callback runs on a real-time thread. A glitch there is heard.
 - YUV to RGB happens in the shader, from the stream's colour tags (BT.601 / BT.709, limited or full range). A stream with no tags is BT.709, limited range (PLAN §3). Log footage is shown as it is: no grading, no tone mapping. The CPU never converts colours.
 - Textures and buffers are made once per clip size and reused. A frame upload writes into existing textures.
 - Backend order: Vulkan, then GL. The backend in use is reported in `hello` (`backend`). No usable backend is `no_gpu`.
+- The window is a native Wayland window with the app id `magplay`, set in one place; the app id is a contract (compositor rules match on it). No Wayland session is `no_display`. MagPlay never asks for a position or to stay on top.
 - The picture keeps its aspect ratio (letterboxed) at every window size.
 - Overlay text is drawn so it stays readable at the smallest window size (testing guidelines §11).
 
 ## 20. Trust Boundaries
 
-- Every protocol line is untrusted: length-limited, parsed, validated, then applied. Values are checked against their range (`rate`, `volume`, `frame`, `geometry`) and refused with `bad_value`.
+- Every protocol line is untrusted: length-limited, parsed, validated, then applied. Values are checked against their range (`rate`, `volume`, `frame`, `size`) and refused with `bad_value`.
 - Media files are untrusted. FFmpeg's errors become `ErrorCode`s. A malformed file must never crash, hang or exhaust memory: limits on frame sizes and cache bytes apply.
 - Paths come from the host. MagPlay opens them read-only and does nothing else with them.
 - Never log secrets. (MagPlay has none today; a host may put private names in titles and paths, so they are escaped, §9.)

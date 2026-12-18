@@ -21,6 +21,8 @@ How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requir
 
 ## S0. Spike: prove the parts on Ubuntu 26.04 and dora
 
+Hardware steps follow the test stages (PLAN §11, Magvault D43): dora now; the ThinkPad at alpha and the HP EliteDesk 705 G4 at beta for graphics and CPU figures if dora's graphics are emulated (PLAN §10).
+
 A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is written into `PLAN.md` §11 (with the date) and into M0.1's crate versions.
 
 | # | Step | Proves | Size |
@@ -28,7 +30,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | S0.1 | On Ubuntu 26.04 with its own `rustc` 1.93 and `cargo` (from apt, no rustup): pick versions of `ffmpeg-next`, `wgpu`, `winit`, `cpal`, `serde`, `serde_json` that build together with `rust-version = "1.93"` against `libavcodec-dev` 8.0. Run `cargo vendor` and build `--offline`. | The PPA can build MagPlay | M |
 | S0.2 | Open a 320p fixture with `ffmpeg-next`, decode 100 frames, print their PTS, time base and colour tags. Same for an 8-bit and a 10-bit HEVC clip, and for a real Magvault proxy if one is on dora. | Decoding works; colour tags are readable | S |
 | S0.3 | On dora: a `winit` window, `wgpu` on Vulkan, then forced to GL. Upload a YUV frame and show it. | Both backends work on dora's GPU | M |
-| S0.4 | On dora: the window under native Wayland: size set and remembered, full screen, what `on_top` and a position do (nothing, expected). Note dora's GPU: real or emulated (PLAN §10). | The Wayland choice both sides recommend (PLAN §10) works as expected | S |
+| S0.4 | On dora: the window under native Wayland with the app id `magplay`: size set and remembered, full screen, `winit` built with Wayland only; no Wayland session gives an error, not an X11 window. Record dora's GPU: real or emulated (PLAN §10). | The Wayland choice both sides recommend (PLAN §10) works as expected | S |
 | S0.5 | On dora: `cpal` plays an 8-channel tone set to the default device through PipeWire (`pipewire-alsa`); read the device's rate, period and latency. | Sound works; gives the audio clock's latency | S |
 | S0.6 | Pick the overlay's text drawing: a small glyph rasteriser (`ab_glyph`) with a font from an Ubuntu package (`fonts-dejavu-core`, read from its fixed path), or a larger text crate. Draw a timecode and a title with accented letters. | The overlay can draw names in any Latin script; the extra crate is justified | S |
 
@@ -64,12 +66,12 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M1.4 | Clocks: the `Clock` trait, the monotonic clock, `ManualClock` for tests | Unit tests | S |
 | M1.5 | Player state machine: `play`, `pause`, `toggle`, `ended`; applies `Command`s only (coding rulebook §13); `position` limited to 10 a second while playing | Headless with `ManualClock`: the right frame is due at each tick; events in order | M |
 | M1.6 | Binary: the protocol thread, the one stdout writer, `hello`, `ok` / `error` with `id`, `bad_command`, `quit`, exit when stdin closes; the test switch that turns the window off | The first contract transcripts in `tests/contract/` | M |
-| M1.7 | View: `winit` window, `wgpu` surface, Vulkan then GL, `backend` in `hello`, `no_gpu` | On dora (both backends); in CI only that the code builds | M |
+| M1.7 | View: `winit` window on Wayland with the app id `magplay`, `wgpu` surface, Vulkan then GL, `backend` in `hello`, `no_gpu`, `no_display` | On dora (both backends); in CI only that the code builds | M |
 | M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit; no tags means BT.709 limited), letterboxing, resize | On dora: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
 | M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on dora: a fixture at each rate plays smoothly | M |
 | M1.10 | Smallest window size chosen and recorded in `PLAN.md`; `docs/key-command-parity.md` marks the keys built | Doc check | S |
 
-**Hardware test (dora):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, Wayland (and XWayland if S0.4 says MagPlay uses it); first frame time; CPU while playing. Report in `docs/tests/`.
+**Hardware test (current stage: dora now):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, on Wayland; first frame time and CPU while playing (figures only on a real GPU, PLAN §10). Report in `docs/tests/`.
 **Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7).
 **Magvault can:** start `magplay`, `open` the selected clip's proxy, play, pause and show it beside the Logging screen, with no sound yet.
 
@@ -88,7 +90,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on dora: screenshots of the 8-channel meters | M |
 | M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 
-**Hardware test (dora):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
+**Hardware test (current stage: dora now):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
 **Done when:** the flash and beep test passes (PLAN §7).
 **Magvault can:** hear the clip, choose the channels (Q11), and show the meters.
 
@@ -105,9 +107,9 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M3.5 | Timecode: from the file's tag, else `start_tc`, else none; drop-frame at 29.97 and 59.94; `tc` in `position`; `seek` by `tc` | Unit tests at every boundary (coding rulebook §16); the fixture with a tag and the one without | M |
 | M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `Shift+O`; the `overlay` command; text drawn as chosen in S0.6 | On dora: screenshots at the smallest size and full screen; a title with accented letters | L |
 | M3.7 | `loop` | Headless: the frame after the last is frame 0 | S |
-| M3.8 | Measure the targets (PLAN §2) in a release build on dora; fix what misses | The numbers in the test report | M |
+| M3.8 | Measure the targets (PLAN §2) in a release build on a real GPU (dora if it has one, else the ThinkPad at alpha); fix what misses | The numbers in the test report | M |
 
-**Hardware test (dora):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
+**Hardware test (current stage: dora now):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
 **Done when:** the seek and step tests pass at every GOP, and the targets are met (PLAN §7).
 **Magvault can:** log properly: the logger moves through a clip by frame and by second, shuttles, and reads the timecode.
 
@@ -119,13 +121,13 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 |---|---|---|---|
 | M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
 | M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on dora: Magvault's Logging keys reach the host | M |
-| M4.3 | `window`: `fullscreen`; `geometry` sets the size (position ignored on Wayland, logged); `on_top` ignored on Wayland, logged; as the owner confirms (PLAN §10) | Contract transcripts; on dora | M |
-| M4.4 | The state file (`format: magplay-state/1`): window size (and place, where the open point allows), written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
+| M4.3 | `window`: `fullscreen` and `size`; a compositor rule on the app id places the window (checked with a tiling compositor, as the logging station will use) | Contract transcripts; on dora | M |
+| M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
 | M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
 
-**Hardware test (dora):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; window behaviour on Wayland.
+**Hardware test (current stage: dora now):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; the window placed by a compositor rule on its app id.
 **Done when:** Magvault can drive it end to end from a test (PLAN §7).
 **Magvault can:** everything in its Phase 8 needs from a player.
 
@@ -136,7 +138,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | # | Step | Tested by | Size |
 |---|---|---|---|
 | M5.1 | `debian/`: source package with vendored crates, built with 26.04's Rust 1.93 offline; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), the font package from S0.6 | `sbuild` or `pbuilder` with no network, as Launchpad | L |
-| M5.2 | The PPA (Q16), a version scheme, upload | The package builds on Launchpad | M |
+| M5.2 | Into Magvault's PPA (from its Phase 9), with version numbers in line with Magvault's | The package builds on Launchpad | M |
 | M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes | `man ./magplay.1` reads correctly | S |
 | M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
 | M5.5 | Clean install on Ubuntu 26.04 (dora, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
@@ -151,13 +153,13 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | Risk | What it would do | How the plan meets it |
 |---|---|---|
 | The crates cannot all build with Rust 1.93 | No PPA, or older crates | S0.1 first; pick versions to fit; raising Rust is the owner's decision |
-| Wayland gives a program no window position and no always-on-top | Requirement 8 (position remembered) and `window` `on_top` / `geometry` cannot work as written on Ubuntu 26.04's default desktop | Native Wayland, size only, recommended by both sides; owner to confirm (PLAN §10); S0.4 checks it |
-| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on dora; Q4 asks which machines log |
+| Wayland gives a program no window position and no always-on-top | The window cannot place itself | Decided: native Wayland only; size remembered; placing by the desktop or a compositor rule on the app id `magplay` (PLAN §2, item 8) |
+| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on dora; the logging station's Radeon has Vulkan through RADV; the ThinkPad is checked at alpha |
 | Audio latency is unknown or changes when PipeWire changes period | Picture and sound drift | S0.5 measures; M2.6 reads latency from the device; the sync test |
 | Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown; checked by eye on dora |
 | Overlay text needs a crate and a font | One more dependency and a package dependency | S0.6 picks the smallest; justified in its commit |
 | `winit` renames keys between versions | The `key` event's names change: a protocol break | MagPlay names its own keys (PLAN §4, agreed with Magvault), mapped from `winit`'s in one place (M4.2) |
-| dora is a VM whose GPU may be emulated | The GPU checks and the CPU target say little about the logging workstations | PLAN §10 asks which workstations log; S0.4 records dora's GPU |
+| dora is a VM whose GPU may be emulated | The GPU checks and the CPU target say little about the logging workstations | PLAN §10 asks; S0.4 records it; figures then wait for the ThinkPad (alpha) and the 705 G4 (beta) |
 | Long GOPs (HQ proxies, other sources) | Slow seeks and fewer frames in reverse | Allowed by PLAN; the fixtures at GOP 250 measure it |
 
 ## Not in this plan

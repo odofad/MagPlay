@@ -13,7 +13,8 @@ Coding rulebook §21: every format has a version, a round-trip test, and control
 | Protocol `magplay/1` (commands, events) | stdin, stdout; JSON Lines, UTF-8 | host (commands), MagPlay (events) | MagPlay, host | yes | `hello` event: `protocol: magplay/1` | every `Command` and `Event` type, through `serde_json` | yes | M0 (types), M1–M4 |
 | Log lines | stderr, and the daily file `$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log`; Magvault's line format (`time  LEVEL  module  message`) | MagPlay | people, the host's log | yes (a host may keep them) | none: a stream, exempt as Magvault's log files | written and read back, one line per entry, control characters escaped | yes, the lines a transcript expects | M1 |
 | Exit codes | process exit status | MagPlay | host | yes | listed with the protocol | — | yes | M1, M4 |
-| State file | `$XDG_STATE_HOME/magplay/state.txt`, `key: value` lines | MagPlay | MagPlay | no | `format: magplay-state/1` | written and read back, and a broken file read as defaults | no | M4 |
+| State file (the window's size) | `$XDG_STATE_HOME/magplay/state.txt`, `key: value` lines | MagPlay | MagPlay | no | `format: magplay-state/1` | written and read back, and a broken file read as defaults | no | M4 |
+| Wayland app id `magplay` | the window | MagPlay | compositors' window rules | yes | none: fixed | — | a check in the view's tests | M1 |
 | Fixture manifest | `fixtures/out/manifest.txt` | `fixtures/make.sh` | the tests | no (test only) | `format: magplay-fixtures/1` | the tests read what the script wrote | no | M0 |
 
 The protocol's full text is PLAN §4 until M5 moves it to `docs/protocol.md`.

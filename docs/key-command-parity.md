@@ -49,4 +49,4 @@ No other clash: `f`, `Esc` (full screen), `Shift+M`, `Shift+O` and `Shift+←` `
 
 ## Commands with no key
 
-The host sends these: `open`, `seek`, `loop`, `audio` channels / map / volume, `keys`, `window` on_top / geometry, `close`, `quit`. Choosing a file, a channel or a geometry is the host's part (design philosophy §2).
+The host sends these: `open`, `seek`, `loop`, `audio` channels / map / volume, `keys`, `window` size, `close`, `quit`. Choosing a file, a channel or a size is the host's part (design philosophy §2).

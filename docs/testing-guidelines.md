@@ -21,7 +21,7 @@ Test observable behaviour and contracts, not implementation details.
 | Headless | each crate's `tests/`, `magplay-core` on fixtures, no window, no sound device | Open, seek, step, shuttle, the frames and samples delivered, errors on bad files | Fast suite (short set), full suite (every fixture) |
 | Contract | `tests/contract/`: the binary with the window off, driven by transcripts | Every command and event of `magplay/1`, error codes, exit codes, log lines | Fast suite |
 | Sync | headless, null audio sink, one minute | Picture and sound in step (PLAN §5) | Full suite |
-| Hardware | a real desktop with a GPU and a sound device | Vulkan and GL, Wayland and X11, real sound, real Magvault proxies, the timing targets, the screen | After touching decoding, clocks, sound, drawing, the window or keys; before each release |
+| Hardware | the client machine of the current test stage, on Wayland | Vulkan and GL, real sound, real Magvault proxies, the timing targets, the screen | After touching decoding, clocks, sound, drawing, the window or keys; before each release |
 
 The contract layer is MagPlay's e2e. Do not invent another one.
 
@@ -96,16 +96,16 @@ The fast suite must still fail on:
 
 ## 10. Hardware tests
 
-The hardware test machine is **dora** (PLAN §11, 18 December 2026); its details are recorded in each report. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
+Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): **pre-alpha** (now) on the VM on dora; **alpha** on the ThinkPad client; **beta** on the logging station, an HP EliteDesk 705 G4 (integrated Radeon, Vulkan through RADV). If dora's graphics are emulated (PLAN §10), dora tests correctness only, and the graphics checks and the timing and CPU figures are taken on the ThinkPad and then the 705 G4. Each report records its machine. A hardware test is needed after touching decoding, the clocks, sound, drawing, the window or keys, at the end of each milestone, and before each release. Machine-only tests are not a substitute. The rules apply whoever runs the test (a person or a bot); the test prompt names the steps.
 
 **Before**
 - Build the named commit in release mode and record the sha256 of the binary.
-- Record the machine (dora unless the prompt names another): CPU, GPU and driver (Mesa or vendor, with versions), the Vulkan loader, the session (Wayland or X11, and the compositor), the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release (26.04).
+- Record the machine (the current stage's, unless the prompt names another): CPU, GPU and driver (Mesa or vendor, with versions; real or emulated), the Vulkan loader, the compositor, the sound stack (PipeWire, or ALSA alone) and the device, the FFmpeg library versions, the Ubuntu release (26.04).
 - Make the fixtures with `fixtures/make.sh` from the same commit. Bring at least one real Magvault 320p proxy and, when the step needs it, an HQ proxy.
 
 **During**
 - Drive MagPlay through a small host script that records every line in both directions with a timestamp (`host-transcript.txt`). That transcript is the main evidence, as tmux text captures are for Magvault.
-- Run each step on Vulkan and on the GL fallback (forced with the backend switch), and on Wayland and on X11, as the prompt says.
+- Run each step on Vulkan and on the GL fallback (forced with the backend switch), as the prompt says. MagPlay runs on Wayland only.
 - Measure the timing targets from the transcript's timestamps.
 - Stop at the first blocking FAIL. Make no code changes. A non-blocking FAIL (display only) is recorded and the run goes on.
 - A slip (a wrong command, a file in the wrong place) is recorded in the report with what was done about it.
@@ -127,7 +127,7 @@ The window is checked by looking at it, as Magvault's screens are checked by rea
 
 **How**
 - Text first: the host transcript and the log are what is reviewed, searched and compared between builds.
-- A PNG per state, taken with the session's own tool (`grim` on Wayland, `import -window` on X11), named `cap-<step>-<what>-<size>.png`.
+- A PNG per state, taken with the compositor's own tool (GNOME's screenshot, or `grim` on a wlroots compositor such as the logging station's tiling one), named `cap-<step>-<what>-<size>.png`.
 - Each run's captures get an `index.md` beside them: one line per capture with the state, the size, the backend, the session and the file name. A state with no capture is listed as not captured, with why.
 
 **The screen review**

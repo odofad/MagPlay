@@ -20,7 +20,7 @@ A small player that another program starts, tells what to play, and listens to. 
 2. **Exact frame rate:** the clip's own rate, as a rational number (`30000/1001`). No conversion and no dropped or repeated frames when the machine keeps up.
 3. **Frame-accurate seek:** "go to frame N" shows frame N. Frame numbers count from 0 at the first video frame.
 4. **Step** ±1 frame, and ±N. Stepping back must feel instant: keep a cache of recently decoded frames.
-5. **Shuttle (j / k / l):** forward and reverse at 1×, 2×, 4× and 8×; pause. Sound plays at 1× forward only; at other speeds it is muted. Above 1× no display can show every frame: MagPlay shows the frame that is due when the screen is ready, skipping the rest, and never falls behind the clock. Fast reverse on a long GOP may show fewer frames than fast forward.
+5. **Shuttle (j / k / l):** forward at 1×, 2×, 4× and 8×; reverse at 1× and 2×; pause. Sound plays at 1× forward only; at other speeds it is muted. Above 1× no display can show every frame: MagPlay shows the frame that is due when the screen is ready, skipping the rest, and never falls behind the clock. Reverse at 2× on a long GOP may show fewer frames than forward at 2×.
 6. **Audio:**
    - every channel of every audio stream listed as one flat list (stream 0 channel 0, stream 0 channel 1, …);
    - the host or the person chooses which channels are heard, how they map to left and right (default: all mixed to both sides, at equal level), the volume and mute;
@@ -110,7 +110,7 @@ JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's st
 | `play`, `pause`, `toggle` | | |
 | `seek` | `frame`, or `seconds`, or `tc` | Goes there and shows that frame (paused or playing as before) |
 | `step` | `frames` (±N) | Steps, pausing first |
-| `rate` | `value`: −8, −4, −2, −1, 0, 1, 2, 4, 8 | Shuttle speed (0 = pause) |
+| `rate` | `value`: −2, −1, 0, 1, 2, 4, 8 | Shuttle speed (0 = pause) |
 | `loop` | `on` (bool) | Loops the clip |
 | `audio` | optional `channels` (list of flat channel numbers heard), `map` (`"mix"` or `"lr"`), `volume` (0–2), `mute` (bool) | Sound choices |
 | `overlay` | `on` (bool); optional `title` | |
@@ -146,7 +146,7 @@ Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a
 - **Headless tests** (`magplay-core`, no window):
   - seek to frame N decodes the frame whose burnt-in number is N;
   - stepping back and forth across GOP edges;
-  - reverse at −1, −2, −4 and −8 across GOP edges, at every GOP, with the frames shown in falling order and none behind the clock;
+  - reverse at −1 and −2 across GOP edges, at every GOP, with the frames shown in falling order and none behind the clock;
   - the channel list;
   - the mixing;
   - timecode maths (drop-frame included);
@@ -202,6 +202,6 @@ None at the moment. New ones are added here with what each depends on.
   - **Keys:** checked against Magvault's Logging keys, then against common Linux players and editors (mpv, VLC, Kdenlive, Shotcut, DaVinci Resolve). Chosen: `j` `k` `l` as Resolve (again: faster; the other direction goes straight to 1×), `k` held with `j` / `l` for one frame, `f` and `Esc` for full screen, and mute on `Shift+M`, because plain `m` is Magvault's slow-motion key. `docs/key-command-parity.md` has the table and the check.
   - **`Shift+←` / `Shift+→`** step one second at the clip's own rate: its rate rounded to whole frames (24 at 23.976, 25, 30 at 29.97, 50, 60 at 59.94).
 - **18 December 2026. The last three open points:**
-  - **Reverse at 2×, 4× and 8× is in version 1** (M4), as forward. It reuses the frame cache and decoding a GOP ahead; at 320p it is cheap, and sound is muted at those speeds anyway. `rate` takes −2, −4 and −8 (section 4); `j` pressed again doubles as `l` does.
+  - **Reverse at 2× is in version 1** (M4); 2× is the most in reverse (owner, the same day). It reuses the frame cache and decoding a GOP ahead, and sound is muted at that speed. `rate` takes −2 (section 4); `j` pressed again goes to −2× and stays there. Forward stays at 1×, 2×, 4× and 8×.
   - **The name is `magplay`:** the binary `magplay`, the crates `magplay-core` and `magplay-view`, the package `magplay`.
   - **No Mac build.** Windows is not planned either. MagPlay is built, tested and packaged for Ubuntu 26.04 only. The code keeps cheap portability (paths, platform code in one place) but no work goes into other platforms.

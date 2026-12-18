@@ -28,7 +28,7 @@ MagPlay's log lines, on standard error and in daily files under `$XDG_STATE_HOME
 One media file MagPlay plays. MagPlay plays one clip at a time.
 
 **Proxy**  
-A smaller copy of camera media made by Magvault for browsing: the **320p proxy** (H.264 in MP4) and the optional **HQ proxy** (HEVC, possibly 10-bit). Proxies keep the source's exact frame rate and every audio channel.
+A smaller copy of camera media made by Magvault for browsing: the **320p proxy** (H.264 in MP4) and the optional **HQ proxy** (HEVC; 8-bit in Magvault's example profile, 10-bit possible). Proxies keep the source's exact frame rate and every audio channel.
 
 **Stream**  
 One video or audio track inside a clip. Cameras often record several mono audio streams.
@@ -49,12 +49,12 @@ A frame's place in the clip, counting from 0 at the first video frame. Worked ou
 A frame that decodes on its own. Decoding can start only at a keyframe.
 
 **GOP (group of pictures)**  
-A keyframe and the frames after it up to the next keyframe. Magvault's proxies have a GOP of one second. A long GOP makes seeking and stepping back slower.
+A keyframe and the frames after it up to the next keyframe. Magvault's proxies will have a GOP of one second, rounded up to whole frames. A long GOP makes seeking and stepping back slower.
 
 ## Time and timecode
 
 **Timecode**  
-`HH:MM:SS:FF`: the time of day or the camera's count, as hours, minutes, seconds and frames. It comes from the file's timecode tag, else the host's `start_tc`, else there is none.
+`HH:MM:SS:FF`: the time of day or the camera's count, as hours, minutes, seconds and frames. It comes from the file's timecode tag, else the host's `start_tc`, else there is none. Magvault sends no `start_tc`, so for its proxies it is the file's tag or nothing.
 
 **Drop-frame timecode**  
 Timecode for 29.97 and 59.94 that skips frame labels `00` and `01` (`00`–`03` at 59.94) at the start of every minute except every tenth, so the timecode keeps up with the clock. Written with `;` before the frames: `10:04:12;05`.
@@ -96,7 +96,7 @@ The level of one channel, shown in the overlay.
 ## Window
 
 **Overlay**  
-Text and meters drawn over the picture: timecode, frame number and count, time, speed, the title and the channel meters. `o` or the `overlay` command turns it off.
+Text and meters drawn over the picture: timecode, frame number and count, time, speed, the title and the channel meters. `Shift+O` or the `overlay` command turns it off.
 
 **Letterbox**  
 Black bars that keep the picture in its aspect ratio when the window's shape differs.

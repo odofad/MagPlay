@@ -226,7 +226,7 @@ The `cpal` callback runs on a real-time thread. A glitch there is heard.
 ## 19. Drawing (GPU)
 
 - Shaders are WGSL files in `magplay-view/src/shaders/`, loaded with `include_str!`. No shader source in Rust strings.
-- YUV to RGB happens in the shader, from the stream's colour tags (BT.601 / BT.709, limited or full range). The CPU never converts colours.
+- YUV to RGB happens in the shader, from the stream's colour tags (BT.601 / BT.709, limited or full range). A stream with no tags is BT.709, limited range (PLAN §3). Log footage is shown as it is: no grading, no tone mapping. The CPU never converts colours.
 - Textures and buffers are made once per clip size and reused. A frame upload writes into existing textures.
 - Backend order: Vulkan, then GL. The backend in use is reported in `hello` (`backend`). No usable backend is `no_gpu`.
 - The picture keeps its aspect ratio (letterboxed) at every window size.

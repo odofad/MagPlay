@@ -16,7 +16,9 @@ A small player that another program starts, tells what to play, and listens to. 
 1. **Play local files** that FFmpeg can decode. The main target is Magvault's proxies:
    - 320p H.264 in MP4, at the source's exact frame rate (interlaced sources become progressive at the same frame count);
    - every audio channel of the source kept, never downmixed; possibly in several audio streams (cameras often record 4 mono tracks);
-   - optional HQ proxies in HEVC, possibly 10-bit, shown as SDR.
+   - optional HQ proxies in HEVC (Magvault's example profile is 8-bit; 10-bit must still play), shown as SDR.
+
+   What Magvault's proxies hold is in Magvault's `docs/magplay-answers.md` (Q1): AAC audio, one stream per source stream; interlaced sources made progressive one frame per frame (50i becomes 25p); from Magvault's Phase 8, a keyframe every second rounded up to whole frames and colour tags on every proxy.
 2. **Exact frame rate:** the clip's own rate, as a rational number (`30000/1001`). No conversion and no dropped or repeated frames when the machine keeps up.
 3. **Frame-accurate seek:** "go to frame N" shows frame N. Frame numbers count from 0 at the first video frame.
 4. **Step** ±1 frame, and ±N. Stepping back must feel instant: keep a cache of recently decoded frames.
@@ -42,8 +44,8 @@ A small player that another program starts, tells what to play, and listens to. 
     - `←` `→` frame step;
     - `Shift+←` `Shift+→` one second: the clip's rate rounded to whole frames (24, 25, 30, 50, 60);
     - `f` full screen, `Esc` leaves full screen;
-    - `Shift+M` mute (plain `m` is Magvault's slow-motion key);
-    - `o` overlay.
+    - `Shift+M` mute (plain `m` is Magvault's key for marking clips);
+    - `Shift+O` overlay (plain `o` is Magvault's Voice-over key).
 
     The host can turn any of them off. Every other key goes to the host.
 11. **Never writes** to the media it plays. Its own state (window place) and its log go in `$XDG_STATE_HOME/magplay/`.
@@ -66,7 +68,7 @@ A small player that another program starts, tells what to play, and listens to. 
 
 **Parts (one Cargo workspace)**
 - `magplay-core` (library): opening, decoding, the frame cache, the clocks, audio mixing and the commands. No window. It can run headless, which tests use.
-- `magplay-view` (library): the window and drawing: `winit` + `wgpu`. YUV planes are uploaded as textures and converted to RGB in a shader (BT.601 / BT.709 from the stream's colour tags), so no CPU colour conversion.
+- `magplay-view` (library): the window and drawing: `winit` + `wgpu`. YUV planes are uploaded as textures and converted to RGB in a shader (BT.601 / BT.709 from the stream's colour tags; a file with no tags is BT.709, limited range, because Magvault's proxies are of HD or larger footage), so no CPU colour conversion. Log footage stays log-looking: MagPlay never grades.
 - `magplay` (binary): the protocol on stdin and stdout, putting the two together.
 
 Rust hosts can use `magplay-core` and `magplay-view` directly. Every other host uses the binary.
@@ -91,7 +93,7 @@ The threads talk through channels, with no shared mutable state beyond them.
 **Seeking and stepping**
 - Seek: FFmpeg seeks to the keyframe at or before the target, then decodes forward, throwing frames away until the target frame. Frame N is identified by its presentation time, never by counting packets.
 - The frame cache keeps decoded frames around the current position: about 250 at 320p (roughly 70 MB), and fewer at HQ sizes. It is bounded by memory, not by frame count. Stepping back and reverse playback read from the cache and decode the previous group of pictures when they run out.
-- Magvault encodes its proxies with a keyframe every second, which keeps every seek short. MagPlay must still work with any GOP, just more slowly.
+- Magvault will encode its proxies with a keyframe every second, rounded up to whole frames, from its Phase 8 (today x264's default, up to 250 frames). That keeps every seek short. MagPlay must still work with any GOP, just more slowly.
 
 **Errors**
 - A file that won't open, or a stream that won't decode, is an `error` event with a stable `code` and a message. MagPlay keeps running and waits for the next `open`.
@@ -128,8 +130,10 @@ JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's st
 | `opened` | `path`, `frames`, `fps` (rational string), `duration_s`, `width`, `height`, `timecode` (start, or null), `audio`: a list of `{stream, channel, layout_name}` | After `open` succeeds |
 | `position` | `frame`, `seconds`, `tc` (or null), `rate` | On every change while paused, and at most 10 times a second while playing |
 | `state` | `state`: `playing` / `paused` / `ended` | On change |
-| `key` | `key` (as `winit` names it), `mods` | A key pressed in the window that MagPlay does not handle |
+| `key` | `key`: MagPlay's own name (below), `mods`: a list of `"shift"`, `"ctrl"`, `"alt"` | A key pressed in the window that MagPlay does not handle |
 | `closed` | | After `close` |
+
+Key names (decided 18 December 2026 with Magvault, its Q8; they map one-to-one onto crossterm's): a printable key is the character it produces (`"m"`, `"M"`, `"2"`, `"["`); a named key is `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`, `"Enter"`, `"Esc"`, `"Tab"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"Space"`, `"F1"`…`"F12"`. For a printable character, `"shift"` is in `mods` only when Shift changes nothing visible: `"M"` comes with `mods: []`, `Shift+Space` with `["shift"]`. MagPlay maps `winit`'s keys to these names in one place, so a `winit` upgrade cannot change them.
 
 Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits).
 
@@ -142,7 +146,7 @@ Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a
   - each audio channel a different tone;
   - a white flash with a beep on every whole second, for checking picture and sound stay in step.
 
-  It makes them at 23.976, 25, 29.97 (drop-frame timecode), 50 and 59.94, with GOPs of 1, 25 and 250, and with 2, 4 and 8 channels, including a file with 4 mono streams.
+  It makes them at 23.976, 25, 29.97 (drop-frame timecode), 50 and 59.94, with GOPs of 1, one second rounded up (24, 25, 30, 50, 60: what Magvault's proxies will use) and 250, and with 2, 4 and 8 channels in AAC, including a file with 4 mono streams. Colour: one clip tagged BT.709, one tagged BT.601, one with no tags.
 - **Headless tests** (`magplay-core`, no window):
   - seek to frame N decodes the frame whose burnt-in number is N;
   - stepping back and forth across GOP edges;
@@ -179,7 +183,9 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 ## 8. How Magvault will use it (for orientation; built on Magvault's side)
 
 - Magvault's Logging screen starts `magplay` on the machine in front of the logger, as the Magvault client, and keeps one player for the whole session.
-- When the selection moves, Magvault sends `open` with the proxy's local path, the clip's name as the title and the clip's start timecode. A client logging the server's mags fetches the 320p proxy into a local cache through Magvault's gate first.
+- When the selection moves, Magvault sends `open` with the proxy's local path, the clip's name as the title, and `play: true` from frame 0: the player follows the selection. It sends no `start_tc` (Magvault keeps no clip timecode), so timecode comes from the file's tag or there is none. A client logging the server's mags fetches the 320p proxy into a local cache through Magvault's gate first, and sends `open` only once the file is complete.
+- On `open`, MagPlay keeps the sound choice (channels, map, volume, mute); the speed goes back to 1× when `play` is true, else pause.
+- Magvault does not copy MagPlay's standard error; it logs `error` events at WARN and MagPlay's exit. Logging works without MagPlay (missing, or `no_gpu`), so Magvault's package only `Recommends` `magplay`.
 - Every key MagPlay does not own goes back to Magvault as a `key` event, so a logger can press `b` (B-roll) or `2` (Wide) in either window. MagPlay's own keys avoid Magvault's Logging keys (`docs/key-command-parity.md`); Magvault turns one off with `keys` only if it ever needs it.
 - Magvault never asks MagPlay to change a file, and MagPlay never needs to know about mags, projects or clips.
 - Questions for the Magvault team are in `docs/magvault-questions.md`; their answers are recorded in section 11.
@@ -191,7 +197,10 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 ## 10. Open points (for the owner)
 
-- **The window on Wayland** (found 18 December 2026). Ubuntu 26.04's desktop runs on Wayland only, and on Wayland a program can neither place its window nor keep it on top; only its size is its own. Requirement 8 (position remembered) and `window` `on_top` and `geometry`'s position cannot work as written. Proposed: native Wayland; MagPlay remembers and sets its size; position and on-top are left to the desktop (the logger uses the window's menu), and MagPlay logs that it ignored them. The other choice is to run through XWayland, which gets position and on-top back but can look soft on scaled screens. The spike (build plan S0.4) checks both on dora first; Magvault's needs are questions Q5–Q7. Decide before M4.
+- **The window on Wayland** (found 18 December 2026). Ubuntu 26.04's desktop runs on Wayland only, and on Wayland a program can neither place its window nor keep it on top; only its size is its own. Requirement 8 (position remembered) and `window` `on_top` and `geometry`'s position cannot work as written. Proposed by both MagPlay and Magvault (its answers to Q5–Q7): native Wayland, not XWayland; MagPlay remembers and sets its size; position is left to the desktop (the logger places the window once per session); `on_top` does nothing on Wayland and MagPlay logs that it ignored it; Magvault sends no position. The spike (build plan S0.4) checks it on dora. **Owner to confirm.**
+- **The logging workstations** (Magvault's Q4 answer). Loggers work at a Linux workstation with a desktop, never over SSH. Which workstations and GPUs are they, and does dora (a VM) stand in for them for now? If dora's GPU is emulated in software, the GL and Vulkan checks and the CPU target will not mean much there.
+- **PPA and versions** (Magvault's Q16 answer, recommended): the same PPA as Magvault, from its Phase 9, with MagPlay's own version numbers (`1.0.0` at M5). **Owner to confirm.**
+- **Real proxies on dora** (Magvault's Q18 answer): two or three 320p proxies from serval's ServalTest mags copied to dora, and one HQ proxy queued on serval first (there is none yet). **Owner** to approve and say who copies them.
 
 
 ## 11. Decisions
@@ -208,3 +217,12 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
   - **Reverse at 2× is in version 1** (M4); 2× is the most in reverse (owner, the same day). It reuses the frame cache and decoding a GOP ahead, and sound is muted at that speed. `rate` takes −2 (section 4); `j` pressed again goes to −2× and stays there. Forward stays at 1×, 2×, 4× and 8×.
   - **The name is `magplay`:** the binary `magplay`, the crates `magplay-core` and `magplay-view`, the package `magplay`.
   - **No Mac build.** Windows is not planned either. MagPlay is built, tested and packaged for Ubuntu 26.04 only. The code keeps cheap portability (paths, platform code in one place) but no work goes into other platforms.
+- **18 December 2026. Magvault's answers** (Magvault `docs/magplay-answers.md`, at `122d4e8`, to `docs/magvault-questions.md`):
+  - **Proxies:** H.264 High 4:2:0 8-bit at 320p, HEVC 8-bit for the example HQ profile, AAC audio with every source stream kept, interlaced sources made progressive one frame per frame. From Magvault's Phase 8 (its D39): a keyframe every second rounded up to whole frames, and colour tags on every proxy (BT.709, limited range, when the source has none). So **a file with no colour tags is BT.709, limited range** in MagPlay, not BT.601 (section 3). The fixtures add the one-second GOPs and tagged and untagged clips (section 5).
+  - **Timecode:** Magvault sends no `start_tc`; the file's tag wins, else frame and time only.
+  - **Files:** `open` only for complete files; paths are always UTF-8.
+  - **Keys:** MagPlay names its own keys, one-to-one with crossterm's, with the Shift rule in section 4. **The overlay moves to `Shift+O`**, because `o` is Logging's Voice-over (Magvault's draft key map, its D39). Magvault's `m` now marks clips (slow motion becomes automatic); `Shift+M` mute still fits. Key forwarding is needed by Magvault's Phase 8; M4's place is fine.
+  - **The next clip:** `open` with `play: true` from frame 0; the sound choice and mute are kept; the speed goes back to 1×. The logger chooses channels; MagPlay keeps the choice between opens.
+  - **Position** is only shown, never stored; 10 a second is plenty.
+  - **Tests:** Magvault's Phase 8 suites drive MagPlay headless (event order, keys from the player's window, Logging without MagPlay). Phase 8 needs M1–M4 with headless mode when it starts; no date yet.
+  - **Packaging and logs:** Magvault `Recommends` `magplay`. It does not copy MagPlay's standard error.

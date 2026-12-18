@@ -23,27 +23,29 @@ Keys are named without Shift unless Shift is written: `m` is the plain key, `Shi
 | `f` | `window` | `fullscreen`: the opposite of now | mpv, VLC |
 | `Esc` | `window` | `fullscreen: false`, **only while full screen**; otherwise `Esc` goes to the host | mpv |
 | `Shift+M` | `audio` | `mute`: the opposite of now | `m` in mpv and VLC; moved to `Shift+M` (see below) |
-| `o` | `overlay` | `on`: the opposite of now | mpv (`o` shows its on-screen display) |
+| `Shift+O` | `overlay` | `on`: the opposite of now | `o` in mpv (its on-screen display); moved to `Shift+O` (see below) |
 
 The pressing rules for `j` and `l` follow DaVinci Resolve: the key for the other direction goes straight to 1× that way, rather than slowing down step by step (Shotcut's way). It is the simplest to predict while logging.
 
 ## Checked against Magvault
 
-Magvault is the first host. The logger's keys must work from either window (PLAN §8), so MagPlay's own keys must not take a key Magvault's Logging screen needs. Checked on 18 December 2026 against Magvault at `d0af7dc`: its shared keys (PLAN D8), the Logging keys in `src/tui/server/logging/keys.rs`, and the Logging mockup.
+Magvault is the first host. The logger's keys must work from either window, so MagPlay's own keys must not take a key Magvault's Logging screen needs. Checked on 18 December 2026 against Magvault at `122d4e8`: its shared keys (PLAN D8), its Logging key map (PLAN D39, a draft until the Logging mockup is redrawn) and its answers to MagPlay's questions (`docs/magplay-answers.md`, Q10).
 
 | Magvault key | Magvault meaning | In MagPlay's window |
 |---|---|---|
-| `m` | Logging: toggle slow motion | **Clash with mute in mpv and VLC.** MagPlay mutes with `Shift+M` instead, so `m` goes to Magvault. Slow motion is pressed far more often than mute while logging. |
-| `0`–`5` | Logging: rating | sent to Magvault |
-| `t`, `c`, `v`, `d`, `r` | Logging: tags field, complete, revert, details, reload | sent to Magvault |
-| `[` `]` | Logging: previous / next unlogged clip | sent to Magvault (mpv uses them for speed; MagPlay does not) |
-| `↑` `↓`, `PgUp` `PgDn`, `Home` `End`, `Tab`, `Enter` | D8: move in a list, panes, open | sent to Magvault, so the logger can move through clips from the player window |
-| `/`, `?`, `F1`, `1`–`9`, `q` | D8: search, help, panes, quit | sent to Magvault |
+| `i` `p` `w` `b` `e` `t` | Logging: the clip's Type (Interview, Presenter, Wildlife, B-roll, Establishing, BTS) | sent to Magvault |
+| `o` | Logging: Type Voice-over | **Was MagPlay's overlay key, as in mpv.** The overlay moved to `Shift+O` at Magvault's request; `o` goes to Magvault. |
+| `m` | Logging: mark clips (slow motion is now automatic) | sent to Magvault. MagPlay mutes with `Shift+M` (mpv and VLC use `m`). |
+| `1`–`5` | Logging: shot size | sent to Magvault |
+| `r` then a digit | Logging: rating | sent to Magvault |
+| `n`, `Enter` | Logging: next unlogged clip; accept and move on | sent to Magvault |
+| `[` `]` | Logging: ±5 s, which Magvault turns into a MagPlay command | sent to Magvault, which sends the command back |
+| `Shift+↓`, `↑` `↓`, `PgUp` `PgDn`, `Home` `End`, `Tab` | D8: mark a run, move in a list, panes | sent to Magvault, so the logger can move through clips from the player window |
+| `/`, `?`, `F1`, `q` | D8: search, help, quit | sent to Magvault |
 | `Esc` | D8: back | sent to Magvault, except while MagPlay is full screen, when it leaves full screen first |
-| `Space` | D8: mark in a list | MagPlay's play / pause. Magvault's Logging mockup already gives `Space` to the player when the player has focus. |
-| `←` `→` | Magvault: previous / next pane | MagPlay's frame step. Magvault's Logging mockup gives the arrows to the player when it has focus (it proposed 5 s; that mockup predates MagPlay). |
+| `Space`, `j` `k` `l`, `←` `→` | Logging: the same playback keys, sent to MagPlay as commands | MagPlay's own, with the same meaning in both windows |
 
-No other clash: Magvault's Logging screen does not use `j`, `k`, `l`, `f`, `o` or `Shift+←` `Shift+→`. When Magvault adds Logging keys, it checks them against this table; if one must clash, Magvault turns MagPlay's key off with `keys`.
+No other clash: `f`, `Esc` (full screen), `Shift+M`, `Shift+O` and `Shift+←` `Shift+→` are free in Logging. Magvault's key map is a draft until its Logging mockup is redrawn; it is checked against this table again then. If a key must still clash, Magvault turns MagPlay's key off with `keys`.
 
 ## Commands with no key
 

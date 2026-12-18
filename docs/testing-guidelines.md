@@ -54,7 +54,7 @@ PLAN §5: fixtures are made by script and never committed.
   - its **frame number** burnt in twice: as text for people, and as a machine-readable code (a row of large black and white blocks, one per bit) that survives 320p H.264. Tests read the code, never the text;
   - each **audio channel as its own tone**, at a frequency listed in the manifest, so a test can tell channels apart;
   - a **white flash with a beep** on every whole second, for the sync test.
-- The set (PLAN §5): 23.976, 25, 29.97 with drop-frame timecode, 50 and 59.94; GOPs of 1, 25 and 250; 2, 4 and 8 channels; one file with 4 mono streams; one file with a timecode tag and one without; an HEVC 10-bit HQ-style clip; and broken files (truncated, not media, no video) for the error codes.
+- The set (PLAN §5): 23.976, 25, 29.97 with drop-frame timecode, 50 and 59.94; GOPs of 1, one second rounded up (as Magvault's proxies) and 250; 2, 4 and 8 channels in AAC; one file with 4 mono streams; one file with a timecode tag and one without; clips tagged BT.709 and BT.601 and one with no colour tags; an HEVC 8-bit and an HEVC 10-bit HQ-style clip; and broken files (truncated, not media, no video) for the error codes.
 - The **short set** for the fast suite is a few seconds of 25 and 29.97 at GOP 25 with 2 channels, and the broken files. The full suite uses every fixture.
 - The script follows the rulebook's rules for external tools (§10): no shell interpolation of names, `LC_ALL=C`, a timeout per run.
 - A test that needs a fixture that is missing **fails** and says to run `fixtures/make.sh`. It never skips silently. The suite runs the script first when `fixtures/out/` is missing or older than the script.
@@ -135,7 +135,7 @@ Every capture is looked at, not only those of failed steps. The report has a "Sc
 - overlay text cut off or overlapping (timecode, frame number, title, speed);
 - the frame number in the overlay differs from the number burnt into the picture;
 - the picture stretched, cropped or not centred;
-- colours wrong for the stream's tags (a BT.709 clip shown as BT.601, limited range shown as full);
+- colours wrong for the stream's tags (a BT.709 clip shown as BT.601, limited range shown as full, an untagged clip not shown as BT.709);
 - a meter for a channel the clip does not have, or missing for one it has;
 - wording that differs from the docs.
 

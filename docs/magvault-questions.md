@@ -1,5 +1,7 @@
 # Questions for the Magvault team
 
+**Answered** on 18 December 2026 in Magvault's `docs/magplay-answers.md` (`122d4e8`). The answers are recorded in `PLAN.md` §11; the ones left to the owner are in `PLAN.md` §10.
+
 From the MagPlay side, 18 December 2026. MagPlay is the player Magvault's Logging screen will drive (MagPlay `PLAN.md`; protocol `magplay/1` in its §4). These are the things MagPlay cannot decide alone. Each says why it matters, what MagPlay will do if nothing changes, and which build step waits on it (`docs/build-plan.md`).
 
 Answers go into MagPlay's `PLAN.md` §11 with their date. A question that turns out to be the owner's goes to PLAN §10.

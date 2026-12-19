@@ -1,6 +1,6 @@
 # Questions for the Magvault team
 
-**Open: Q20, Q21 and Q22** (second round, 19 December 2026; section G). We ask for the Magvault team's **recommendation** on each, with its reasons: the owner then decides. Please answer, as before, in Magvault's `docs/magplay-answers.md`, under a new heading for the second round.
+**Q20 to Q22 answered** on 19 December 2026 in Magvault's `docs/magplay-answers.md`, section G (`fde50d2`). Each answer is a recommendation; the owner's decisions are in `PLAN.md` §10 until made, then §11.
 
 **Q1 to Q19 answered** on 18 December 2026 in Magvault's `docs/magplay-answers.md` (`122d4e8`). The answers are recorded in `PLAN.md` §11; the ones left to the owner are in `PLAN.md` §10.
 

@@ -28,7 +28,7 @@ A change that adds a thing with one owner adds its row here in the same commit, 
 | The protocol's vocabulary: commands, events, fields, error codes, key names | `magplay-core`: `command.rs`, `error.rs` *(M0.7)* | The types and their `serde` names | measure `protocol_literals`; test that every command and event round-trips *(M0.7)* |
 | Error codes and exit codes | `ErrorCode` in `error.rs` *(M0.7)*; exit codes in `magplay/src/main.rs` *(M1.6)* | `ErrorCode`, never a message's text | measure `error_text_matches`; the contract transcripts |
 | Log lines (stderr and the daily file) | The log module, `magplay-core` *(M1.1)* | Its functions | Clippy `print_stderr`; measure `prints_in_libraries`; unit tests of the line format |
-| Frame ↔ time conversions | `magplay-core/src/time` *(M0.8)* | `FrameNumber`, `Pts`, `FrameRate`, `TimeBase` | review only for `f64` frame maths; unit tests at every rate *(M0.8)* |
+| Frame ↔ time conversions | `magplay-core/src/time` (`Timeline`) | `FrameNumber`, `Pts`, `FrameRate`, `TimeBase`, and `Timeline`'s `pts_of`, `frame_nearest`, `frame_showing_at`, `seconds_of`, `frame_at_seconds` | review only for `f64` frame maths; unit tests at five rates, four time bases and four starts |
 | Timecode, drop-frame included | `time/timecode` *(M3.5)* | Its parse and format | unit tests at every boundary |
 | Player state | The player state machine, `magplay-core/src/player` *(M1.5)* | A `Command`; nothing else changes the state (rulebook §13) | review only; headless tests |
 | Keys MagPlay owns, and their commands | One key map in `magplay-view` *(M1.9)*, as `docs/key-command-parity.md` | The `Command` it gives | test: one per row of the parity table |

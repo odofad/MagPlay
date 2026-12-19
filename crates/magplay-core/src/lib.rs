@@ -2,3 +2,5 @@
 //!
 //! It runs headless and never depends on `magplay-view`, `winit` or `wgpu`.
 #![warn(missing_docs)]
+
+pub mod time;

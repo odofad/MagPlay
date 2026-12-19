@@ -1,20 +1,59 @@
-//! The program's loop: lines from the host become commands for the player, and the
-//! player's events go back as lines, until `quit` or until the host closes standard input.
+//! The program's loop: lines from the host, and keys from MagPlay's own window, become
+//! commands for the player; the player's events go back as lines, and the frame due goes to
+//! the screen; until `quit` or until the host closes standard input.
 //!
 //! Order (PLAN §4): the events a command causes come first, then its `ok`; a failed command
-//! gives only its `error`. The player is ticked between lines and every [`TICK`], so the
-//! frame due and `position` keep up with the clock.
+//! gives only its `error`. A key's command goes the same way, with no `id` (coding rulebook
+//! §13). The player is ticked after every input and every [`TICK`], so the frame due and
+//! `position` keep up with the clock.
 
 use crate::protocol::{self, Input, Writer};
-use magplay_core::clock::MonotonicClock;
+use magplay_core::clock::{Clock, MonotonicClock};
 use magplay_core::command::event::{Backend, Drawing, Event, Hello};
-use magplay_core::command::{Command, Request};
+use magplay_core::command::{Command, Request, Window};
+use magplay_core::error::{Error, ErrorCode};
+use magplay_core::media::decode::VideoFrame;
+use magplay_core::media::Colour;
+use magplay_core::player::feed::FrameFeed;
 use magplay_core::player::Player;
+use magplay_view::window::FullScreen;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
-/// How often the player is ticked when no line comes: well under a frame at 60 fps.
+/// How often the player is ticked when nothing comes: well under a frame at 60 fps.
 const TICK: Duration = Duration::from_millis(4);
+
+/// Where the frames go: the window, or nowhere when headless.
+pub trait Screen {
+    /// Shows a frame.
+    fn show(&self, frame: VideoFrame, colour: Colour);
+    /// Shows nothing.
+    fn clear(&self);
+    /// Fills the screen, or stops filling it.
+    fn set_fullscreen(&self, full: FullScreen);
+}
+
+/// No window: frames are dropped (the test switch, PLAN §5).
+#[derive(Debug, Default)]
+pub struct NoScreen;
+
+impl Screen for NoScreen {
+    fn show(&self, _frame: VideoFrame, _colour: Colour) {}
+    fn clear(&self) {}
+    fn set_fullscreen(&self, _full: FullScreen) {}
+}
+
+impl Screen for magplay_view::window::Handle {
+    fn show(&self, frame: VideoFrame, colour: Colour) {
+        magplay_view::window::Handle::show(self, frame, colour);
+    }
+    fn clear(&self) {
+        magplay_view::window::Handle::clear(self);
+    }
+    fn set_fullscreen(&self, full: FullScreen) {
+        magplay_view::window::Handle::set_fullscreen(self, full);
+    }
+}
 
 /// Why the loop ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,56 +81,128 @@ pub fn hello(backend: Backend, drawing: Drawing) -> Hello {
     Hello::new(env!("CARGO_PKG_VERSION"), backend, drawing)
 }
 
-/// Sends `hello`, then runs the loop on `lines`, writing to `out`, until `quit` or the host goes.
-pub fn run(lines: &Receiver<Input>, out: &mut Writer, hello: Hello) -> Ended {
+/// Sends `hello`, then runs the loop on `inputs`, writing to `out` and showing frames on
+/// `screen`, until `quit` or the host goes.
+pub fn run(inputs: &Receiver<Input>, out: &mut Writer, hello: Hello, screen: &dyn Screen) -> Ended {
+    run_on(inputs, out, hello, screen, Box::new(MonotonicClock::new()))
+}
+
+/// [`run`] on a given clock.
+fn run_on(
+    inputs: &Receiver<Input>,
+    out: &mut Writer,
+    hello: Hello,
+    screen: &dyn Screen,
+    clock: Box<dyn Clock>,
+) -> Ended {
     if out.send(&Event::Hello(hello)).is_err() {
         return Ended::HostGone;
     }
-    let mut player = Player::new(Box::new(MonotonicClock::new()));
+    let mut state = Loop { player: Player::new(clock), feed: None, screen };
     loop {
-        let events = match lines.recv_timeout(TICK) {
-            Ok(Input::Line(line)) => match protocol::parse(&line) {
-                Ok(request) => {
-                    let quit = request.command == Command::Quit;
-                    let events = answer(&mut player, &request);
-                    if quit {
-                        // Best effort: the host asked to stop, so a lost reply changes nothing.
-                        let _ = send_all(out, &events);
-                        return Ended::Quit;
-                    }
-                    events
-                }
-                Err((id, error)) => {
-                    magplay_core::log_debug!("refused a line: {}", error.message());
-                    vec![Event::error(id, &error)]
-                }
-            },
-            Ok(Input::TooLong) => {
-                let error = magplay_core::error::Error::new(
-                    magplay_core::error::ErrorCode::BadCommand,
-                    format!("a line was longer than {} bytes", protocol::MAX_LINE),
-                );
-                vec![Event::error(None, &error)]
-            }
-            Ok(Input::Closed) | Err(RecvTimeoutError::Disconnected) => return Ended::HostGone,
-            Err(RecvTimeoutError::Timeout) => player.tick(),
+        let (mut events, ended) = match inputs.recv_timeout(TICK) {
+            Ok(input) => state.input(input),
+            Err(RecvTimeoutError::Timeout) => (Vec::new(), None),
+            Err(RecvTimeoutError::Disconnected) => (Vec::new(), Some(Ended::HostGone)),
         };
-        if send_all(out, &events).is_err() {
-            return Ended::HostGone;
+        if ended.is_none() {
+            events.extend(state.player.tick());
+        }
+        state.follow(&events);
+        // Best effort after quit: the host asked to stop, so a lost reply changes nothing.
+        let sent = send_all(out, &events);
+        match (ended, sent) {
+            (Some(ended), _) => return ended,
+            (None, Err(_)) => return Ended::HostGone,
+            (None, Ok(())) => {}
         }
     }
 }
 
-/// The events of one command, then its `ok`; or its `error` alone.
-fn answer(player: &mut Player, request: &Request) -> Vec<Event> {
-    match player.apply(&request.command) {
-        Ok(mut events) => {
-            events.extend(request.id.clone().map(|id| Event::Ok { id }));
-            events
+/// The player, the frames of its clip, and where they go.
+struct Loop<'a> {
+    player: Player,
+    feed: Option<(FrameFeed, Colour)>,
+    screen: &'a dyn Screen,
+}
+
+impl Loop<'_> {
+    /// The events for one input, and whether the loop ends after sending them.
+    fn input(&mut self, input: Input) -> (Vec<Event>, Option<Ended>) {
+        match input {
+            Input::Line(line) => match protocol::parse(&line) {
+                Ok(request) => {
+                    let quit = request.command == Command::Quit;
+                    (self.answer(&request), quit.then_some(Ended::Quit))
+                }
+                Err((id, error)) => {
+                    magplay_core::log_debug!("refused a line: {}", error.message());
+                    (vec![Event::error(id, &error)], None)
+                }
+            },
+            Input::TooLong => {
+                let why = format!("a line was longer than {} bytes", protocol::MAX_LINE);
+                (vec![Event::error(None, &Error::new(ErrorCode::BadCommand, why))], None)
+            }
+            Input::Own(command) => (self.answer(&Request { id: None, command }), None),
+            Input::Closed => (Vec::new(), Some(Ended::HostGone)),
         }
-        Err(error) => {
-            magplay_core::log_warn!("a command failed: {}", error.message());
-            vec![Event::error(request.id.clone(), &error)]
+    }
+
+    /// The events of one command, then its `ok`; or its `error` alone.
+    fn answer(&mut self, request: &Request) -> Vec<Event> {
+        let applied = match &request.command {
+            Command::Window(window) => self.window(window),
+            command => self.player.apply(command),
+        };
+        match applied {
+            Ok(mut events) => {
+                events.extend(request.id.clone().map(|id| Event::Ok { id }));
+                events
+            }
+            Err(error) => {
+                magplay_core::log_warn!("a command failed: {}", error.message());
+                vec![Event::error(request.id.clone(), &error)]
+            }
+        }
+    }
+
+    /// `window`: the screen's, not the player's.
+    fn window(&self, window: &Window) -> Result<Vec<Event>, Error> {
+        if window.size.is_some() {
+            return Err(Error::new(
+                ErrorCode::BadCommand,
+                "window size is not built yet (build plan M4.3)".to_string(),
+            ));
+        }
+        if let Some(on) = window.fullscreen {
+            self.screen.set_fullscreen(if on { FullScreen::On } else { FullScreen::Off });
+        }
+        Ok(Vec::new())
+    }
+
+    /// Follows the player: a new clip gets a feed, a closed one clears the screen, and the
+    /// frame due goes to the screen once.
+    fn follow(&mut self, events: &[Event]) {
+        for event in events {
+            match event {
+                Event::Opened(_) => {
+                    self.feed =
+                        self.player.path().zip(self.player.media()).map(|(path, info)| {
+                            (FrameFeed::decoding(path.to_path_buf(), info.clone()), info.video.colour)
+                        });
+                }
+                Event::Closed => {
+                    self.feed = None;
+                    self.screen.clear();
+                }
+                _ => {}
+            }
+        }
+        if let (Some((feed, colour)), Some(due)) = (self.feed.as_mut(), self.player.frame()) {
+            if let Some(frame) = feed.take_due(due) {
+                self.screen.show(frame, *colour);
+            }
         }
     }
 }

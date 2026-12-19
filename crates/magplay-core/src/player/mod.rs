@@ -224,5 +224,7 @@ fn not_built(step: &str) -> Error {
     Error::new(ErrorCode::BadCommand, format!("this command is not built yet (build plan {step})"))
 }
 
+pub mod feed;
+
 #[cfg(test)]
 mod tests;

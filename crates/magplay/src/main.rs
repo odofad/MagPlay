@@ -14,6 +14,7 @@ mod run;
 use magplay_core::command::event::{Backend, Drawing, Event};
 use magplay_core::log::{self, DebugLines};
 use std::process::ExitCode;
+use std::sync::mpsc::{Receiver, Sender};
 
 /// The switches MagPlay knows.
 const USAGE: &str = "usage: magplay [--debug] [--headless]";
@@ -41,8 +42,8 @@ fn main() -> ExitCode {
     }
     log::start(log::default_folder(), debug);
     magplay_core::log_info!("magplay {} started", env!("CARGO_PKG_VERSION"));
-    let lines = match protocol::spawn_reader(std::io::stdin()) {
-        Ok(lines) => lines,
+    let (own, lines) = match protocol::spawn_reader(std::io::stdin()) {
+        Ok(both) => both,
         Err(e) => {
             magplay_core::log_error!("cannot start reading the protocol: {e}");
             return ExitCode::from(1);
@@ -51,26 +52,35 @@ fn main() -> ExitCode {
     match mode {
         Mode::Headless => {
             // Nothing is drawn, so hello says software GL (M4.6 documents this mode).
-            let ended = run::run(&lines, &mut protocol::Writer::new(), run::hello(Backend::Gl, Drawing::Software));
+            let hello = run::hello(Backend::Gl, Drawing::Software);
+            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen);
             magplay_core::log_info!("magplay ended: {}", ended.why());
             ExitCode::SUCCESS
         }
-        Mode::Window => with_window(lines),
+        Mode::Window => with_window(lines, own),
     }
 }
 
-/// Opens the window, then runs the protocol loop on the `player` thread until it ends.
-fn with_window(lines: std::sync::mpsc::Receiver<protocol::Input>) -> ExitCode {
-    let started = magplay_view::window::run(move |ready, handle| {
+/// Opens the window, then runs the protocol loop on the `player` thread until it ends. The
+/// window's keys join the host's lines as commands.
+fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -> ExitCode {
+    let on_ready = move |ready: magplay_view::window::Ready, handle: magplay_view::window::Handle| {
         let player = std::thread::Builder::new().name("player".into()).spawn(move || {
-            let ended = run::run(&lines, &mut protocol::Writer::new(), run::hello(ready.backend, ready.drawing));
+            let hello = run::hello(ready.backend, ready.drawing);
+            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &handle);
             magplay_core::log_info!("magplay ended: {}", ended.why());
             handle.close();
         });
         if let Err(e) = player {
             magplay_core::log_error!("cannot start the player thread: {e}");
         }
-    });
+    };
+    let on_command = move |command| {
+        if own.send(protocol::Input::Own(command)).is_err() {
+            magplay_core::log_debug!("a key came after the player had ended");
+        }
+    };
+    let started = magplay_view::window::run(on_ready, on_command);
     match started {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {

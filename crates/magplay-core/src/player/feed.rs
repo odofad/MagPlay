@@ -1,0 +1,168 @@
+//! From the frame due to the frame to show (build plan M1.9).
+//!
+//! The player says which frame is due; the feed takes decoded frames in order and hands
+//! out the newest one that is due, once. At 1×, while decoding keeps up, that is every frame
+//! once, none skipped and none repeated. When decoding falls behind, the picture waits for
+//! the frame due and shows it as soon as it arrives; frames already late are passed over. When the frame due goes
+//! back (play again after the end), the clip is decoded again from its start; seeking to the
+//! nearest keyframe comes in M3.1.
+
+use crate::error::Error;
+use crate::media::decode::{self, Decoded, VideoDecoder, VideoFrame};
+use crate::media::MediaInfo;
+use crate::time::FrameNumber;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+/// Frames decoded ahead of the one shown.
+pub const AHEAD: usize = 8;
+
+/// What a source of decoded frames has now.
+#[derive(Debug)]
+pub enum Polled {
+    /// The next frame.
+    Frame(VideoFrame),
+    /// None yet: decoding is behind.
+    NotYet,
+    /// No more: the stream ended, or decoding failed (already logged).
+    Done,
+}
+
+/// Decoded frames, in order.
+pub trait FrameSource: Send {
+    /// The next frame, without waiting.
+    fn poll(&mut self) -> Polled;
+}
+
+impl FrameSource for Receiver<Decoded> {
+    fn poll(&mut self) -> Polled {
+        match self.try_recv() {
+            Ok(Decoded::Frame(frame)) => Polled::Frame(frame),
+            Ok(Decoded::End { skipped }) => {
+                if skipped > 0 {
+                    crate::log_warn!("{skipped} broken packets or frames were skipped");
+                }
+                Polled::Done
+            }
+            Ok(Decoded::Failed(e)) => {
+                crate::log_warn!("decoding stopped: {}", e.message());
+                Polled::Done
+            }
+            Err(TryRecvError::Empty) => Polled::NotYet,
+            Err(TryRecvError::Disconnected) => Polled::Done,
+        }
+    }
+}
+
+/// Decoding on this thread: every frame is ready when asked for. For tests and tools.
+impl FrameSource for VideoDecoder {
+    fn poll(&mut self) -> Polled {
+        match self.next_frame() {
+            Ok(Some(frame)) => Polled::Frame(frame),
+            Ok(None) => Polled::Done,
+            Err(e) => {
+                crate::log_warn!("decoding stopped: {}", e.message());
+                Polled::Done
+            }
+        }
+    }
+}
+
+/// Starts a source from the clip's first frame.
+pub type Opener = Box<dyn FnMut() -> Result<Box<dyn FrameSource>, Error> + Send>;
+
+/// The frames to show, from a source the feed can start again.
+pub struct FrameFeed {
+    open: Opener,
+    source: Option<Box<dyn FrameSource>>,
+    /// The first frame decoded that was not yet due.
+    held: Option<VideoFrame>,
+    /// The newest frame before the one due, kept until the one due comes or cannot.
+    best: Option<VideoFrame>,
+    /// The number of the frame last handed out.
+    shown: Option<FrameNumber>,
+}
+
+impl FrameFeed {
+    /// A feed of `path`'s frames, decoded on the `decode` thread.
+    #[must_use]
+    pub fn decoding(path: PathBuf, info: MediaInfo) -> Self {
+        Self::new(Box::new(move || Ok(Box::new(decode::spawn(path.clone(), &info, AHEAD)?) as Box<dyn FrameSource>)))
+    }
+
+    /// A feed from the sources `open` starts.
+    #[must_use]
+    pub fn new(open: Opener) -> Self {
+        Self { open, source: None, held: None, best: None, shown: None }
+    }
+
+    /// The frame to show for `due`, once: the frame due, or the newest before it when the one
+    /// due does not exist. `None` while it has not been decoded yet, or once handed out.
+    pub fn take_due(&mut self, due: FrameNumber) -> Option<VideoFrame> {
+        if self.shown == Some(due) {
+            return None;
+        }
+        // Frames come in order, and those up to the one shown are gone: going back means
+        // decoding again from the start.
+        let behind = self.shown.is_some_and(|s| due < s);
+        if behind || self.source.is_none() {
+            self.restart();
+        }
+        // Take frames up to the one due. An earlier frame is shown only once it is clear the
+        // one due will not come: a later frame came, or the stream ended. Until then the
+        // best so far is kept, so opening at frame N never flashes frame 0 first.
+        let mut settled = false;
+        loop {
+            if let Some(frame) = self.held.take() {
+                if frame.number() > due {
+                    self.held = Some(frame);
+                    settled = true;
+                    break;
+                }
+                let exact = frame.number() == due;
+                self.best = Some(frame);
+                if exact {
+                    settled = true;
+                    break;
+                }
+            }
+            match self.source.as_mut().map_or(Polled::Done, |s| s.poll()) {
+                Polled::Frame(frame) => self.held = Some(frame),
+                Polled::NotYet => break,
+                Polled::Done => {
+                    settled = true;
+                    break;
+                }
+            }
+        }
+        if !settled {
+            return None;
+        }
+        let frame = self.best.take()?;
+        self.shown = Some(frame.number());
+        Some(frame)
+    }
+
+    /// Starts decoding again from the clip's first frame.
+    fn restart(&mut self) {
+        self.held = None;
+        self.best = None;
+        self.shown = None;
+        self.source = match (self.open)() {
+            Ok(source) => Some(source),
+            Err(e) => {
+                crate::log_warn!("cannot decode the clip again: {}", e.message());
+                None
+            }
+        };
+    }
+}
+
+impl std::fmt::Debug for FrameFeed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FrameFeed(shown {:?}, held {:?})", self.shown, self.held)
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -3,7 +3,9 @@
 # Mesa's software drivers (lavapipe for Vulkan, llvmpipe for GL). Checks what a host and a
 # compositor rule see (build plan M1.7): hello first, with backend and software; the window's
 # app id `magplay`; quit ends MagPlay with 0. Then the picture (M1.8): each colour fixture's
-# bars, read back from a screenshot. Run on the stick for the real GPUs.
+# bars, read back from a screenshot. Then the player joined to the window (M1.9): a clip
+# opened by protocol shows its frame, plays to its end, and quits. Run on the stick for the
+# real GPUs.
 #
 #   tests/view/sway.sh    needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
 set -euo pipefail
@@ -83,5 +85,27 @@ for backend in vulkan gl; do
     python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt "$clip" || fails=$((fails + 1))
   done
 done
+# The player and the window together, as a host drives them.
+mkfifo "$work/host"
+timeout 60 target/debug/magplay <"$work/host" >"$work/host.out" 2>"$work/host.err" &
+pid=$!
+exec 3>"$work/host"
+clip="$PWD/fixtures/out/colour-bt709.mp4"
+echo "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":1}" >&3
+for _ in $(seq 100); do grep -q '"event":"ok","id":1' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the reply
+sleep 1  # §7 allowed: the frame is decoded and reaches the screen at a later refresh, which nothing reports
+swaymsg -t get_tree >"$work/tree.json"
+grim -t ppm "$work/shot.ppm"
+printf '%-7s' "player"
+python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
+echo '{"cmd":"play","id":2}' >&3
+for _ in $(seq 150); do grep -q '"state":"ended"' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the end
+check "player: the clip plays to its end in the window" "grep -q '\"state\":\"ended\"' '$work/host.out'"
+echo '{"cmd":"quit","id":3}' >&3
+exec 3>&-
+status=0; wait "$pid" || status=$?
+check "player: quit ends MagPlay with 0" "[ $status -eq 0 ]"
+[ "$fails" -eq 0 ] || { echo "--- stdout"; cat "$work/host.out"; echo "--- stderr"; grep -v '^MESA' "$work/host.err"; }
+
 [ "$fails" -eq 0 ] || { echo "sway.sh: $fails checks failed" >&2; exit 1; }
 echo "sway.sh: all checks passed"

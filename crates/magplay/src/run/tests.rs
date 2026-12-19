@@ -27,7 +27,8 @@ fn run_lines(lines: &[&str], end: Input) -> (Ended, Vec<Event>) {
     // Dropped, so the loop ends after the last input even when that is not `Closed`.
     drop(sender);
     let shared = Shared::default();
-    let ended = run(&receiver, &mut Writer::to(Box::new(shared.clone())), hello(Backend::Vulkan, Drawing::Gpu));
+    let ended =
+        run(&receiver, &mut Writer::to(Box::new(shared.clone())), hello(Backend::Vulkan, Drawing::Gpu), &NoScreen);
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
     (ended, text.lines().map(|l| serde_json::from_str(l).expect("an event")).collect())
 }
@@ -66,5 +67,63 @@ fn the_host_closing_its_side_ends_the_loop() {
 #[test]
 fn a_line_too_long_is_bad_command_without_an_id() {
     let (_, events) = run_lines(&[], Input::TooLong);
+    assert!(matches!(&events[1..], [Event::Error { id: None, .. }]));
+}
+
+/// A screen that notes what it is asked to do.
+#[derive(Default)]
+struct Noted(Mutex<Vec<String>>);
+
+impl Screen for Noted {
+    fn show(&self, frame: VideoFrame, _colour: Colour) {
+        self.0.lock().expect("lock").push(format!("show {}", frame.number().0));
+    }
+    fn clear(&self) {
+        self.0.lock().expect("lock").push("clear".into());
+    }
+    fn set_fullscreen(&self, full: FullScreen) {
+        self.0.lock().expect("lock").push(format!("fullscreen {full:?}"));
+    }
+}
+
+#[test]
+fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
+    let manifest = magplay_core::fixture::Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g1.mp4"));
+    let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
+    let screen = Noted::default();
+    let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
+    let mut state = Loop { player, feed: None, screen: &screen };
+    let (events, _) = state.input(Input::Line(open.into_bytes()));
+    state.follow(&events);
+    // The decode thread brings frame 3 soon; nothing else moves, so it is shown once.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while screen.0.lock().expect("lock").is_empty() && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+        state.follow(&[]);
+    }
+    for _ in 0..100 {
+        state.follow(&[]);
+    }
+    let (events, _) = state.input(Input::Line(br#"{"cmd":"close"}"#.to_vec()));
+    state.follow(&events);
+    assert_eq!(*screen.0.lock().expect("lock"), ["show 3", "clear"]);
+}
+
+#[test]
+fn keys_go_the_same_way_as_lines_with_no_ok() {
+    let window = |on| Command::Window(Window { fullscreen: Some(on), size: None });
+    let (sender, receiver) = mpsc::channel();
+    sender.send(Input::Own(window(true))).expect("send");
+    sender.send(Input::Own(Command::Toggle)).expect("send");
+    sender.send(Input::Closed).expect("send");
+    let screen = Noted::default();
+    let shared = Shared::default();
+    let clock = Box::new(magplay_core::clock::ManualClock::new());
+    run_on(&receiver, &mut Writer::to(Box::new(shared.clone())), hello(Backend::Gl, Drawing::Gpu), &screen, clock);
+    assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On"]);
+    // Toggle with no clip is an error with no id; nothing else is written but hello.
+    let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
+    let events: Vec<Event> = text.lines().map(|l| serde_json::from_str(l).expect("event")).collect();
     assert!(matches!(&events[1..], [Event::Error { id: None, .. }]));
 }

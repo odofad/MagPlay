@@ -9,16 +9,18 @@
 use crate::adapter::{self, block_on};
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
+use magplay_core::command::Command;
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
 use std::sync::Arc;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::WindowEvent;
+use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
+use winit::keyboard::ModifiersState;
 use winit::platform::wayland::WindowAttributesExtWayland;
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId};
 
 /// The Wayland app id. A contract: compositor rules match on it (PLAN §11). Set here only.
 pub const APP_ID: &str = "magplay";
@@ -32,6 +34,15 @@ pub const MIN_SIZE: LogicalSize<u32> = LogicalSize::new(160, 90);
 
 // The window opens no smaller than its smallest size; checked when building.
 const _: () = assert!(START_SIZE.width >= MIN_SIZE.width && START_SIZE.height >= MIN_SIZE.height);
+
+/// Whether the window fills the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FullScreen {
+    /// It fills the screen.
+    On,
+    /// It is a window.
+    Off,
+}
 
 /// What the window reports once it can draw.
 #[derive(Debug, Clone)]
@@ -58,6 +69,22 @@ impl Handle {
         }
     }
 
+    /// Shows nothing: the window goes black.
+    pub fn clear(&self) {
+        self.send(Request::Clear);
+    }
+
+    /// Fills the screen with the window, or stops filling it.
+    pub fn set_fullscreen(&self, full: FullScreen) {
+        self.send(Request::Fullscreen(full));
+    }
+
+    fn send(&self, request: Request) {
+        if self.proxy.send_event(request).is_err() {
+            magplay_core::log_debug!("the window's loop had ended already");
+        }
+    }
+
     /// Shows `frame`, drawn with `colour`, from the next screen refresh on.
     pub fn show(&self, frame: VideoFrame, colour: Colour) {
         if self.proxy.send_event(Request::Show(Box::new(frame), colour)).is_err() {
@@ -71,17 +98,24 @@ impl Handle {
 enum Request {
     Close,
     Show(Box<VideoFrame>, Colour),
+    Clear,
+    Fullscreen(FullScreen),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
+type OnCommand = Box<dyn Fn(Command)>;
 
-/// Opens the window and runs its loop on this thread until [`Handle::close`].
+/// Opens the window and runs its loop on this thread until [`Handle::close`]. A key MagPlay
+/// handles itself becomes a command for `on_command` (the key map, `keys.rs`).
 ///
 /// # Errors
 ///
 /// `no_display` when there is no Wayland session; `no_gpu` when no adapter can draw to the
 /// window. Both before `on_ready` is called.
-pub fn run(on_ready: impl FnOnce(Ready, Handle) + 'static) -> Result<(), Error> {
+pub fn run(
+    on_ready: impl FnOnce(Ready, Handle) + 'static,
+    on_command: impl Fn(Command) + 'static,
+) -> Result<(), Error> {
     // winit's text names its own source files, which differ by machine: it goes to the debug
     // lines, and the error says what is wrong in MagPlay's words.
     let no_display = |e: &dyn std::fmt::Display| {
@@ -90,16 +124,25 @@ pub fn run(on_ready: impl FnOnce(Ready, Handle) + 'static) -> Result<(), Error> 
     };
     let event_loop = EventLoop::<Request>::with_user_event().build().map_err(|e| no_display(&e))?;
     let proxy = event_loop.create_proxy();
-    let mut app = App { on_ready: Some(Box::new(on_ready)), proxy, gpu: None, failed: None };
+    let mut app = App {
+        on_ready: Some(Box::new(on_ready)),
+        on_command: Box::new(on_command),
+        proxy,
+        gpu: None,
+        failed: None,
+        mods: ModifiersState::empty(),
+    };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
 }
 
 struct App {
     on_ready: Option<OnReady>,
+    on_command: OnCommand,
     proxy: EventLoopProxy<Request>,
     gpu: Option<Gpu>,
     failed: Option<Error>,
+    mods: ModifiersState,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -128,6 +171,17 @@ impl ApplicationHandler<Request> for App {
                     gpu.window.request_redraw();
                 }
             }
+            Request::Clear => {
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.picture.clear();
+                    gpu.window.request_redraw();
+                }
+            }
+            Request::Fullscreen(full) => {
+                if let Some(gpu) = &self.gpu {
+                    gpu.window.set_fullscreen((full == FullScreen::On).then_some(Fullscreen::Borderless(None)));
+                }
+            }
         }
     }
 
@@ -139,6 +193,13 @@ impl ApplicationHandler<Request> for App {
                 gpu.window.request_redraw();
             }
             WindowEvent::RedrawRequested => gpu.draw(),
+            WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
+                let fullscreen = if gpu.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
+                if let Some(command) = crate::keys::command(&event.logical_key, self.mods, fullscreen) {
+                    (self.on_command)(command);
+                }
+            }
             // MagPlay ends only on `quit` or when the host goes (PLAN §3): the host owns it.
             WindowEvent::CloseRequested => magplay_core::log_info!("the window was asked to close; the host decides"),
             _ => {}

@@ -6,11 +6,11 @@
 //! a `bad_command` error, with the line's `id` when one can be read, and reading goes on.
 
 use magplay_core::command::event::Event;
-use magplay_core::command::{Id, Request};
+use magplay_core::command::{Command, Id, Request};
 use magplay_core::error::{Error, ErrorCode};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
 
 /// The longest line a host may send, in bytes; longer is `bad_command`.
 pub const MAX_LINE: usize = 64 * 1024;
@@ -24,16 +24,20 @@ pub enum Input {
     TooLong,
     /// Standard input closed: the host has gone.
     Closed,
+    /// A command from a key in MagPlay's own window (the key map in `magplay-view`).
+    Own(Command),
 }
 
 /// Reads lines from `reader` on a thread named `host-lines`, sending each to the receiver.
-/// The thread ends when the input closes or the receiver is dropped.
+/// The thread ends when the input closes or the receiver is dropped. The sender is given
+/// too, for the window's keys.
 ///
 /// # Errors
 ///
 /// When the thread cannot be started.
-pub fn spawn_reader(reader: impl Read + Send + 'static) -> std::io::Result<Receiver<Input>> {
+pub fn spawn_reader(reader: impl Read + Send + 'static) -> std::io::Result<(Sender<Input>, Receiver<Input>)> {
     let (sender, receiver) = mpsc::channel();
+    let own = sender.clone();
     std::thread::Builder::new().name("host-lines".into()).spawn(move || {
         let mut reader = BufReader::new(reader);
         loop {
@@ -44,7 +48,7 @@ pub fn spawn_reader(reader: impl Read + Send + 'static) -> std::io::Result<Recei
             }
         }
     })?;
-    Ok(receiver)
+    Ok((own, receiver))
 }
 
 /// One line, at most [`MAX_LINE`] bytes; a longer one is read to its end and dropped.

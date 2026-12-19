@@ -130,6 +130,11 @@ impl PictureDrawer {
         Planes { size: (width, height), layout: frame.layout(), textures, bind_group }
     }
 
+    /// Forgets the picture: nothing is drawn until the next frame. The textures go too.
+    pub fn clear(&mut self) {
+        self.planes = None;
+    }
+
     /// Draws the last frame uploaded, letterboxed in a target of `target` pixels. Draws
     /// nothing before the first frame.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, target: (u32, u32)) {

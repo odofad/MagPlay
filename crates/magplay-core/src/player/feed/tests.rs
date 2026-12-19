@@ -1,0 +1,119 @@
+//! Headless, on a `ManualClock`, with decoding on the test's thread so it always keeps up.
+
+use super::*;
+use crate::clock::ManualClock;
+use crate::command::{Command, Open};
+use crate::fixture::Manifest;
+use crate::media;
+use crate::player::Player;
+use std::time::Duration;
+
+/// A player that has opened `name` with play, and a feed of that clip decoded in step.
+fn playing(name: &str) -> (Player, ManualClock, FrameFeed, u64, (u64, u64)) {
+    let manifest = Manifest::load();
+    let clip = manifest.clip(name);
+    let path = manifest.path_of(clip);
+    let info = media::probe(&path).expect("probe");
+    let rate = clip.rate().expect("rate");
+    let clock = ManualClock::new();
+    let mut player = Player::new(Box::new(clock.clone()));
+    let open =
+        Open { path: path.to_string_lossy().into_owned(), title: None, start_tc: None, frame: None, play: Some(true) };
+    player.apply(&Command::Open(open)).expect("open");
+    let opener: Opener = Box::new(move || Ok(Box::new(VideoDecoder::open(&path, &info)?) as Box<dyn FrameSource>));
+    (player, clock, FrameFeed::new(opener), clip.frames(), (u64::from(rate.num()), u64::from(rate.den())))
+}
+
+/// When frame `n` starts, in nanoseconds since play began: rounded up, so it is due.
+fn start_of(n: u64, (num, den): (u64, u64)) -> u64 {
+    (n * den * 1_000_000_000).div_ceil(num)
+}
+
+/// Moves the clock to `nanos` since it started.
+fn move_to(clock: &ManualClock, now: &mut u64, nanos: u64) {
+    clock.advance(Duration::from_nanos(nanos - *now));
+    *now = nanos;
+}
+
+#[test]
+fn at_1x_every_frame_is_shown_once_in_order_at_every_rate() {
+    for name in ["2397-g24.mp4", "25-g25.mp4", "2997-g30.mp4", "50-g50.mp4", "5994-g60.mp4"] {
+        let (mut player, clock, mut feed, frames, rate) = playing(name);
+        let (mut now, mut shown) = (0, Vec::new());
+        for n in 0..frames {
+            move_to(&clock, &mut now, start_of(n, rate));
+            player.tick();
+            // Twice per frame: a refresh between frames must show nothing new.
+            shown.extend(feed.take_due(player.frame().expect("open")).map(|f| f.number().0));
+            move_to(&clock, &mut now, start_of(n, rate) + (start_of(n + 1, rate) - start_of(n, rate)) / 2);
+            player.tick();
+            shown.extend(feed.take_due(player.frame().expect("open")).map(|f| f.number().0));
+        }
+        assert_eq!(shown, (0..frames).collect::<Vec<_>>(), "{name}");
+    }
+}
+
+#[test]
+fn when_frames_are_late_the_one_due_is_shown_and_the_late_ones_passed_over() {
+    let (mut player, clock, mut feed, _, rate) = playing("25-g25.mp4");
+    let mut now = 0;
+    assert_eq!(feed.take_due(player.frame().expect("open")).map(|f| f.number().0), Some(0));
+    move_to(&clock, &mut now, start_of(5, rate));
+    player.tick();
+    assert_eq!(feed.take_due(player.frame().expect("open")).map(|f| f.number().0), Some(5));
+}
+
+#[test]
+fn going_back_decodes_again_from_the_start() {
+    let (mut player, clock, mut feed, frames, rate) = playing("25-g25.mp4");
+    let mut now = 0;
+    move_to(&clock, &mut now, start_of(frames + 10, rate));
+    player.tick();
+    let last = feed.take_due(player.frame().expect("open")).map(|f| f.number().0);
+    assert_eq!(last, Some(frames - 1));
+    // Play after the end starts again at frame 0.
+    player.apply(&Command::Play).expect("play");
+    assert_eq!(feed.take_due(player.frame().expect("open")).map(|f| f.number().0), Some(0));
+}
+
+#[test]
+fn a_paused_frame_is_handed_out_once() {
+    let (mut player, _, mut feed, _, _) = playing("25-g25.mp4");
+    player.apply(&Command::Pause).expect("pause");
+    let due = player.frame().expect("open");
+    assert!(feed.take_due(due).is_some());
+    assert!(feed.take_due(due).is_none());
+}
+
+/// A source that has a frame only every other time it is asked: decoding running behind.
+struct Slow {
+    decoder: VideoDecoder,
+    ready: bool,
+}
+
+impl FrameSource for Slow {
+    fn poll(&mut self) -> Polled {
+        self.ready = !self.ready;
+        if self.ready {
+            self.decoder.poll()
+        } else {
+            Polled::NotYet
+        }
+    }
+}
+
+#[test]
+fn while_decoding_is_behind_nothing_earlier_than_the_frame_due_is_shown() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let opener: Opener = Box::new(move || {
+        Ok(Box::new(Slow { decoder: VideoDecoder::open(&path, &info)?, ready: false }) as Box<dyn FrameSource>)
+    });
+    let mut feed = FrameFeed::new(opener);
+    let mut shown = Vec::new();
+    for _ in 0..20 {
+        shown.extend(feed.take_due(FrameNumber(3)).map(|f| f.number().0));
+    }
+    assert_eq!(shown, [3]);
+}

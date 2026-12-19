@@ -147,6 +147,7 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 | `cpal` | The sound device (ALSA, reaching PipeWire) | `magplay-core` |
 | `winit` | The window and keys, on Wayland only | `magplay-view` |
 | `wgpu` | Drawing: Vulkan first, GL as the fallback | `magplay-view` |
+| `ab_glyph` | Draws the overlay's text from DejaVu Sans Mono (`fonts-dejavu-core`); small, and covers accented Latin letters | `magplay-view` |
 | `serde` (derive) | The protocol's types (`Command`, `Event`) | `magplay-core` |
 | `serde_json` | Reading and writing the protocol's JSON Lines | `magplay` |
 
@@ -228,7 +229,7 @@ The `cpal` callback runs on a real-time thread. A glitch there is heard.
 - Shaders are WGSL files in `magplay-view/src/shaders/`, loaded with `include_str!`. No shader source in Rust strings.
 - YUV to RGB happens in the shader, from the stream's colour tags (BT.601 / BT.709, limited or full range). A stream with no tags is BT.709, limited range (PLAN §3). Log footage is shown as it is: no grading, no tone mapping. The CPU never converts colours.
 - Textures and buffers are made once per clip size and reused. A frame upload writes into existing textures.
-- Backend order: Vulkan, then GL. The backend in use is reported in `hello` (`backend`). No usable backend is `no_gpu`.
+- Adapter order: a real GPU on Vulkan, then a real GPU on GL, then software rendering. MagPlay picks it itself; `wgpu`'s own choice takes software Vulkan over a real GPU on GL (PLAN §11). The backend in use is reported in `hello` (`backend`). No usable backend is `no_gpu`.
 - The window is a native Wayland window with the app id `magplay`, set in one place; the app id is a contract (compositor rules match on it). No Wayland session is `no_display`. MagPlay never asks for a position or to stay on top.
 - The picture keeps its aspect ratio (letterboxed) at every window size.
 - Overlay text is drawn so it stays readable at the smallest window size (testing guidelines §11).

@@ -7,7 +7,6 @@
 use crate::blockcode::CodePlace;
 use crate::error::{Error, ErrorCode};
 use crate::time::FrameRate;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The manifest's format line.
@@ -23,7 +22,7 @@ pub fn folder() -> PathBuf {
 #[derive(Debug, Clone)]
 pub struct ManifestClip {
     name: String,
-    keys: HashMap<String, String>,
+    keys: Vec<(String, String)>,
 }
 
 impl ManifestClip {
@@ -33,10 +32,15 @@ impl ManifestClip {
         &self.name
     }
 
-    /// A key's value as the manifest writes it.
+    /// A key's (first) value as the manifest writes it.
     #[must_use]
     pub fn value(&self, key: &str) -> Option<&str> {
-        self.keys.get(key).map(String::as_str)
+        self.keys.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+
+    /// Every value of a key that the clip's block repeats (`audio`: one line per stream).
+    pub fn values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+        self.keys.iter().filter(move |(k, _)| k == key).map(|(_, v)| v.as_str())
     }
 
     /// How many frames the clip has; 0 if the manifest does not say.
@@ -95,13 +99,14 @@ impl Manifest {
         }
         let mut clips = Vec::new();
         for block in text.split("\n\n").skip(1) {
-            let keys: HashMap<String, String> = block
+            let keys: Vec<(String, String)> = block
                 .lines()
                 .filter_map(|line| line.split_once(": "))
                 .map(|(k, v)| (k.to_owned(), v.to_owned()))
                 .collect();
-            if let Some(name) = keys.get("clip").cloned() {
-                clips.push(ManifestClip { name, keys });
+            let clip = ManifestClip { name: String::new(), keys };
+            if let Some(name) = clip.value("clip").map(str::to_owned) {
+                clips.push(ManifestClip { name, ..clip });
             }
         }
         Ok(Self { folder: folder.to_owned(), clips })

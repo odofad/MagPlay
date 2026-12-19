@@ -16,7 +16,7 @@ M1.7 to M1.9 are **not** marked ✓ in the build plan: they wait for this test. 
 
 ## Before you start
 
-- Pull `main`. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
+- Pull `main`, then merge the branch `m1-decisions` (the owner's decisions of 20 December and M1.10's instructions): `git fetch && git merge --ff-only origin/m1-decisions`. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
 - `tests/run.sh fast` must pass on the stick, as in the cloud.
 - `sudo apt install grim` if it is missing (sway, swaymsg and Mesa are there from S0). Nothing else is installed.
 
@@ -51,6 +51,10 @@ For each rate's fixture (`2397-g24`, `25-g25`, `2997-g30`, `50-g50`, `5994-g60`)
 6. A `for_window [app_id="magplay"] floating enable` rule in sway's config applies to the window.
 
 Measure, in a release build (`cargo build --release`): the time from `open` to the first frame on screen (by eye is fine at this stage), and CPU while playing a 320p clip at 1× (`top`, MagPlay's line). PLAN §2's targets are measured properly in M3.8.
+
+## 2b. M1.10: the smallest window size (owner, 20 December 2026)
+
+Float the window (`swaymsg floating enable` with it focused) and shrink it until the picture is no longer useful to a logger watching a clip: the burnt-in frame number and faces still readable at 320p. Today's floor is 160×90 logical pixels, a placeholder. Record the size you choose, with the screen it was judged on, in `PLAN.md` §11 as a dated decision, and mark M1.10 ✓ (the parity table's built keys, `Space`, `f` and `Esc`, are marked in the same commit). The cloud session then sets `MIN_SIZE` to it. The overlay (M3.6) is judged at this size again when it exists.
 
 ## 3. Report
 

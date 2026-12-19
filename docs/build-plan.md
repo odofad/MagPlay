@@ -42,7 +42,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M0.1 | Workspace: root `Cargo.toml` (members, shared lints, shared dependency versions and features from S0 (PLAN §11, 19 December 2026), `rust-version = "1.93"`, edition 2021), three empty crates, `rustfmt.toml`, `clippy.toml`, `Cargo.lock`, `.gitignore` (`target/`, `fixtures/out/`, `vendor/`) | `cargo build`, `cargo clippy`, `cargo fmt --check` | S |
+| M0.1 ✓ | Workspace: root `Cargo.toml` (members, shared lints, shared dependency versions and features from S0 (PLAN §11, 19 December 2026), `rust-version = "1.93"`, edition 2021), three empty crates, `rustfmt.toml`, `clippy.toml`, `Cargo.lock`, `.gitignore` (`target/`, `fixtures/out/`, `vendor/`) | `cargo build`, `cargo clippy`, `cargo fmt --check` | S |
 | M0.2 | `tests/compliance.sh`: Magvault's measure, ported and narrowed to the coding rulebook §1 list; baseline all zero | It fails on a planted breach of each kind, then the plant is removed | M |
 | M0.3 | `tests/run.sh fast\|full` | Runs clean on the skeleton | S |
 | M0.4 | CI: GitHub Actions running in an `ubuntu:26.04` container, toolchain from apt (`rustc`, `cargo`, `rustfmt`, `rust-clippy`, FFmpeg `-dev` packages, `libasound2-dev`, `clang`, `pkg-config`: S0 found `cpal` and `ffmpeg-next` need the last three), `fast` on every push, `full` on `main`, an `--offline` build from `cargo vendor` | A green run | M |

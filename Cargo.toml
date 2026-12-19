@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/magplay-core", "crates/magplay-view", "crates/magplay"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.93"
+license = "Apache-2.0"
+repository = "https://github.com/odofad/MagPlay"
+publish = false
+
+# Versions and features proved together by the S0 spike (PLAN §11, 19 December 2026).
+[workspace.dependencies]
+magplay-core = { path = "crates/magplay-core" }
+magplay-view = { path = "crates/magplay-view" }
+ab_glyph = "0.2.33"
+cpal = { version = "0.18.2", default-features = false }
+ffmpeg-next = { version = "8.1.0", default-features = false, features = ["codec", "format", "software-resampling"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "vulkan", "gles", "wgsl"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen"] }
+
+# Coding rulebook §1. The suite runs Clippy with -D warnings, so each of these is an error there.
+[workspace.lints.clippy]
+cast_possible_truncation = "warn"
+cast_sign_loss = "warn"
+dbg_macro = "warn"
+float_cmp = "warn"
+fn_params_excessive_bools = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+too_many_lines = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"

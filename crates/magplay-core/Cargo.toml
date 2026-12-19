@@ -1,0 +1,17 @@
+[package]
+name = "magplay-core"
+description = "MagPlay's player without a window: decoding, clocks, sound and commands"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal.workspace = true
+ffmpeg-next.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

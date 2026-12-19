@@ -1,6 +1,17 @@
 # Prompt: write MagPlay's code, M0 and M1
 
-For the Claude Code session that writes the code, in a clone of this repo on any Ubuntu 26.04 machine. Written 19 December 2026. Another session, on the roaming stick, builds the tests and runs the hardware checks.
+For the Claude Code session that writes the code. Written 19 December 2026. Since the same day the code is written by the **cloud session** (the owner's choice), in an Ubuntu 26.04 chroot; another session, on the roaming stick, builds the tests and runs the hardware checks.
+
+## A cloud workspace
+
+A cloud workspace may run another Ubuntu, and may not reach rustup's servers. Build an Ubuntu 26.04 chroot from Ubuntu's archive instead, so the toolchain is exactly the stick's and the PPA's:
+
+1. `apt-get install debootstrap`; if it has no `resolute` script, `ln -s gutsy /usr/share/debootstrap/scripts/resolute`.
+2. `debootstrap --variant=minbase --components=main,universe resolute /srv/u2604 http://archive.ubuntu.com/ubuntu`
+3. In the chroot, with `resolute`, `resolute-updates` and `resolute-security` (main, universe) as sources: install the packages in step 2 below, plus `python3`, `fonts-dejavu-core`, `git` and `ca-certificates`.
+4. Bind-mount the checkout into the chroot at the same path, mount `/proc` and `/dev`, pass the workspace's proxy settings and CA bundle in, and run every check inside it: `tests/run.sh fast` before each commit, `tests/run.sh full` before each push. Fetch the crates once (`cargo fetch --locked`); everything after that builds offline.
+
+Commits and pushes are made from outside the chroot, with the same checkout. The pre-push hook runs the suite with the host's Rust, so in such a workspace it is not installed; the session runs `tests/run.sh push` in the chroot itself before each push.
 
 ## Before starting
 

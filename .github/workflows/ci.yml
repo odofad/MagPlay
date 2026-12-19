@@ -1,0 +1,40 @@
+# CI (build plan M0.4; coding rulebook §1): the suites on Ubuntu 26.04 with Ubuntu's own Rust
+# and FFmpeg, as the PPA builds. Fast on every push; full, and an offline build from
+# `cargo vendor` as Launchpad's, on main.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 60
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Ubuntu 26.04's toolchain and libraries
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            rustc cargo rustfmt rust-clippy clang pkg-config \
+            libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
+            libasound2-dev libvulkan-dev ffmpeg python3 fonts-dejavu-core git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Crates, once (everything after builds offline)
+        run: cargo fetch --locked
+      - name: Fast suite
+        if: github.ref != 'refs/heads/main'
+        run: tests/run.sh fast
+      - name: Full suite
+        if: github.ref == 'refs/heads/main'
+        run: tests/run.sh full
+      - name: Offline build from cargo vendor, as Launchpad's
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p .cargo
+          # Not --quiet: that also drops the config cargo vendor prints.
+          cargo vendor --locked vendor 2>/dev/null > .cargo/config.toml
+          CARGO_HOME="$RUNNER_TEMP/empty-cargo-home" cargo build --release --locked --offline --quiet

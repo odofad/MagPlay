@@ -7,7 +7,10 @@
 # opened by protocol shows its frame, plays to its end, and quits. Run on the stick for the
 # real GPUs.
 #
-#   tests/view/sway.sh    needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
+#   tests/view/sway.sh              needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
+#   DRAWING=gpu tests/view/sway.sh  on a machine with a real GPU: hello must say software false
+#
+# The compositor draws in software either way; MagPlay draws on the GPU it chooses.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v sway >/dev/null || { echo "sway.sh: sway is not installed" >&2; exit 1; }
@@ -31,6 +34,8 @@ done
 [ -n "$sock" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; echo "sway.sh: sway did not start" >&2; exit 1; }
 export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 
+drawing="${DRAWING:-software}"
+case "$drawing" in software) software=true ;; gpu) software=false ;; *) echo "sway.sh: DRAWING is software or gpu" >&2; exit 2 ;; esac
 fails=0
 check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
 
@@ -55,7 +60,7 @@ for backend in vulkan gl; do
   grep -m1 "drawing with" "$work/err-$backend" || true
   check "$backend: hello is the first line" "grep -q '\"event\":\"hello\"' <<<'$first'"
   check "$backend: hello says $backend" "grep -q '\"backend\":\"$backend\"' <<<'$first'"
-  check "$backend: software is true on Mesa's software drivers" "grep -q '\"software\":true' <<<'$first'"
+  check "$backend: software is $software" "grep -q '\"software\":$software' <<<'$first'"
   check "$backend: the window has the app id magplay" "grep -q '\"app_id\": \"magplay\"' <<<\"\$tree\""
   check "$backend: the surface is Fifo" "grep -q 'Fifo' '$work/err-$backend'"
   check "$backend: quit is answered and ends MagPlay with 0" "[ $status -eq 0 ] && grep -q '\"event\":\"ok\",\"id\":1' '$work/out-$backend'"

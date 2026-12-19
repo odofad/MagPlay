@@ -45,7 +45,8 @@ fixtures/
   make.sh               # makes the test clips (testing guidelines §5)
   out/                  # generated, ignored by git
 tests/
-  run.sh                # fast | full
+  run.sh                # fast | full | push (what the hook runs)
+  hooks/pre-push
   compliance.sh         # the rulebook's counts; compliance/ has the measures and their self-test
   contract/             # protocol transcripts and their reference copies
 ```

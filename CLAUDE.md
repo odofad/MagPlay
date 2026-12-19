@@ -3,8 +3,8 @@
 - Start with `PLAN.md`: the requirements, the design, the protocol `magplay/1` and the milestones (M0–M5). Build in the order of `docs/build-plan.md` (S0, then M0–M5 step by step), and mark each step done (✓) in the commit that finishes it. A step blocked by a question in `docs/magvault-questions.md` waits for its answer.
 - Before writing code, read the **Owners table** in `docs/architecture.md`. Go through each thing's owner; never around it. A change that adds or moves an owned thing updates its row in the same commit (coding rulebook §2).
 - House style is Magvault's, adapted in this repo's `docs/`: `design-philosophy.md`, `coding-rulebook.md`, `commit-rulebook.md`, `testing-guidelines.md`. Read them before the first commit. Where they differ from Magvault's (`odofad/magvault`), this repo's win.
-- Before every commit: `tests/run.sh fast` (from M0; until then `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`). Before every push: `tests/run.sh full`. One logical change per commit.
-- Install the pre-push hook once per clone, once it exists: `git config core.hooksPath tests/hooks`.
+- Before every commit: `tests/run.sh fast`. Before every push: `tests/run.sh full`. One logical change per commit.
+- Install the pre-push hook once per clone: `git config core.hooksPath tests/hooks`.
 - No compliance count may rise above zero. Contract reference copies change only with the contract script's `--update`, and the commit names the behaviour change.
 - No commits to `main` during an open hardware test (testing guidelines §10).
 - A new key goes into `docs/key-command-parity.md`, a new format into `docs/formats.md`, a new crate into coding rulebook §11, each in the same commit.

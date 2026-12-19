@@ -1,6 +1,6 @@
 # Questions for the Magvault team
 
-**Open: Q20** (19 December 2026, section E: the fourth channel of 6- and 8-channel audio).
+**Open: Q20, Q21 and Q22** (second round, 19 December 2026; section G). We ask for the Magvault team's **recommendation** on each, with its reasons: the owner then decides. Please answer, as before, in Magvault's `docs/magplay-answers.md`, under a new heading for the second round.
 
 **Q1 to Q19 answered** on 18 December 2026 in Magvault's `docs/magplay-answers.md` (`122d4e8`). The answers are recorded in `PLAN.md` §11; the ones left to the owner are in `PLAN.md` §10.
 
@@ -114,14 +114,48 @@ MagPlay writes its log to standard error and to its own daily files (same line f
 Two or three 320p proxies and one HQ proxy, from material that may be shown in test reports (no real people's names in the titles). They stay out of git.
 *Blocks:* the M1 hardware test.
 
-**Q20. The fourth channel of 6- and 8-channel audio is lost in the proxies.** (Found 19 December 2026, building the fixtures.)
-FFmpeg encodes a stream of 6 or 8 channels to AAC as 5.1 or 7.1. The fourth channel is then the low-frequency one, and AAC keeps only its lowest 280 Hz or so. Tried with the 320p profile's audio settings (`-c:a aac -b:a 128k`, FFmpeg 8.0.1) on files with a 1 kHz tone on every channel: channel 4 came out about 48 dB quieter than the others, with 6 channels and with 8. Speech recorded on channel 4 of such a stream cannot be understood in the proxy. Sources with one mono stream per channel, and streams of 1, 2 or 4 channels, are not affected. The originals are not touched, only the proxies.
-MagPlay cannot repair this: the sound is not in the file. Will Magvault encode such streams another way (for example, as one mono stream per channel)?
-*Default:* MagPlay plays what the proxy holds.
-*Blocks:* nothing on MagPlay's side.
+*Q20 moved to section G, with more findings.*
 
 ## F. Magvault's own docs
 
 **Q19. Will Magvault's plan be brought up to date?**
 Magvault's PLAN D35 still lists "does Logging need a player" as open, and its playback section and Logging mockup describe mpv and 5-second arrow seeks. The owner decided on 18 December 2026 that Logging uses MagPlay. When does Phase 8 need M1?
 *Blocks:* nothing on MagPlay's side; it helps both teams read the same plan.
+
+## G. Second round (19 December 2026)
+
+The full findings, with the commands and numbers, are in MagPlay's `docs/audits/open-questions-20261219.md`. Magvault was read at `09eed9d`.
+
+**Q20. Channels lost in the proxies, and 12-channel streams with no proxy.**
+Magvault encodes each audio stream as it is (`-map 0:a?`, no `-ac`) to AAC, in all three shipped profiles. Camera files rarely say which speaker each channel is for, so FFmpeg guesses a layout from the count. For 3, 6 and 8 channels the guess (2.1, 5.1, 7.1) has a low-frequency channel, and FFmpeg's AAC encoder keeps only the lowest frequencies of it. Measured with a 1 kHz tone on every channel, `-c:a aac -b:a 128k`:
+
+| Channels in one stream | FFmpeg's guess | Today's proxy |
+|---|---|---|
+| 1, 2, 4, 5, 7, 16 | mono, stereo, 4.0, 5.0, 6.1, hexadecagonal | every channel kept |
+| 3 | 2.1 | channel 3 lost (about 48 dB down) |
+| 6 | 5.1 | channel 4 lost |
+| 8 | 7.1 | channel 4 lost |
+| 12 | 7.1.4 | **the encode fails**: AAC refuses the layout, so the clip gets no proxy |
+
+Speech on a lost channel cannot be understood in the proxy. The originals are untouched. Sources with one mono stream per channel are not affected. Found with FFmpeg 8.0.1 on Ubuntu 26.04 and 6.1.1 on 24.04.
+
+Three ways we tried, each keeping every channel:
+
+- **A. Relabel** the stream to a layout of the same count with no low-frequency channel before AAC (`channelmap=map=0|1|…:channel_layout=3.0`, `6.0`, `octagonal`). Same size, same streams. Does not fix 12 channels.
+- **B. Split** each stream of three or more channels into one mono AAC stream per channel (`channelsplit`, then `aformat=channel_layouts=mono` on each). Works for any count; 2.4 to 3.2 times the audio size at 48k per channel. Today 8 channels share 128k, about 16k each.
+- **D. Opus** with independent channels (`-c:a libopus -mapping_family 255`). Works for any count; 1.3 to 1.7 times the size; changes the proxies' codec.
+
+MagPlay plays all three; its flat channel numbers (PLAN §2, item 6) stay the same with each, so a channel chosen by number is the same channel. MagPlay's side recommends **B**: no layout is ever guessed, it stays AAC, and it works for every count.
+
+**What we ask:** your recommendation, and why. Also: does anything other than MagPlay read the proxies (an editor's proxy workflow, for example), which would rule a choice out? How would Magvault find and re-encode the proxies already made (clips with a 3-, 6- or 8-channel stream), and the 12-channel clips that have none?
+*Blocks:* nothing on MagPlay's side.
+
+**Q21. Functions over 60 lines.**
+MagPlay's rulebook (as Magvault's) says: aim for functions under about 60 lines, split anything over 100 or explain why. MagPlay starts with every compliance count at zero, so its measure now fails any function over 60 lines, even with a written reason. Magvault has 27 functions over 60 and treats the count as a ratchet. MagPlay's side recommends: a written reason in place (`§22 allowed: <why>`, as for MagPlay's other in-place exceptions) excuses 61 to 100 lines; over 100 always fails.
+**What we ask:** your recommendation, from living with the rule. Which functions over 60 does Magvault keep on purpose, and would you keep the 60-line count strict if you started again at zero?
+*Blocks:* nothing; the coding session keeps functions short meanwhile.
+
+**Q22. FFmpeg's licence and the shared PPA.**
+MagPlay (Apache-2.0) links FFmpeg's libraries. Ubuntu builds FFmpeg with `--enable-gpl` and links x264, x265 and Xvid into `libavcodec`, so MagPlay's packaged binary is linked with GPL code. Magvault runs `ffmpeg` as a separate program, so its position differs; but both will ship from Magvault's PPA (MagPlay PLAN §11).
+**What we ask:** has Magvault's packaging (its Phase 9) had this looked at, for the PPA as a whole? Is there an adviser both projects should ask, and anything Magvault's `debian/copyright` already does that MagPlay should copy? This is a licensing question: the owner decides after advice; we only ask for what you know and recommend.
+*Blocks:* MagPlay's M5 (packaging), not before.

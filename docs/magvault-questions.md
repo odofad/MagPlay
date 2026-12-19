@@ -1,6 +1,6 @@
 # Questions for the Magvault team
 
-**Q20 to Q22 answered** on 19 December 2026 in Magvault's `docs/magplay-answers.md`, section G (`fde50d2`). Each answer is a recommendation; the owner's decisions are in `PLAN.md` §10 until made, then §11.
+**Q20 to Q22 answered** on 19 December 2026 in Magvault's `docs/magplay-answers.md`, section G (`fde50d2`). The owner decided Q20 and Q21 the same day (`PLAN.md` §11): option B for every job with one re-encode of every 320p proxy in Phase 8, and a written reason excusing 61 to 100 lines. Q22 goes to a legal adviser (`PLAN.md` §10).
 
 **Q1 to Q19 answered** on 18 December 2026 in Magvault's `docs/magplay-answers.md` (`122d4e8`). The answers are recorded in `PLAN.md` §11; the ones left to the owner are in `PLAN.md` §10.
 

@@ -61,7 +61,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M1.1 | Log module: stderr and the daily file, Magvault's line format, escaping, 30-day pruning, `--debug` | Unit tests as Magvault's log tests; a log file that cannot be written falls back to stderr | M |
+| M1.1 ✓ | Log module: stderr and the daily file, Magvault's line format, escaping, 30-day pruning, `--debug` | Unit tests as Magvault's log tests; a log file that cannot be written falls back to stderr | M |
 | M1.2 | Open: probe streams, rate, time base, size, colour tags, frame count, duration; errors `not_found`, `unreadable`, `no_video` | Headless tests on fixtures and the broken files | M |
 | M1.3 | Decode thread: video frames into a bounded queue, YUV planes kept as decoded (8-bit and 10-bit 4:2:0), frames identified by PTS; broken frames skipped, logged, counted | Headless: the frames delivered carry burnt-in numbers 0, 1, 2 … in order, at every rate | M |
 | M1.4 | Clocks: the `Clock` trait, the monotonic clock, `ManualClock` for tests | Unit tests | S |

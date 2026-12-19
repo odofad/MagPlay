@@ -1,0 +1,135 @@
+//! Tests of the log: its line format (Magvault's), escaping, daily files, pruning, and
+//! the fallback to standard error.
+
+use super::*;
+use std::sync::Arc;
+
+/// 2026-12-18T13:58:03Z.
+const MOMENT: i64 = 1_797_602_283;
+
+fn at_moment() -> i64 {
+    MOMENT
+}
+
+/// A writer the test can read back.
+#[derive(Clone, Default)]
+struct Shared(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Shared {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().expect("not poisoned").extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Shared {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().expect("not poisoned").clone()).expect("UTF-8")
+    }
+}
+
+/// A fresh, empty folder for one test.
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("magplay-log-{name}-{}", std::process::id()));
+    // A leftover from an earlier run may or may not be there.
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn an_entry_is_magvaults_line_format() {
+    assert_eq!(
+        entry(MOMENT, Level::Info, "audio", "opened 8 channels"),
+        "2026-12-18T13:58:03Z  INFO   audio     opened 8 channels\n"
+    );
+    assert_eq!(entry(MOMENT, Level::Error, "protocol", "x"), "2026-12-18T13:58:03Z  ERROR  protocol  x\n");
+    assert_eq!(entry(0, Level::Debug, "decode", ""), "1970-01-01T00:00:00Z  DEBUG  decode    \n");
+}
+
+#[test]
+fn dates_are_right_at_awkward_days() {
+    assert_eq!(iso_utc(1_709_251_199), "2024-02-29T23:59:59Z", "a leap day");
+    assert_eq!(iso_utc(1_709_251_200), "2024-03-01T00:00:00Z");
+    assert_eq!(iso_utc(951_868_800), "2000-03-01T00:00:00Z", "after 2000's leap day");
+    assert_eq!(iso_utc(-1), "1969-12-31T23:59:59Z");
+    assert_eq!(file_for(Path::new("/l"), MOMENT), Path::new("/l/2026-12-18.log"));
+}
+
+#[test]
+fn a_message_cannot_add_lines_or_terminal_sequences() {
+    let line = entry(MOMENT, Level::Warn, "media", "A001\nfake line \u{1b}[31mred\r");
+    assert_eq!(line.matches('\n').count(), 1, "one line: {line:?}");
+    assert!(line.ends_with("A001\\nfake line \\u{1b}[31mred\\r\n"), "{line:?}");
+    assert_eq!(escape("Ñandú Été"), "Ñandú Été", "printable text is kept as it is");
+}
+
+#[test]
+fn a_module_is_named_by_its_place_after_the_crate() {
+    assert_eq!(module_name("magplay_core::audio::mix"), "audio");
+    assert_eq!(module_name("magplay::protocol"), "protocol");
+    assert_eq!(module_name("magplay_view"), "main");
+}
+
+#[test]
+fn entries_go_to_standard_error_and_the_daily_file() {
+    let dir = scratch("both");
+    let err = Shared::default();
+    let mut log = Logger::new(Some(dir.clone()), DebugLines::Off, Box::new(err.clone()), at_moment);
+    log.write(Level::Info, "media", "opened /m/A001.mp4");
+    log.write(Level::Debug, "media", "not written: debug lines are off");
+    let line = "2026-12-18T13:58:03Z  INFO   media     opened /m/A001.mp4\n";
+    assert_eq!(err.text(), line);
+    assert_eq!(std::fs::read_to_string(dir.join("2026-12-18.log")).expect("the daily file"), line);
+    let mut log = Logger::new(None, DebugLines::On, Box::new(err.clone()), at_moment);
+    log.write(Level::Debug, "decode", "written");
+    assert!(err.text().ends_with("DEBUG  decode    written\n"));
+}
+
+#[test]
+fn a_file_that_cannot_be_written_is_said_once_then_left() {
+    let blocker = scratch("blocked");
+    std::fs::write(&blocker, "a file where the folder should be").expect("written");
+    let err = Shared::default();
+    let mut log = Logger::new(Some(blocker.join("logs")), DebugLines::Off, Box::new(err.clone()), at_moment);
+    log.write(Level::Info, "media", "one");
+    log.write(Level::Info, "media", "two");
+    let text = err.text();
+    assert_eq!(text.lines().count(), 3, "{text}");
+    assert_eq!(text.matches("logging to standard error only").count(), 1, "{text}");
+    assert!(text.contains("WARN   log       cannot write the log file"), "{text}");
+    // Clean-up is best effort.
+    let _ = std::fs::remove_file(&blocker);
+}
+
+#[test]
+fn pruning_deletes_only_daily_files_older_than_the_days_kept() {
+    let dir = scratch("prune");
+    std::fs::create_dir_all(&dir).expect("made");
+    let names = ["2026-11-17.log", "2026-11-18.log", "2026-12-18.log", "notes.log", "2026-11-01.txt", "2026-1-01.log"];
+    for name in names {
+        std::fs::write(dir.join(name), "x").expect("written");
+    }
+    // 30 days before 2026-12-18 is 2026-11-18: that day stays, the day before goes.
+    assert_eq!(prune(&dir, MOMENT, KEEP_DAYS), 1);
+    let mut left: Vec<_> = std::fs::read_dir(&dir)
+        .expect("listed")
+        .map(|e| e.expect("an entry").file_name().into_string().expect("UTF-8"))
+        .collect();
+    left.sort();
+    assert_eq!(left, ["2026-1-01.log", "2026-11-01.txt", "2026-11-18.log", "2026-12-18.log", "notes.log"]);
+    assert_eq!(prune(Path::new("/nonexistent/magplay"), MOMENT, KEEP_DAYS), 0);
+}
+
+#[test]
+fn the_default_folder_is_under_the_state_home() {
+    // Read-only check of the rule: XDG_STATE_HOME, else HOME/.local/state.
+    let folder = default_folder();
+    if let Some(state) = std::env::var_os("XDG_STATE_HOME").filter(|v| !v.is_empty()) {
+        assert_eq!(folder, Some(Path::new(&state).join("magplay/logs")));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        assert_eq!(folder, Some(Path::new(&home).join(".local/state/magplay/logs")));
+    }
+}

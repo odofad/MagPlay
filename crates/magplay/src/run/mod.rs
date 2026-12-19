@@ -36,10 +36,14 @@ impl Ended {
     }
 }
 
-/// Runs the loop on `lines`, writing to `out`, until `quit` or the host goes.
-pub fn run(lines: &Receiver<Input>, out: &mut Writer) -> Ended {
-    // Headless (the window comes in M1.7): nothing is drawn, so hello says software GL.
-    let hello = Hello::new(env!("CARGO_PKG_VERSION"), Backend::Gl, Drawing::Software);
+/// The `hello` for a backend and a way of drawing.
+#[must_use]
+pub fn hello(backend: Backend, drawing: Drawing) -> Hello {
+    Hello::new(env!("CARGO_PKG_VERSION"), backend, drawing)
+}
+
+/// Sends `hello`, then runs the loop on `lines`, writing to `out`, until `quit` or the host goes.
+pub fn run(lines: &Receiver<Input>, out: &mut Writer, hello: Hello) -> Ended {
     if out.send(&Event::Hello(hello)).is_err() {
         return Ended::HostGone;
     }
@@ -95,3 +99,6 @@ fn answer(player: &mut Player, request: &Request) -> Vec<Event> {
 fn send_all(out: &mut Writer, events: &[Event]) -> std::io::Result<()> {
     events.iter().try_for_each(|e| out.send(e))
 }
+
+#[cfg(test)]
+mod tests;

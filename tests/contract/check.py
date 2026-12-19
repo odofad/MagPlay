@@ -2,7 +2,8 @@
 """Runs the contract transcripts (testing guidelines §7) against a magplay binary.
 
 A transcript `NAME.in` is the lines a host sends, one a line; `@FIXTURES@` stands for the
-fixtures' folder. A first line `# args: ...` gives switches. The reference copy `NAME.ref`
+fixtures' folder. MagPlay runs with `--headless`, the test switch; a first line
+`# args: ...` gives other switches in its place. The reference copy `NAME.ref`
 holds MagPlay's exit code, the lines it writes to standard output and the lines it writes
 to its log, with what varies by machine or by wording marked:
 
@@ -48,12 +49,14 @@ def mark_event(line: str, fixtures: str) -> str:
 
 def run_one(binary: str, fixtures: str, transcript: Path) -> str:
     lines = transcript.read_text().splitlines()
-    args = []
+    args = ["--headless"]
     if lines and lines[0].startswith("# args:"):
         args = lines.pop(0)[len("# args:"):].split()
     stdin = "".join(line.replace("@FIXTURES@", fixtures) + "\n" for line in lines)
     with tempfile.TemporaryDirectory() as state:
-        env = {k: v for k, v in os.environ.items() if k != "HOME"}
+        # No HOME, so the log goes to XDG_STATE_HOME; no Wayland session, so a transcript
+        # without --headless meets no_display wherever it runs.
+        env = {k: v for k, v in os.environ.items() if k not in ("HOME", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR")}
         env["XDG_STATE_HOME"] = state
         try:
             done = subprocess.run([binary, *args], input=stdin.encode(), capture_output=True,

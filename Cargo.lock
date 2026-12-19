@@ -901,6 +901,7 @@ name = "magplay-view"
 version = "0.0.0"
 dependencies = [
  "ab_glyph",
+ "magplay-core",
  "wgpu",
  "winit",
 ]

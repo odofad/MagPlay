@@ -1,0 +1,6 @@
+# exit 1
+# stdout
+{"event": "error", "id": null, "code": "no_display", "message": "<message>"}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  ERROR  main      cannot start: no Wayland session to open a window in

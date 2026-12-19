@@ -22,6 +22,9 @@ jobs:
             rustc cargo rustfmt rust-clippy clang pkg-config \
             libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
             libasound2-dev libvulkan-dev ffmpeg python3 fonts-dejavu-core git ca-certificates
+          # The window in a headless sway, drawn by Mesa's software drivers (tests/view/sway.sh).
+          apt-get install -y -qq --no-install-recommends \
+            sway mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libwayland-egl1 libxkbcommon0 libvulkan1
       - uses: actions/checkout@v4
       - name: Crates, once (everything after builds offline)
         run: cargo fetch --locked
@@ -31,6 +34,8 @@ jobs:
       - name: Full suite
         if: github.ref == 'refs/heads/main'
         run: tests/run.sh full
+      - name: The window in a headless sway (software Vulkan and GL)
+        run: tests/view/sway.sh
       - name: Offline build from cargo vendor, as Launchpad's
         if: github.ref == 'refs/heads/main'
         run: |

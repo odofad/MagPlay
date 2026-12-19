@@ -2,3 +2,6 @@
 //!
 //! It draws the frame it is given and reports input. It never decodes or keeps playback state.
 #![warn(missing_docs)]
+
+pub mod adapter;
+pub mod window;

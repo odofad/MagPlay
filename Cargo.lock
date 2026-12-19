@@ -892,6 +892,7 @@ dependencies = [
  "cpal",
  "ffmpeg-next",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

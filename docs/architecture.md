@@ -25,8 +25,8 @@ A change that adds a thing with one owner adds its row here in the same commit, 
 | Thing | Owner | Others use | Check |
 |---|---|---|---|
 | Standard output (protocol lines) | The protocol writer, `magplay/src/protocol` *(M1.6)* | Send it an `Event` | Clippy `print_stdout`; measure `stdout_writers`; the contract transcripts |
-| The protocol's vocabulary: commands, events, fields, error codes, key names | `magplay-core`: `command.rs`, `error.rs` *(M0.7)* | The types and their `serde` names | measure `protocol_literals`; test that every command and event round-trips *(M0.7)* |
-| Error codes and exit codes | `ErrorCode` in `error.rs` *(M0.7)*; exit codes in `magplay/src/main.rs` *(M1.6)* | `ErrorCode`, never a message's text | measure `error_text_matches`; the contract transcripts |
+| The protocol's vocabulary: commands, events, fields, error codes, key names | `magplay-core`: `command/` (`Request`, `Command`, `event::Event`, `key::Key`) and `error.rs` (`ErrorCode`) | The types and their `serde` names; `Command::validate` for ranges | measure `protocol_literals`; tests that every command and event of PLAN §4 reads and writes as the exact JSON |
+| Error codes and exit codes | `ErrorCode` and `Error` in `magplay-core/src/error.rs`; exit codes in `magplay/src/main.rs` *(M1.6)* | `ErrorCode`, never a message's text | measure `error_text_matches`; the contract transcripts *(M1.6)* |
 | Log lines (stderr and the daily file) | The log module, `magplay-core` *(M1.1)* | Its functions | Clippy `print_stderr`; measure `prints_in_libraries`; unit tests of the line format |
 | Frame ↔ time conversions | `magplay-core/src/time` (`Timeline`) | `FrameNumber`, `Pts`, `FrameRate`, `TimeBase`, and `Timeline`'s `pts_of`, `frame_nearest`, `frame_showing_at`, `seconds_of`, `frame_at_seconds` | review only for `f64` frame maths; unit tests at five rates, four time bases and four starts |
 | Timecode, drop-frame included | `time/timecode` *(M3.5)* | Its parse and format | unit tests at every boundary |

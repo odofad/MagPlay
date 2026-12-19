@@ -15,7 +15,10 @@
 //! `f64` seconds appear only at the edge, for people and the protocol
 //! ([`Timeline::seconds_of`], [`Timeline::frame_at_seconds`]).
 
+use crate::error::{Error, ErrorCode};
+use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::str::FromStr;
 
 /// Greatest common divisor, for keeping rationals reduced.
 fn gcd(mut a: u64, mut b: u64) -> u64 {
@@ -90,7 +93,10 @@ impl fmt::Display for TimeBase {
 }
 
 /// Frames per second as an exact rational, such as `30000/1001` for 29.97. Always positive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// In the protocol it is the rational string (`"30000/1001"`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
 pub struct FrameRate(Ratio);
 
 impl FrameRate {
@@ -120,12 +126,42 @@ impl fmt::Display for FrameRate {
     }
 }
 
+/// Reads the protocol's rational string, `num/den`; a bare integer means `num/1`.
+impl FromStr for FrameRate {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Error> {
+        let bad = || Error::new(ErrorCode::BadValue, format!("not a frame rate: {text:?}"));
+        let (num, den) = text.split_once('/').unwrap_or((text, "1"));
+        let num = num.trim().parse().map_err(|_| bad())?;
+        let den = den.trim().parse().map_err(|_| bad())?;
+        Self::new(num, den).ok_or_else(bad)
+    }
+}
+
+impl From<FrameRate> for String {
+    fn from(rate: FrameRate) -> Self {
+        rate.to_string()
+    }
+}
+
+impl TryFrom<String> for FrameRate {
+    type Error = Error;
+
+    fn try_from(text: String) -> Result<Self, Error> {
+        text.parse()
+    }
+}
+
 /// A presentation time stamp: a time in a stream's [`TimeBase`]. May be negative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pts(pub i64);
 
 /// A frame's place in the clip, counting from 0 at the first video frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+///
+/// In the protocol it is a plain integer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
 pub struct FrameNumber(pub u64);
 
 /// How a stream's frames sit in time: where frame 0 starts, the rate, and the time base.
@@ -278,6 +314,21 @@ mod tests {
         assert_eq!(FrameRate::new(0, 1), None);
         assert_eq!(FrameRate::new(25, 0), None);
         assert_eq!(TimeBase::new(0, 90000), None);
+    }
+
+    #[test]
+    fn a_rate_reads_and_writes_as_the_protocols_string() {
+        assert_eq!("30000/1001".parse::<FrameRate>().expect("parses"), rate(30000, 1001));
+        assert_eq!("25".parse::<FrameRate>().expect("parses"), rate(25, 1));
+        assert_eq!(" 60000 / 2002 ".parse::<FrameRate>().expect("parses"), rate(30000, 1001));
+        for bad in ["", "0/1", "25/0", "29.97", "x/1", "-25/1", "1/2/3"] {
+            let e = bad.parse::<FrameRate>().expect_err(bad);
+            assert_eq!(e.code(), ErrorCode::BadValue, "{bad:?}");
+        }
+        let json = serde_json::to_string(&rate(24000, 1001)).expect("serialises");
+        assert_eq!(json, "\"24000/1001\"");
+        assert_eq!(serde_json::from_str::<FrameRate>(&json).expect("parses"), rate(24000, 1001));
+        assert_eq!(serde_json::to_string(&FrameNumber(42)).expect("serialises"), "42");
     }
 
     #[test]

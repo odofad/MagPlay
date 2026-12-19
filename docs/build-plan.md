@@ -12,29 +12,29 @@ How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requir
 
 ## Order and why
 
-1. **Riskiest first.** The crates must build together with Ubuntu 26.04's Rust 1.93 and FFmpeg 8.0, and the window must open and draw on a real GPU under sway (eagle), before anything is built on them. That is S0.
+1. **Riskiest first.** The crates must build together with Ubuntu 26.04's Rust 1.93 and FFmpeg 8.0, and the window must open and draw on a real GPU under sway (the roaming stick), before anything is built on them. That is S0.
 2. **Tooling before code** (M0), so every line is written under the rules from the start. MagPlay has no formatting-only commit and no compliance debt to clear later.
 3. **Picture, then sound, then movement** (M1, M2, M3), as PLAN §7. Each one is a usable player.
 4. **The host's needs last** (M4). Magvault's Phase 8 needs M1–M4 with headless mode when it starts, and has no date yet (its answers to Q9 and Q14), so the order stands.
 
 ---
 
-## S0. Spike: prove the parts on Ubuntu 26.04 and eagle
+## S0. Spike: prove the parts on Ubuntu 26.04 and the roaming stick
 
-Hardware steps follow the test stages (PLAN §11, Magvault D43). At pre-alpha the hardware machine is **eagle** (since 19 December 2026; dora was retired with faulty memory): Ubuntu Server 26.04 with no desktop, an Intel 10th-generation CPU and an NVIDIA T400 (Turing). With no desktop, eagle runs **sway**, the compositor of Magvault's logging stations, so the sway path is tested first and GNOME later. The ThinkPad (alpha) and the HP EliteDesk 705 G4 (beta, Radeon on RADV) repeat the hardware test on their own GPUs.
+Hardware steps follow the test stages (PLAN §11, Magvault D43). At pre-alpha the hardware is **the roaming stick** (since 19 December 2026): a USB stick with Ubuntu Server 26.04 that is docked into different machines for development and tests. Docked first into an old ThinkPad. With no desktop, MagPlay runs on it under **sway**, the compositor of Magvault's logging stations, so the sway path is tested first and GNOME later. Every result names the **host** the stick was docked into: its CPU, GPU and driver. One install, many GPUs: the same stick can be docked into an Intel, an AMD and an NVIDIA machine. The ThinkPad (alpha) and the HP EliteDesk 705 G4 (beta, Radeon on RADV) repeat the hardware test.
 
 A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is written into `PLAN.md` §11 (with the date) and into M0.1's crate versions.
 
 | # | Step | Proves | Size |
 |---|---|---|---|
 | S0.1 | On Ubuntu 26.04 with its own `rustc` 1.93 and `cargo` (from apt, no rustup): pick versions of `ffmpeg-next`, `wgpu`, `winit`, `cpal`, `serde`, `serde_json` that build together with `rust-version = "1.93"` against `libavcodec-dev` 8.0. Run `cargo vendor` and build `--offline`. | The PPA can build MagPlay | M |
-| S0.2 | Open a 320p fixture with `ffmpeg-next`, decode 100 frames, print their PTS, time base and colour tags. Same for an 8-bit and a 10-bit HEVC clip, and for a real Magvault proxy if one is on eagle. | Decoding works; colour tags are readable | S |
-| S0.3 | On eagle, inside sway: a `winit` window, `wgpu` on Vulkan, then forced to GL. Upload a YUV frame and show it. Record the GPUs (the T400, and the Intel graphics if the CPU has them), which one drives the screen, the NVIDIA driver in use (NVIDIA's own, or Mesa's NVK) and its version. | Both backends work on a real GPU | M |
-| S0.4 | On eagle, inside sway: the window under native Wayland with the app id `magplay`: size set and remembered, full screen, a `for_window [app_id="magplay"]` rule placing it right of a terminal; `winit` built with Wayland only; no Wayland session gives an error, not an X11 window. | Native Wayland and the sway rule work (PLAN §2, item 8) | S |
-| S0.5 | On eagle: `cpal` plays an 8-channel tone set to the default device through PipeWire (`pipewire-alsa`); read the device's rate, period and latency. Record the sound device (onboard, or HDMI through the T400). | Sound works; gives the audio clock's latency | S |
+| S0.2 | Open a 320p fixture with `ffmpeg-next`, decode 100 frames, print their PTS, time base and colour tags. Same for an 8-bit and a 10-bit HEVC clip, and for a real Magvault proxy if one is on the stick. | Decoding works; colour tags are readable | S |
+| S0.3 | On the stick's host, inside sway: a `winit` window, `wgpu` on Vulkan, then forced to GL. Upload a YUV frame and show it. Record the host's GPUs, which one drives the screen, and the driver and Mesa versions. | Both backends work on a real GPU | M |
+| S0.4 | On the stick's host, inside sway: the window under native Wayland with the app id `magplay`: size set and remembered, full screen, a `for_window [app_id="magplay"]` rule placing it right of a terminal; `winit` built with Wayland only; no Wayland session gives an error, not an X11 window. | Native Wayland and the sway rule work (PLAN §2, item 8) | S |
+| S0.5 | On the stick's host: `cpal` plays an 8-channel tone set to the default device through PipeWire (`pipewire-alsa`); read the device's rate, period and latency. Record the sound device. | Sound works; gives the audio clock's latency | S |
 | S0.6 | Pick the overlay's text drawing: a small glyph rasteriser (`ab_glyph`) with a font from an Ubuntu package (`fonts-dejavu-core`, read from its fixed path), or a larger text crate. Draw a timecode and a title with accented letters. | The overlay can draw names in any Latin script; the extra crate is justified | S |
 
-**Done when:** a short note in `PLAN.md` §11 lists the chosen versions, what worked on eagle, and the window findings. The spike branch is deleted.
+**Done when:** a short note in `PLAN.md` §11 lists the chosen versions, what worked on which host, and the window findings. The spike branch is deleted.
 
 ---
 
@@ -66,12 +66,12 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M1.4 | Clocks: the `Clock` trait, the monotonic clock, `ManualClock` for tests | Unit tests | S |
 | M1.5 | Player state machine: `play`, `pause`, `toggle`, `ended`; applies `Command`s only (coding rulebook §13); `position` limited to 10 a second while playing | Headless with `ManualClock`: the right frame is due at each tick; events in order | M |
 | M1.6 | Binary: the protocol thread, the one stdout writer, `hello`, `ok` / `error` with `id`, `bad_command`, `quit`, exit when stdin closes; the test switch that turns the window off | The first contract transcripts in `tests/contract/` | M |
-| M1.7 | View: `winit` window on Wayland with the app id `magplay`, `wgpu` surface, Vulkan then GL, `backend` in `hello`, `no_gpu`, `no_display` | On eagle (both backends); in CI only that the code builds | M |
-| M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit; no tags means BT.709 limited), letterboxing, resize | On eagle: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
-| M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on eagle: a fixture at each rate plays smoothly | M |
+| M1.7 | View: `winit` window on Wayland with the app id `magplay`, `wgpu` surface, Vulkan then GL, `backend` in `hello`, `no_gpu`, `no_display` | On the stick (both backends); in CI only that the code builds | M |
+| M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit; no tags means BT.709 limited), letterboxing, resize | On the stick: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
+| M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on the stick: a fixture at each rate plays smoothly | M |
 | M1.10 | Smallest window size chosen and recorded in `PLAN.md`; `docs/key-command-parity.md` marks the keys built | Doc check | S |
 
-**Hardware test (current stage: eagle now):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, under sway; smoothness by eye, first frame time and CPU while playing. Report in `docs/tests/`.
+**Hardware test (current stage: the roaming stick now, host recorded):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, under sway; smoothness by eye, first frame time and CPU while playing. Report in `docs/tests/`.
 **Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7).
 **Magvault can:** start `magplay`, `open` the selected clip's proxy, play, pause and show it beside the Logging screen, with no sound yet.
 
@@ -85,12 +85,12 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.2 | Audio decode: `swresample` to `f32` at the device rate, per stream, kept apart (never downmixed) | Headless: each channel's tone is found at its frequency | M |
 | M2.3 | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
 | M2.4 | The mixer: chosen channels, `mix` and `lr`, volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
-| M2.5 | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On eagle; headless for `no_device` | M |
+| M2.5 | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
 | M2.6 | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
-| M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on eagle: screenshots of the 8-channel meters | M |
+| M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
 | M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 
-**Hardware test (current stage: eagle now):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
+**Hardware test (current stage: the roaming stick now, host recorded):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
 **Done when:** the flash and beep test passes (PLAN §7).
 **Magvault can:** hear the clip, choose the channels (Q11), and show the meters.
 
@@ -105,11 +105,11 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M3.3 | `step` ±N; `←` `→`, `Shift+←` `Shift+→` (one second at the clip's rate, rounded); `k` held with `j` / `l` | Headless across GOP edges; clamped at frame 0 and the last frame | M |
 | M3.4 | Shuttle forward: `rate` 1, 2, 4, 8; `l`; `k`; frames skipped above 1×, never behind the clock; sound muted above 1× | Headless with `ManualClock`: frames shown rise and keep up with the clock | M |
 | M3.5 | Timecode: from the file's tag, else `start_tc`, else none; drop-frame at 29.97 and 59.94; `tc` in `position`; `seek` by `tc` | Unit tests at every boundary (coding rulebook §16); the fixture with a tag and the one without | M |
-| M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `Shift+O`; the `overlay` command; text drawn as chosen in S0.6 | On eagle: screenshots at the smallest size and full screen; a title with accented letters | L |
+| M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `Shift+O`; the `overlay` command; text drawn as chosen in S0.6 | On the stick: screenshots at the smallest size and full screen; a title with accented letters | L |
 | M3.7 | `loop` | Headless: the frame after the last is frame 0 | S |
-| M3.8 | Measure the targets (PLAN §2) in a release build on eagle (real GPU); fix what misses. Repeated on the ThinkPad (alpha) and the 705 G4 (beta) | The numbers in the test report | M |
+| M3.8 | Measure the targets (PLAN §2) in a release build on the roaming stick, on a host with a real GPU (named in the report); fix what misses. Repeated on the ThinkPad (alpha) and the 705 G4 (beta) | The numbers in the test report | M |
 
-**Hardware test (current stage: eagle now):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
+**Hardware test (current stage: the roaming stick now, host recorded):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
 **Done when:** the seek and step tests pass at every GOP, and the targets are met (PLAN §7).
 **Magvault can:** log properly: the logger moves through a clip by frame and by second, shuttles, and reads the timecode.
 
@@ -120,14 +120,14 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | # | Step | Tested by | Size |
 |---|---|---|---|
 | M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
-| M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on eagle: Magvault's Logging keys reach the host | M |
-| M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on eagle). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on eagle | M |
+| M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on the stick: Magvault's Logging keys reach the host | M |
+| M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on the stick). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on the stick | M |
 | M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
 | M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
 
-**Hardware test (current stage: eagle now):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; the window placed by a compositor rule on its app id.
+**Hardware test (current stage: the roaming stick now, host recorded):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; the window placed by a compositor rule on its app id.
 **Done when:** Magvault can drive it end to end from a test (PLAN §7).
 **Magvault can:** everything in its Phase 8 needs from a player.
 
@@ -141,7 +141,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M5.2 | Into Magvault's PPA (from its Phase 9), with version numbers in line with Magvault's | The package builds on Launchpad | M |
 | M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes, the app id, and an example sway rule for hosts that place it | `man ./magplay.1` reads correctly | S |
 | M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
-| M5.5 | Clean install on Ubuntu 26.04 (eagle, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
+| M5.5 | Clean install on Ubuntu 26.04 (a fresh install on the roaming stick, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
 
 **Done when:** installs on a clean Ubuntu 26.04 and plays a Magvault proxy (PLAN §7).
 **Magvault can:** depend on the `magplay` package (Q15).
@@ -154,14 +154,15 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 |---|---|---|
 | The crates cannot all build with Rust 1.93 | No PPA, or older crates | S0.1 first; pick versions to fit; raising Rust is the owner's decision |
 | Wayland gives a program no window position and no always-on-top | The window cannot place itself | Decided: native Wayland only; size remembered; GNOME's snapping on the desktop, a sway rule on the app id `magplay` on Magvault's logging stations (PLAN §2, item 8) |
-| Behaviour differs between GNOME and sway (full screen, resize, focus, keys) | A bug seen only on one of them | Both are targets (PLAN §2, item 8); sway is tested on eagle from S0; GNOME waits for an Ubuntu Desktop test machine (none at pre-alpha) |
-| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on eagle (NVIDIA); the logging station's Radeon has Vulkan through RADV; the ThinkPad is checked at alpha |
+| Behaviour differs between GNOME and sway (full screen, resize, focus, keys) | A bug seen only on one of them | Both are targets (PLAN §2, item 8); sway is tested on the stick from S0; GNOME waits for an Ubuntu Desktop test machine (none at pre-alpha) |
+| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on the stick's hosts; the logging station's Radeon has Vulkan through RADV; the ThinkPad is checked at alpha |
 | Audio latency is unknown or changes when PipeWire changes period | Picture and sound drift | S0.5 measures; M2.6 reads latency from the device; the sync test |
-| Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown (headless tests); checked by eye on eagle |
+| Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown (headless tests); checked by eye on the stick |
 | Overlay text needs a crate and a font | One more dependency and a package dependency | S0.6 picks the smallest; justified in its commit |
 | `winit` renames keys between versions | The `key` event's names change: a protocol break | MagPlay names its own keys (PLAN §4, agreed with Magvault), mapped from `winit`'s in one place (M4.2) |
-| eagle's GPU is NVIDIA; the logging station's is AMD (RADV) and the ThinkPad's is not known yet | Driver problems on RADV show up only at beta, on the ThinkPad only at alpha | The ThinkPad and the 705 G4 run the full hardware test first thing on arrival; colour and pacing are also checked headless, which no driver changes |
-| sway on NVIDIA | NVIDIA's own driver is not supported by sway's authors (it runs with `--unsupported-gpu`); Mesa's NVK is the open alternative on Turing | S0.3 records which driver; the owner chooses if both are possible (PLAN §10) |
+| The stick's first host is an old ThinkPad; the logging station is AMD (RADV) | Driver problems on RADV show up only at beta, unless the stick is docked into an AMD machine sooner | Dock the stick into an AMD machine when one is free; the ThinkPad (alpha) and the 705 G4 (beta) run the full hardware test first thing on arrival |
+| The stick is slow storage, and an old laptop's CPU may be slow or throttled | Builds are slow; timing figures are low | Timing figures always name the host; the targets are judged on a host like the logging machines |
+| sway on NVIDIA, if the stick is docked into an NVIDIA machine | sway's authors do not support NVIDIA's own driver (`--unsupported-gpu`); Mesa's NVK is the open alternative | Mesa's drivers, NVK included, go on the stick; NVIDIA's own driver only with the owner's yes |
 | Long GOPs (HQ proxies, other sources) | Slow seeks and fewer frames in reverse | Allowed by PLAN; the fixtures at GOP 250 measure it |
 
 ## Not in this plan

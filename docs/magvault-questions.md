@@ -112,6 +112,12 @@ MagPlay writes its log to standard error and to its own daily files (same line f
 Two or three 320p proxies and one HQ proxy, from material that may be shown in test reports (no real people's names in the titles). They stay out of git.
 *Blocks:* the M1 hardware test.
 
+**Q20. The fourth channel of 6- and 8-channel audio is lost in the proxies.** (Found 19 December 2026, building the fixtures.)
+FFmpeg encodes a stream of 6 or 8 channels to AAC as 5.1 or 7.1. The fourth channel is then the low-frequency one, and AAC keeps only its lowest 280 Hz or so. Tried with the 320p profile's audio settings (`-c:a aac -b:a 128k`, FFmpeg 8.0.1) on files with a 1 kHz tone on every channel: channel 4 came out about 48 dB quieter than the others, with 6 channels and with 8. Speech recorded on channel 4 of such a stream cannot be understood in the proxy. Sources with one mono stream per channel, and streams of 1, 2 or 4 channels, are not affected. The originals are not touched, only the proxies.
+MagPlay cannot repair this: the sound is not in the file. Will Magvault encode such streams another way (for example, as one mono stream per channel)?
+*Default:* MagPlay plays what the proxy holds.
+*Blocks:* nothing on MagPlay's side.
+
 ## F. Magvault's own docs
 
 **Q19. Will Magvault's plan be brought up to date?**

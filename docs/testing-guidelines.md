@@ -55,7 +55,18 @@ PLAN §5: fixtures are made by script and never committed.
   - each **audio channel as its own tone**, at a frequency listed in the manifest, so a test can tell channels apart;
   - a **white flash with a beep** on every whole second, for the sync test.
 - The set (PLAN §5): 23.976, 25, 29.97 with drop-frame timecode, 50 and 59.94; GOPs of 1, one second rounded up (as Magvault's proxies) and 250; 2, 4 and 8 channels in AAC; one file with 4 mono streams; one file with a timecode tag and one without; clips tagged BT.709 and BT.601 and one with no colour tags; an HEVC 8-bit and an HEVC 10-bit HQ-style clip; and broken files (truncated, not media, no video) for the error codes.
-- The **short set** for the fast suite is a few seconds of 25 and 29.97 at GOP 25 with 2 channels, and the broken files. The full suite uses every fixture.
+- The **short set** for the fast suite is a few seconds of 25 and 29.97 at a GOP of one second with 2 channels, and the broken files (`set: short`). The full suite uses every fixture.
+- The **manifest** is `key: value` lines: a head, then one block per clip, with an empty line between them. Its keys:
+  - `clip`, `set` (`short` or `full`), `holds` (for people), `sha256`;
+  - `codec`, `size`, `pixels` (FFmpeg's name), `rate`, `frames`, `gop` (a keyframe every so many frames, from 0), `timecode` (or `none`);
+  - `colour`: `bt709` or `bt601`, then `limited` or `full`; or `none` when the file has no tags;
+  - `code`: the block code's left, top and the size of a square, in pixels. **The block code** is 16 squares in a row, white for 1 and black for 0: 1, 0, then 13 bits of the frame number (highest first), then a bit that makes the number of white squares among the last 14 even. Read the middle of each square, and take white and black from the first two;
+  - `flash`: the white frames, each the nearest to a whole second. The beep starts on the second itself, so the two are at most half a frame apart. The block code and the text stay readable on a white frame;
+  - `bars`: the size of a bar, then the colours from left to right as RGB, along the top of the picture;
+  - `audio`: one line per stream: its layout, then the tone of each channel in Hz;
+  - on broken files, `error` (the code `open` must give), or `packets` (the whole video packets the file holds) and `damaged` (the packet that was overwritten).
+- In an AAC stream of 6 or 8 channels, the fourth is the low-frequency channel: AAC keeps only its lowest 280 Hz or so. `ch8.mp4` has a 160 Hz tone there and no beep.
+- `tests/fixtures.sh` checks the clips against the manifest without using the script that made them: every frame's code and time, the flashes, keyframes, tones, beeps and bars. The fast suite checks the short set; the full suite checks every clip and makes them a second time, to see that the files are the same. A new kind of clip or key is added to `tests/fixtures/check.py` in the same commit.
 - The script follows the rulebook's rules for external tools (§10): no shell interpolation of names, `LC_ALL=C`, a timeout per run.
 - A test that needs a fixture that is missing **fails** and says to run `fixtures/make.sh`. It never skips silently. The suite runs the script first when `fixtures/out/` is missing or older than the script.
 

@@ -16,6 +16,6 @@ Coding rulebook §21: every format has a version, a round-trip test, and control
 | State file (the window's size) | `$XDG_STATE_HOME/magplay/state.txt`, `key: value` lines | MagPlay | MagPlay | no | `format: magplay-state/1` | written and read back, and a broken file read as defaults | no | M4 |
 | Wayland app id `magplay` | the window | MagPlay | compositors' window rules | yes | none: fixed | — | a check in the view's tests | M1 |
 | Third-party list | `share/third-party.txt`: one crate per line, name, version, licence | `tests/third-party.sh --update` | the package's copyright file; people | no | `format: magplay-third-party/1` | the script checks it against `Cargo.lock` | no | M0.9 |
-| Fixture manifest | `fixtures/out/manifest.txt` | `fixtures/make.sh` | the tests | no (test only) | `format: magplay-fixtures/1` | the tests read what the script wrote | no | M0 |
+| Fixture manifest | `fixtures/out/manifest.txt` | `fixtures/make.sh` | the tests | no (test only) | `format: magplay-fixtures/1` | `tests/fixtures.sh` checks every key against the clips; testing guidelines §5 has the keys | no | M0.5 |
 
 The protocol's full text is PLAN §4 until M5 moves it to `docs/protocol.md`.

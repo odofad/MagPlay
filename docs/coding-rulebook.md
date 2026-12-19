@@ -43,11 +43,13 @@ crates/
       protocol/         # JSON Lines reader and writer, the only stdout writer
 fixtures/
   make.sh               # makes the test clips (testing guidelines §5)
+  make.py               # the list of clips and how each is drawn
   out/                  # generated, ignored by git
 tests/
   run.sh                # fast | full | push (what the hook runs)
   hooks/pre-push
   compliance.sh         # the rulebook's counts; compliance/ has the measures and their self-test
+  fixtures.sh           # makes the clips when needed and checks them; fixtures/ has the check
   contract/             # protocol transcripts and their reference copies
 ```
 

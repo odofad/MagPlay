@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # The test entry point (coding rulebook §7, testing guidelines §9).
 #
-#   tests/run.sh fast   before every commit: formatting, Clippy, the tests, the contract
-#                       transcripts, the compliance measure, the third-party list
-#   tests/run.sh full   before every push, and at the end of a milestone: fast, and a release build
+#   tests/run.sh fast   before every commit: formatting, Clippy, the fixtures' short set, the
+#                       tests, the contract transcripts, the compliance measure, the
+#                       third-party list
+#   tests/run.sh full   before every push, and at the end of a milestone: fast, every fixture,
+#                       and a release build
 #   tests/run.sh push   what tests/hooks/pre-push runs: formatting, Clippy, the tests, the
 #                       compliance measure
 #
@@ -35,6 +37,8 @@ esac
 step "formatting"; cargo fmt --check
 step "compliance"; tests/compliance.sh
 step "Clippy"; cargo clippy --all-targets --locked --offline --quiet -- -D warnings
+step "fixtures"
+case "$mode" in fast) tests/fixtures.sh short ;; full) tests/fixtures.sh full ;; push) tests/fixtures.sh make ;; esac
 step "tests"
 # `timeout` keeps a hung player from hanging the suite (testing guidelines §6). The build is
 # done first, outside the limit: on a slow disk it takes minutes.

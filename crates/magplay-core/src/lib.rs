@@ -10,4 +10,5 @@ pub mod error;
 pub mod fixture;
 pub mod log;
 pub mod media;
+pub mod player;
 pub mod time;

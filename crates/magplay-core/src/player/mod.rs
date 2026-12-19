@@ -1,0 +1,228 @@
+//! The player: the one place playback state changes (rulebook §13; build plan M1.5).
+//!
+//! A [`Player`] changes only by [`Player::apply`]ing a [`Command`] (the protocol's, or a
+//! key's, which is the same) and by [`Player::tick`], which reads its [`Clock`] and works out
+//! the frame that is due. Each returns the events the host must hear, in order. It decodes
+//! and draws nothing: the frame it names is fetched and shown by others.
+//!
+//! While playing at 1×, frame `n` is due from the moment its time stamp is reached, counted
+//! from where play started on the clock (`Timeline::pts_after`, rounded down). `position`
+//! goes out on every change while paused, and at most every [`POSITION_EVERY`] while playing.
+//! Seeking, stepping, other speeds, looping and sound come in later steps; until then those
+//! commands get an error naming their step.
+
+use crate::clock::Clock;
+use crate::command::event::{Event, Opened, PlayState, Position};
+use crate::command::{Command, Open, Rate};
+use crate::error::{Error, ErrorCode};
+use crate::media::{self, MediaInfo};
+use crate::time::FrameNumber;
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// While playing, at most one `position` event this often: 10 a second (PLAN §4).
+pub const POSITION_EVERY: Duration = Duration::from_millis(100);
+
+/// The clip that is open.
+struct Clip {
+    path: PathBuf,
+    info: MediaInfo,
+}
+
+impl Clip {
+    /// The last frame; frame 0 for a clip of no frames.
+    fn last(&self) -> FrameNumber {
+        FrameNumber(self.info.video.frames.saturating_sub(1))
+    }
+}
+
+/// Where play started: the frame then, and the clock's time then.
+#[derive(Debug, Clone, Copy)]
+struct Anchor {
+    frame: FrameNumber,
+    at: Duration,
+}
+
+/// Playback state and its rules.
+pub struct Player {
+    clock: Box<dyn Clock>,
+    clip: Option<Clip>,
+    state: PlayState,
+    frame: FrameNumber,
+    anchor: Option<Anchor>,
+    last_position: Option<Duration>,
+}
+
+impl Player {
+    /// A player with no clip, timing playback by `clock`.
+    #[must_use]
+    pub fn new(clock: Box<dyn Clock>) -> Self {
+        Self { clock, clip: None, state: PlayState::Paused, frame: FrameNumber(0), anchor: None, last_position: None }
+    }
+
+    /// The frame to show now; `None` with no clip open.
+    #[must_use]
+    pub fn frame(&self) -> Option<FrameNumber> {
+        self.clip.as_ref().map(|_| self.frame)
+    }
+
+    /// Playing, paused or ended.
+    #[must_use]
+    pub fn state(&self) -> PlayState {
+        self.state
+    }
+
+    /// What the open clip holds; `None` with no clip open.
+    #[must_use]
+    pub fn media(&self) -> Option<&MediaInfo> {
+        self.clip.as_ref().map(|c| &c.info)
+    }
+
+    /// The open clip's path.
+    #[must_use]
+    pub fn path(&self) -> Option<&std::path::Path> {
+        self.clip.as_ref().map(|c| c.path.as_path())
+    }
+
+    /// Applies `command` and gives the events it causes, in order.
+    ///
+    /// # Errors
+    ///
+    /// The command's own errors: `bad_value` for a value out of range or with no clip open;
+    /// `not_found`, `unreadable` or `no_video` from `open`; `bad_command` for a command whose
+    /// step is not built yet. The state is unchanged after an error.
+    pub fn apply(&mut self, command: &Command) -> Result<Vec<Event>, Error> {
+        command.validate()?;
+        match command {
+            Command::Open(open) => self.open(open),
+            Command::Play => self.play(),
+            Command::Pause => self.pause(),
+            Command::Toggle if self.state == PlayState::Playing => self.pause(),
+            Command::Toggle => self.play(),
+            Command::Rate { value: Rate::Pause } => self.pause(),
+            Command::Rate { value: Rate::Forward1 } => self.play(),
+            Command::Close => Ok(self.close()),
+            Command::Quit => Ok(Vec::new()),
+            Command::Rate { .. } => Err(not_built("M3.4 and M4.1")),
+            Command::Seek(_) => Err(not_built("M3.1")),
+            Command::Step { .. } => Err(not_built("M3.3")),
+            Command::Loop { .. } => Err(not_built("M3.7")),
+            Command::Audio(_) => Err(not_built("M2.4")),
+            Command::Overlay { .. } => Err(not_built("M3.6")),
+            Command::Keys { .. } => Err(not_built("M4.2")),
+            Command::Window(_) => Err(not_built("M4.3")),
+        }
+    }
+
+    /// Reads the clock and gives the events of what changed: a new frame due, the end.
+    pub fn tick(&mut self) -> Vec<Event> {
+        let (Some(clip), Some(anchor)) = (&self.clip, self.anchor) else { return Vec::new() };
+        let now = self.clock.now();
+        let timeline = clip.info.video.timeline;
+        let due = timeline
+            .pts_of(anchor.frame)
+            .and_then(|start| timeline.pts_after(start, now.saturating_sub(anchor.at)))
+            .and_then(|pts| timeline.frame_showing_at(pts))
+            .unwrap_or(anchor.frame);
+        let last = clip.last();
+        if due > last {
+            self.frame = last;
+            self.anchor = None;
+            self.state = PlayState::Ended;
+            return vec![self.position(now), Event::State { state: PlayState::Ended }];
+        }
+        if due == self.frame {
+            return Vec::new();
+        }
+        self.frame = due;
+        let quiet = self.last_position.is_some_and(|at| now.saturating_sub(at) < POSITION_EVERY);
+        if quiet {
+            Vec::new()
+        } else {
+            vec![self.position(now)]
+        }
+    }
+
+    /// A `position` event for the frame shown, noting when it went out.
+    fn position(&mut self, now: Duration) -> Event {
+        self.last_position = Some(now);
+        let seconds = self.clip.as_ref().map_or(0.0, |c| c.info.video.timeline.seconds_of(self.frame));
+        let rate = if self.state == PlayState::Playing { Rate::Forward1 } else { Rate::Pause };
+        Event::Position(Position { frame: self.frame, seconds, tc: None, rate })
+    }
+
+    fn open(&mut self, open: &Open) -> Result<Vec<Event>, Error> {
+        let path = PathBuf::from(&open.path);
+        let info = media::probe(&path)?;
+        let opened: Opened = info.opened(&open.path);
+        let clip = Clip { path, info };
+        // Rulebook §16: a frame past the last is clamped, and the clamp shows in `position`.
+        self.frame = open.frame.unwrap_or(FrameNumber(0)).min(clip.last());
+        self.clip = Some(clip);
+        self.state = PlayState::Paused;
+        self.anchor = None;
+        crate::log_info!("opened {} ({} frames at {})", open.path, opened.frames, opened.fps);
+        let mut events = vec![Event::Opened(opened)];
+        if open.play == Some(true) {
+            events.extend(self.play()?);
+        } else {
+            events.push(Event::State { state: PlayState::Paused });
+            events.push(self.position(self.clock.now()));
+        }
+        Ok(events)
+    }
+
+    fn play(&mut self) -> Result<Vec<Event>, Error> {
+        let Some(clip) = &self.clip else { return Err(no_clip()) };
+        if self.state == PlayState::Playing {
+            return Ok(Vec::new());
+        }
+        if self.state == PlayState::Ended || self.frame >= clip.last() {
+            self.frame = FrameNumber(0);
+        }
+        let now = self.clock.now();
+        self.anchor = Some(Anchor { frame: self.frame, at: now });
+        self.state = PlayState::Playing;
+        Ok(vec![Event::State { state: PlayState::Playing }, self.position(now)])
+    }
+
+    fn pause(&mut self) -> Result<Vec<Event>, Error> {
+        if self.clip.is_none() {
+            return Err(no_clip());
+        }
+        if self.state == PlayState::Paused {
+            return Ok(Vec::new());
+        }
+        let mut events = self.tick();
+        if self.state == PlayState::Ended {
+            return Ok(events);
+        }
+        self.anchor = None;
+        self.state = PlayState::Paused;
+        events.retain(|e| !matches!(e, Event::Position(_)));
+        events.push(Event::State { state: PlayState::Paused });
+        events.push(self.position(self.clock.now()));
+        Ok(events)
+    }
+
+    fn close(&mut self) -> Vec<Event> {
+        self.clip = None;
+        self.anchor = None;
+        self.state = PlayState::Paused;
+        self.frame = FrameNumber(0);
+        vec![Event::Closed]
+    }
+}
+
+fn no_clip() -> Error {
+    Error::new(ErrorCode::BadValue, "no clip is open")
+}
+
+/// The error for a command whose build step has not been reached. The host knows which
+/// command it sent; the message names the step.
+fn not_built(step: &str) -> Error {
+    Error::new(ErrorCode::BadCommand, format!("this command is not built yet (build plan {step})"))
+}
+
+#[cfg(test)]
+mod tests;

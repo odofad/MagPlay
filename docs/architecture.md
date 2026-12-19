@@ -33,7 +33,7 @@ A change that adds a thing with one owner adds its row here in the same commit, 
 | Decoding video, and frame numbers from time stamps | `magplay-core/src/media/decode.rs` (`VideoDecoder`, `spawn`, the `decode` thread) | `VideoFrame` and its `plane` accessor; never FFmpeg directly | tests that each frame's number is the number burnt into it, at every rate and keyframe spacing |
 | Timecode, drop-frame included | `time/timecode` *(M3.5)* | Its parse and format | unit tests at every boundary |
 | Clocks for playback | `magplay-core/src/clock.rs` (`Clock`; `MonotonicClock`; `ManualClock` for tests); the audio clock in `audio` *(M2.6)* | A `Clock` given to the player; `Timeline::pts_after` to turn its time into stream time | review only for `SystemTime` or `Instant` in playback; unit tests |
-| Player state | The player state machine, `magplay-core/src/player` *(M1.5)* | A `Command`; nothing else changes the state (rulebook §13) | review only; headless tests |
+| Player state | `magplay-core/src/player` (`Player`) | `Player::apply` with a `Command`, and `Player::tick`; nothing else changes the state (rulebook §13) | review only; headless tests on a `ManualClock` |
 | Keys MagPlay owns, and their commands | One key map in `magplay-view` *(M1.9)*, as `docs/key-command-parity.md` | The `Command` it gives | test: one per row of the parity table |
 | Key names sent to the host | The key-name map in `magplay-view` *(M4.2)* | The names of PLAN §4 | test that every named key maps; the contract transcripts |
 | The graphics adapter | The adapter choice in `magplay-view` *(M1.7)* | The adapter it returns | test of the order (real GPU on Vulkan, real GPU on GL, software) |

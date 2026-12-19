@@ -19,6 +19,7 @@ use crate::error::{Error, ErrorCode};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
+use std::time::Duration;
 
 /// Greatest common divisor, for keeping rationals reduced.
 fn gcd(mut a: u64, mut b: u64) -> u64 {
@@ -247,6 +248,18 @@ impl Timeline {
         u64::try_from(n).ok().map(FrameNumber)
     }
 
+    /// The time stamp `elapsed` after `from`, for turning a clock's time into stream time.
+    /// `None` only if it would not fit in an `i64`.
+    ///
+    /// Rounding: down, so a time stamp is never reached before its moment.
+    #[must_use]
+    pub fn pts_after(&self, from: Pts, elapsed: Duration) -> Option<Pts> {
+        let t = self.time_base.0;
+        let ticks =
+            div_down(i128::try_from(elapsed.as_nanos()).ok()? * i128::from(t.den), i128::from(t.num) * 1_000_000_000);
+        i64::try_from(i128::from(from.0) + ticks).ok().map(Pts)
+    }
+
     /// Seconds from frame 0 to frame `n`, for people and the protocol only.
     #[must_use]
     pub fn seconds_of(&self, frame: FrameNumber) -> f64 {
@@ -426,6 +439,19 @@ mod tests {
         let line = Timeline::new(Pts(0), rate(25, 1), tb(1, 1000));
         assert_eq!(line.frame_at_seconds(2.0), Some(FrameNumber(50)));
         assert!((line.seconds_of(FrameNumber(50)) - 2.0).abs() < 1e-12, "25 fps is exact");
+    }
+
+    #[test]
+    fn clock_time_becomes_stream_time_rounded_down() {
+        let line = Timeline::new(Pts(500), rate(25, 1), tb(1, 90000));
+        assert_eq!(line.pts_after(Pts(500), Duration::from_secs(1)), Some(Pts(90_500)));
+        assert_eq!(line.pts_after(Pts(500), Duration::from_nanos(11_111)), Some(Pts(500)), "0.99 tick");
+        assert_eq!(line.pts_after(Pts(500), Duration::from_nanos(11_112)), Some(Pts(501)));
+        // At 29.97 in 1/1000: frame 30 is stamped 1001, so it shows from 1.001 s on, not before.
+        let line = Timeline::new(Pts(0), rate(30000, 1001), tb(1, 1000));
+        let at = |ms| line.frame_showing_at(line.pts_after(Pts(0), Duration::from_millis(ms)).expect("fits"));
+        assert_eq!(at(1000), Some(FrameNumber(29)));
+        assert_eq!(at(1001), Some(FrameNumber(30)));
     }
 
     #[test]

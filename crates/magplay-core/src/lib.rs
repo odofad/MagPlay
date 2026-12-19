@@ -4,6 +4,7 @@
 #![warn(missing_docs)]
 
 pub mod blockcode;
+pub mod clock;
 pub mod command;
 pub mod error;
 pub mod fixture;

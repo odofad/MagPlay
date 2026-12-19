@@ -1,0 +1,95 @@
+//! Clocks for playback (PLAN §3; rulebook §16): how much time has passed, as a [`Duration`]
+//! since the clock started.
+//!
+//! Clocks are injected, so tests run on a [`ManualClock`] that moves only when the test
+//! moves it. The real clocks are [`MonotonicClock`] (here) and the audio clock (M2), never
+//! the wall clock: playback must not jump when the system's time is set.
+
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+/// A source of elapsed time for playback.
+pub trait Clock: Send + Sync {
+    /// Time passed since the clock started. Never goes back.
+    fn now(&self) -> Duration;
+}
+
+/// The system's monotonic clock: real time that the wall clock cannot move.
+#[derive(Debug, Clone, Copy)]
+pub struct MonotonicClock {
+    started: Instant,
+}
+
+impl MonotonicClock {
+    /// A clock starting now.
+    #[must_use]
+    pub fn new() -> Self {
+        Self { started: Instant::now() }
+    }
+}
+
+impl Default for MonotonicClock {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Clock for MonotonicClock {
+    fn now(&self) -> Duration {
+        self.started.elapsed()
+    }
+}
+
+/// A test double: time moves only by [`ManualClock::advance`]. Clones share one time, so a
+/// test can keep one and give another to the code under test.
+#[derive(Debug, Clone, Default)]
+pub struct ManualClock {
+    nanos: Arc<AtomicU64>,
+}
+
+impl ManualClock {
+    /// A clock at zero.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Moves the clock on by `by`.
+    pub fn advance(&self, by: Duration) {
+        let by = u64::try_from(by.as_nanos()).unwrap_or(u64::MAX);
+        self.nanos.fetch_add(by, Ordering::SeqCst);
+    }
+}
+
+impl Clock for ManualClock {
+    fn now(&self) -> Duration {
+        Duration::from_nanos(self.nanos.load(Ordering::SeqCst))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manual_clock_moves_only_when_told_and_clones_share_it() {
+        let clock = ManualClock::new();
+        let given: Box<dyn Clock> = Box::new(clock.clone());
+        assert_eq!(given.now(), Duration::ZERO);
+        clock.advance(Duration::from_millis(40));
+        clock.advance(Duration::from_micros(1));
+        assert_eq!(given.now(), Duration::from_micros(40_001));
+    }
+
+    #[test]
+    fn the_monotonic_clock_never_goes_back() {
+        let clock = MonotonicClock::new();
+        let mut last = clock.now();
+        for _ in 0..1000 {
+            let now = clock.now();
+            assert!(now >= last);
+            last = now;
+        }
+    }
+}

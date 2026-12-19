@@ -1,0 +1,7 @@
+not json
+[1,2,3]
+{"no_cmd":true,"id":4}
+{"cmd":"dance","id":5}
+{"cmd":"dance","id":"text id"}
+{"cmd":"play","id":6,"a_field_from_a_later_version":true}
+{"cmd":"quit"}

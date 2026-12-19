@@ -882,6 +882,7 @@ version = "0.0.0"
 dependencies = [
  "magplay-core",
  "magplay-view",
+ "serde",
  "serde_json",
 ]
 

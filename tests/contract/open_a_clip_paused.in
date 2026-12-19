@@ -1,0 +1,3 @@
+{"cmd":"open","path":"@FIXTURES@/2397-g1.mp4","id":1}
+{"cmd":"close","id":2}
+{"cmd":"quit","id":3}

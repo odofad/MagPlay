@@ -1,0 +1,6 @@
+{"cmd":"open","path":"/no/such/clip.mp4","id":1}
+{"cmd":"open","path":"@FIXTURES@","id":2}
+{"cmd":"open","path":"@FIXTURES@/broken-not-media.mp4","id":3}
+{"cmd":"open","path":"@FIXTURES@/broken-no-video.mp4","id":4}
+{"cmd":"play","id":5}
+{"cmd":"quit","id":6}

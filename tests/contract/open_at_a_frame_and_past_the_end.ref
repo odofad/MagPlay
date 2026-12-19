@@ -1,0 +1,17 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "opened", "path": "@FIXTURES@/25-g1.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": "10:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}]}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 10, "seconds": 0.4, "tc": null, "rate": 0}
+{"event": "ok", "id": 1}
+{"event": "opened", "path": "@FIXTURES@/25-g1.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": "10:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}]}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 149, "seconds": 5.96, "tc": null, "rate": 0}
+{"event": "ok", "id": 2}
+{"event": "ok", "id": 3}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  INFO   player    opened @FIXTURES@/25-g1.mp4 (150 frames at 25/1)
+<time>  INFO   player    opened @FIXTURES@/25-g1.mp4 (150 frames at 25/1)
+<time>  INFO   main      magplay ended: the host sent quit

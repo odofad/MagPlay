@@ -1,0 +1,17 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "error", "id": 1, "code": "not_found", "message": "<message>"}
+{"event": "error", "id": 2, "code": "unreadable", "message": "<message>"}
+{"event": "error", "id": 3, "code": "unreadable", "message": "<message>"}
+{"event": "error", "id": 4, "code": "no_video", "message": "<message>"}
+{"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
+{"event": "ok", "id": 6}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  WARN   run       a command failed: no file /no/such/clip.mp4
+<time>  WARN   run       a command failed: not a file: @FIXTURES@
+<time>  WARN   run       a command failed: cannot open @FIXTURES@/broken-not-media.mp4: Invalid data found when processing input
+<time>  WARN   run       a command failed: no video in @FIXTURES@/broken-no-video.mp4
+<time>  WARN   run       a command failed: no clip is open
+<time>  INFO   main      magplay ended: the host sent quit

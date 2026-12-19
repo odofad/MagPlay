@@ -157,7 +157,7 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 | `winit` | The window and keys, on Wayland only | `magplay-view` |
 | `wgpu` | Drawing: Vulkan first, GL as the fallback | `magplay-view` |
 | `ab_glyph` | Draws the overlay's text from DejaVu Sans Mono (`fonts-dejavu-core`); small, and covers accented Latin letters | `magplay-view` |
-| `serde` (derive) | The protocol's types (`Command`, `Event`) | `magplay-core` |
+| `serde` (derive) | The protocol's types (`Command`, `Event`) | `magplay-core`; `magplay`, to read a line's `id` |
 | `serde_json` | Reading and writing the protocol's JSON Lines | `magplay`; `magplay-core`'s tests only (a dev-dependency) |
 
 - Any other crate (a lock-free ring for the audio thread, for example) is added only with a reason in its commit message (PLAN §3), and this table is updated in the same commit.

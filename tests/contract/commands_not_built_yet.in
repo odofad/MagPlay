@@ -1,0 +1,3 @@
+{"cmd":"seek","frame":3,"id":1}
+{"cmd":"step","frames":1,"id":2}
+{"cmd":"quit","id":3}

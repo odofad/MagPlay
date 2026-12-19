@@ -76,27 +76,27 @@ fn a_module_is_named_by_its_place_after_the_crate() {
 #[test]
 fn entries_go_to_standard_error_and_the_daily_file() {
     let dir = scratch("both");
-    let err = Shared::default();
-    let mut log = Logger::new(Some(dir.clone()), DebugLines::Off, Box::new(err.clone()), at_moment);
+    let stderr_out = Shared::default();
+    let mut log = Logger::new(Some(dir.clone()), DebugLines::Off, Box::new(stderr_out.clone()), at_moment);
     log.write(Level::Info, "media", "opened /m/A001.mp4");
     log.write(Level::Debug, "media", "not written: debug lines are off");
     let line = "2026-12-18T13:58:03Z  INFO   media     opened /m/A001.mp4\n";
-    assert_eq!(err.text(), line);
+    assert_eq!(stderr_out.text(), line);
     assert_eq!(std::fs::read_to_string(dir.join("2026-12-18.log")).expect("the daily file"), line);
-    let mut log = Logger::new(None, DebugLines::On, Box::new(err.clone()), at_moment);
+    let mut log = Logger::new(None, DebugLines::On, Box::new(stderr_out.clone()), at_moment);
     log.write(Level::Debug, "decode", "written");
-    assert!(err.text().ends_with("DEBUG  decode    written\n"));
+    assert!(stderr_out.text().ends_with("DEBUG  decode    written\n"));
 }
 
 #[test]
 fn a_file_that_cannot_be_written_is_said_once_then_left() {
     let blocker = scratch("blocked");
     std::fs::write(&blocker, "a file where the folder should be").expect("written");
-    let err = Shared::default();
-    let mut log = Logger::new(Some(blocker.join("logs")), DebugLines::Off, Box::new(err.clone()), at_moment);
+    let stderr_out = Shared::default();
+    let mut log = Logger::new(Some(blocker.join("logs")), DebugLines::Off, Box::new(stderr_out.clone()), at_moment);
     log.write(Level::Info, "media", "one");
     log.write(Level::Info, "media", "two");
-    let text = err.text();
+    let text = stderr_out.text();
     assert_eq!(text.lines().count(), 3, "{text}");
     assert_eq!(text.matches("logging to standard error only").count(), 1, "{text}");
     assert!(text.contains("WARN   log       cannot write the log file"), "{text}");

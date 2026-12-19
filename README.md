@@ -65,3 +65,5 @@ Not yet. The target is Ubuntu 26.04 LTS, as for the whole Magvault suite, with F
 Copyright 2026 Painted Dog TV (Pty) Ltd.
 
 Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE).
+
+Binary packages link Ubuntu's FFmpeg, which is built under the GPL; a MagPlay binary package as a whole is therefore distributed under the GNU GPL version 3 or later. See `debian/copyright` in the package.

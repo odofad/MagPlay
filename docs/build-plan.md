@@ -42,11 +42,11 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M0.1 | Workspace: root `Cargo.toml` (members, shared lints, shared dependency versions from S0, `rust-version = "1.93"`, edition 2021), three empty crates, `rustfmt.toml`, `clippy.toml`, `Cargo.lock`, `.gitignore` (`target/`, `fixtures/out/`, `vendor/`) | `cargo build`, `cargo clippy`, `cargo fmt --check` | S |
+| M0.1 | Workspace: root `Cargo.toml` (members, shared lints, shared dependency versions and features from S0 (PLAN §11, 19 December 2026), `rust-version = "1.93"`, edition 2021), three empty crates, `rustfmt.toml`, `clippy.toml`, `Cargo.lock`, `.gitignore` (`target/`, `fixtures/out/`, `vendor/`) | `cargo build`, `cargo clippy`, `cargo fmt --check` | S |
 | M0.2 | `tests/compliance.sh`: Magvault's measure, ported and narrowed to the coding rulebook §1 list; baseline all zero | It fails on a planted breach of each kind, then the plant is removed | M |
 | M0.3 | `tests/run.sh fast\|full` | Runs clean on the skeleton | S |
-| M0.4 | CI: GitHub Actions running in an `ubuntu:26.04` container, toolchain from apt (`rustc`, `cargo`, `rustfmt`, `rust-clippy`, FFmpeg `-dev` packages), `fast` on every push, `full` on `main`, an `--offline` build from `cargo vendor` | A green run | M |
-| M0.5 | `fixtures/make.sh` and `fixtures/out/manifest.txt`: every clip in PLAN §5, with the block code for the frame number, one tone per channel, the flash and beep every second, broken files | A check in `tests/` reads each clip with `ffprobe` and compares it with the manifest; running the script twice gives the same streams | L |
+| M0.4 | CI: GitHub Actions running in an `ubuntu:26.04` container, toolchain from apt (`rustc`, `cargo`, `rustfmt`, `rust-clippy`, FFmpeg `-dev` packages, `libasound2-dev`, `clang`, `pkg-config`: S0 found `cpal` and `ffmpeg-next` need the last three), `fast` on every push, `full` on `main`, an `--offline` build from `cargo vendor` | A green run | M |
+| M0.5 | `fixtures/make.sh` and `fixtures/out/manifest.txt`: every clip in PLAN §5, with the block code for the frame number, one tone per channel, the flash and beep every second, broken files. Colour tags are set with the `setparams` filter: with FFmpeg 8.0 the `-color_*` options do not reach the file (S0) | A check in `tests/` reads each clip with `ffprobe` and compares it with the manifest; running the script twice gives the same streams | L |
 | M0.6 | The block-code reader (test support in `magplay-core`): reads the frame number from a decoded frame | Reads every frame of the GOP-1 fixture at 320p correctly | M |
 | M0.7 | The protocol as Rust types in `magplay-core`: `Command`, `Event`, `ErrorCode`, field types (`FrameNumber`, rates as rationals, the timecode string), `serde` renames | Round trip of every command and event in PLAN §4; unknown fields ignored; an unknown command is a `bad_command` value | M |
 | M0.8 | Time types: `TimeBase`, `FrameRate`, `Pts`, `FrameNumber`, frame ↔ PTS conversion with integer rationals | Unit tests at 23.976, 25, 29.97, 50, 59.94, with odd time bases (1/90000, 1/1000, 1001/30000) and non-zero start times | M |
@@ -66,7 +66,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M1.4 | Clocks: the `Clock` trait, the monotonic clock, `ManualClock` for tests | Unit tests | S |
 | M1.5 | Player state machine: `play`, `pause`, `toggle`, `ended`; applies `Command`s only (coding rulebook §13); `position` limited to 10 a second while playing | Headless with `ManualClock`: the right frame is due at each tick; events in order | M |
 | M1.6 | Binary: the protocol thread, the one stdout writer, `hello`, `ok` / `error` with `id`, `bad_command`, `quit`, exit when stdin closes; the test switch that turns the window off | The first contract transcripts in `tests/contract/` | M |
-| M1.7 | View: `winit` window on Wayland with the app id `magplay`, `wgpu` surface, adapter chosen in the order real GPU on Vulkan, real GPU on GL, software (coding rulebook §19), `backend` in `hello`, `no_gpu`, `no_display` | On the stick (both backends); in CI only that the code builds | M |
+| M1.7 | View: `winit` window on Wayland with the app id `magplay`, `wgpu` surface, adapter chosen in the order real GPU on Vulkan, real GPU on GL, software (coding rulebook §19), `backend` and `software` in `hello`, `no_gpu`, `no_display` | On the stick (both backends); in CI only that the code builds | M |
 | M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit; no tags means BT.709 limited), letterboxing, resize | On the stick: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
 | M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on the stick: a fixture at each rate plays smoothly | M |
 | M1.10 | Smallest window size chosen and recorded in `PLAN.md`; `docs/key-command-parity.md` marks the keys built | Doc check | S |
@@ -122,7 +122,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
 | M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on the stick: Magvault's Logging keys reach the host | M |
 | M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on the stick). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on the stick | M |
-| M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename | Round-trip test; a broken file gives defaults and a warning | S |
+| M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename. Only a size the person chose is kept: under a tiling compositor the window's size is the compositor's, and is not saved (S0) | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
 | M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
@@ -137,7 +137,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M5.1 | `debian/`: source package with vendored crates, built with 26.04's Rust 1.93 offline; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), the font package from S0.6 | `sbuild` or `pbuilder` with no network, as Launchpad | L |
+| M5.1 | `debian/`: source package with vendored crates, built with 26.04's Rust 1.93 offline; build-depends on `clang`, `pkg-config`, `libasound2-dev` and FFmpeg's `-dev` packages; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), `fonts-dejavu-core` (S0.6) | `sbuild` or `pbuilder` with no network, as Launchpad | L |
 | M5.2 | Into Magvault's PPA (from its Phase 9), with version numbers in line with Magvault's | The package builds on Launchpad | M |
 | M5.3 | Manual page `magplay(1)`: switches, files, the log, exit codes, the app id, and an example sway rule for hosts that place it | `man ./magplay.1` reads correctly | S |
 | M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
@@ -152,13 +152,14 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | Risk | What it would do | How the plan meets it |
 |---|---|---|
-| The crates cannot all build with Rust 1.93 | No PPA, or older crates | S0.1 first; pick versions to fit; raising Rust is the owner's decision |
+| The crates cannot all build with Rust 1.93 | No PPA, or older crates | Cleared by S0.1: all build offline with 1.93.1 (PLAN §11). Upgrades are checked against 1.93 by CI |
 | Wayland gives a program no window position and no always-on-top | The window cannot place itself | Decided: native Wayland only; size remembered; GNOME's snapping on the desktop, a sway rule on the app id `magplay` on Magvault's logging stations (PLAN §2, item 8) |
 | Behaviour differs between GNOME and sway (full screen, resize, focus, keys) | A bug seen only on one of them | Both are targets (PLAN §2, item 8); sway is tested on the stick from S0; GNOME waits for an Ubuntu Desktop test machine (none at pre-alpha) |
-| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`) | S0.3 on the stick's hosts; the logging station's Radeon has Vulkan through RADV; the ThinkPad is checked at alpha |
+| Vulkan on a real GPU not yet proven | A bug in the Vulkan path shows up late | S0 had no Vulkan-capable GPU (the T530's HD 3000 has GL only). Dock the stick into a machine with a newer Intel, AMD or NVIDIA GPU before the M1 hardware test; the 705 G4 (RADV) at beta at the latest |
+| GL fallback or Vulkan missing on a logging machine | No picture (`no_gpu`), or software rendering at about three cores (S0) | MagPlay prefers any real GPU over software (PLAN §11); `hello` says when it draws in software, so the host can warn |
 | Audio latency is unknown or changes when PipeWire changes period | Picture and sound drift | S0.5 measures; M2.6 reads latency from the device; the sync test |
 | Frame pacing at 23.976 or 29.97 on a 60 Hz screen | Uneven motion | Expected (3:2 cadence); the frame due is always the one shown (headless tests); checked by eye on the stick |
-| Overlay text needs a crate and a font | One more dependency and a package dependency | S0.6 picks the smallest; justified in its commit |
+| Overlay text needs a crate and a font | One more dependency and a package dependency | Cleared by S0.6: `ab_glyph` and `fonts-dejavu-core` |
 | `winit` renames keys between versions | The `key` event's names change: a protocol break | MagPlay names its own keys (PLAN §4, agreed with Magvault), mapped from `winit`'s in one place (M4.2) |
 | The stick's first host is an old ThinkPad; the logging station is AMD (RADV) | Driver problems on RADV show up only at beta, unless the stick is docked into an AMD machine sooner | Dock the stick into an AMD machine when one is free; the ThinkPad (alpha) and the 705 G4 (beta) run the full hardware test first thing on arrival |
 | The stick is slow storage, and an old laptop's CPU may be slow or throttled | Builds are slow; timing figures are low | Timing figures always name the host; the targets are judged on a host like the logging machines |

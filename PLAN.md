@@ -125,7 +125,7 @@ JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's st
 
 | Event | Fields | When |
 |---|---|---|
-| `hello` | `protocol` (`magplay/1`), `version`, `backend` (`vulkan` / `gl`) | First line, once |
+| `hello` | `protocol` (`magplay/1`), `version`, `backend` (`vulkan` / `gl`), `software` (bool: true when the picture is drawn by the CPU, not a GPU) | First line, once |
 | `ok` / `error` | `id`; `error` also has `code` and `message` | Reply to a command with an `id`; `error` also for problems without one |
 | `opened` | `path`, `frames`, `fps` (rational string), `duration_s`, `width`, `height`, `timecode` (start, or null), `audio`: a list of `{stream, channel, layout_name}` | After `open` succeeds |
 | `position` | `frame`, `seconds`, `tc` (or null), `rate` | On every change while paused, and at most 10 times a second while playing |
@@ -251,3 +251,4 @@ None at the moment. New ones are added here with what each depends on.
   - **Overlay text:** `ab_glyph` with DejaVu Sans Mono from `fonts-dejavu-core`, read from `/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf`. It drew `10:04:12;05` and `Kgalagadi – Ñandú Été` correctly, so no larger text crate is needed.
   - **For the fixtures (M0.5):** with FFmpeg 8.0, `-color_primaries` and `-color_trc` on the command line did not reach the file; the `setparams` filter sets every colour tag.
 - **19 December 2026. A real GPU first, the CPU as the fallback** (owner): MagPlay chooses the graphics adapter itself, because `wgpu` takes software Vulkan over a real GPU that has only GL. The order: a real GPU on Vulkan, then a real GPU on GL, then software rendering. The spike tried this order on the T530 and it picks the Intel GPU on GL. Built in M1.7.
+- **19 December 2026. What S0 changes in the build plan:** `hello` gains `software`, so a host can warn when the picture is drawn by the CPU (S0 measured about three cores for that). Only a window size the person chose is remembered, never one a tiling compositor gave. CI and the package need `clang`, `pkg-config` and `libasound2-dev`. Fixtures set colour tags with `setparams`. Vulkan on a real GPU is still unproven: the stick goes into a machine with a Vulkan-capable GPU before the M1 hardware test.

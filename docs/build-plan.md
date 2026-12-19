@@ -50,7 +50,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M0.6 | The block-code reader (test support in `magplay-core`): reads the frame number from a decoded frame | Reads every frame of the GOP-1 fixture at 320p correctly | M |
 | M0.7 | The protocol as Rust types in `magplay-core`: `Command`, `Event`, `ErrorCode`, field types (`FrameNumber`, rates as rationals, the timecode string), `serde` renames | Round trip of every command and event in PLAN §4; unknown fields ignored; an unknown command is a `bad_command` value | M |
 | M0.8 | Time types: `TimeBase`, `FrameRate`, `Pts`, `FrameNumber`, frame ↔ PTS conversion with integer rationals | Unit tests at 23.976, 25, 29.97, 50, 59.94, with odd time bases (1/90000, 1/1000, 1001/30000) and non-zero start times | M |
-| M0.9 | `tests/third-party.sh` and `share/third-party.txt`: every crate in `Cargo.lock` with its version and licence, as Magvault's; in the fast suite | It fails when `Cargo.lock` changes and the list does not | S |
+| M0.9 ✓ | `tests/third-party.sh` and `share/third-party.txt`: every crate in `Cargo.lock` with its version and licence, as Magvault's; in the fast suite | It fails when `Cargo.lock` changes and the list does not | S |
 
 **Done when:** `tests/run.sh full` passes in CI, every compliance count is zero (PLAN §7). No hardware test: nothing runs on a screen yet.
 **Magvault can:** read the protocol types (if it is ever a Rust host) and plan against them.

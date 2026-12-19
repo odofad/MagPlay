@@ -40,7 +40,7 @@ A change that adds a thing with one owner adds its row here in the same commit, 
 | Mixing and the channel map | `audio/mix` *(M2.4)* | The `audio` command | headless tests by tone |
 | The state file | One module in `magplay-view` *(M4.4)* | Its read and write | round-trip test |
 | `unsafe` code | The `sys` module of each crate | Its safe functions | measure `unsafe_outside_sys`; Clippy `undocumented_unsafe_blocks` |
-| The crates and their licences | `Cargo.lock`, listed in `share/third-party.txt` *(M0.9)* | — | `tests/third-party.sh` in the fast suite |
+| The crates and their licences | `Cargo.lock`, listed in `share/third-party.txt` | — | `tests/third-party.sh` in the fast suite |
 
 ## Checks with no single owner
 

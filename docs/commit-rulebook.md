@@ -41,7 +41,8 @@ Examples:
 - A log-wording, error-code or exit-code change and the tests and reference copies that check it.
 - A state-file format change, its version bump, its round-trip test and `docs/formats.md`.
 - A new key, its command and `docs/key-command-parity.md`.
-- A new crate, `Cargo.lock` and the table in the coding rulebook §11.
+- A new crate, `Cargo.lock`, the table in the coding rulebook §11 and `share/third-party.txt` (`tests/third-party.sh --update`).
+- A new or moved owner and its row in the Owners table (`docs/architecture.md`).
 - A lower compliance count and the baseline change (it stays at zero).
 - A test report on its own is fine when no code changed.
 
@@ -71,6 +72,7 @@ Examples:
 
 - Push to `main` only when `tests/run.sh full` has passed, or the change is docs only.
 - Do not force-push `main`.
+- No commits to `main` while a hardware test is open (testing guidelines §10).
 - A hardware test is required before the next milestone when the commit touched decoding, the clocks, sound, drawing, the window or keys (testing guidelines §10).
 - A milestone closes with its hardware test report committed.
 

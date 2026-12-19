@@ -1,0 +1,47 @@
+# MagPlay architecture
+
+A five-minute map of the code, and who owns what. As Magvault's `docs/architecture.md`. `PLAN.md` §3 has the design; the coding rulebook (§2) has the layout. Written 19 December 2026, at M0.1: most modules below do not exist yet. Each row is filled in by the step that builds it.
+
+## The map
+
+```
+host ──stdin──▶ magplay (binary) ──Command──▶ magplay-core ──frames──▶ magplay-view ──▶ window (Wayland)
+     ◀─stdout── protocol writer  ◀──Event────  player, decode,         ◀──keys────────
+                                               clocks, audio ──▶ cpal ──▶ PipeWire
+```
+
+- **`magplay`** (binary): reads JSON Lines into `Command`s, writes `Event`s as JSON Lines. No player logic.
+- **`magplay-core`** (library): opening, decoding, the frame cache, the clocks, sound, and the player state machine that applies `Command`s. No window. Runs headless in tests.
+- **`magplay-view`** (library): the Wayland window, drawing (`wgpu`), the overlay, keys. Draws the frame it is given; keeps no playback state.
+
+Threads (PLAN §3): decode, audio (the `cpal` callback), window (`winit`'s event loop), protocol. They talk through bounded channels of typed messages (coding rulebook §17).
+
+## Owners: where each thing lives
+
+Each thing below has one owner. Everyone else goes through what the "Others use" column names, and never around it. The "Check" column says what fails when someone does: a compliance measure (`tests/compliance.sh`), a test, or "review only" where nothing can count it yet.
+
+A change that adds a thing with one owner adds its row here in the same commit, with a measure or a test when one can be written (coding rulebook §2). A change that moves an owner updates its row. The compliance script checks that this table and its baseline name the same measures (M0.2). Paths marked *(planned)* are filled in when their step is built.
+
+| Thing | Owner | Others use | Check |
+|---|---|---|---|
+| Standard output (protocol lines) | The protocol writer, `magplay/src/protocol` *(M1.6)* | Send it an `Event` | Clippy `print_stdout`; measure `stdout_writers`; the contract transcripts |
+| The protocol's vocabulary: commands, events, fields, error codes, key names | `magplay-core`: `command.rs`, `error.rs` *(M0.7)* | The types and their `serde` names | measure `protocol_literals`; test that every command and event round-trips *(M0.7)* |
+| Error codes and exit codes | `ErrorCode` in `error.rs` *(M0.7)*; exit codes in `magplay/src/main.rs` *(M1.6)* | `ErrorCode`, never a message's text | measure `error_text_matches`; the contract transcripts |
+| Log lines (stderr and the daily file) | The log module, `magplay-core` *(M1.1)* | Its functions | Clippy `print_stderr`; measure `prints_in_libraries`; unit tests of the line format |
+| Frame ↔ time conversions | `magplay-core/src/time` *(M0.8)* | `FrameNumber`, `Pts`, `FrameRate`, `TimeBase` | review only for `f64` frame maths; unit tests at every rate *(M0.8)* |
+| Timecode, drop-frame included | `time/timecode` *(M3.5)* | Its parse and format | unit tests at every boundary |
+| Player state | The player state machine, `magplay-core/src/player` *(M1.5)* | A `Command`; nothing else changes the state (rulebook §13) | review only; headless tests |
+| Keys MagPlay owns, and their commands | One key map in `magplay-view` *(M1.9)*, as `docs/key-command-parity.md` | The `Command` it gives | test: one per row of the parity table |
+| Key names sent to the host | The key-name map in `magplay-view` *(M4.2)* | The names of PLAN §4 | test that every named key maps; the contract transcripts |
+| The graphics adapter | The adapter choice in `magplay-view` *(M1.7)* | The adapter it returns | test of the order (real GPU on Vulkan, real GPU on GL, software) |
+| Colour conversion | The shader and its colour table in `magplay-view` *(M1.8)* | The stream's tags, given to the view | test against colour-bar fixtures *(M1.8)* |
+| The Wayland app id `magplay` | The window module in `magplay-view` *(M1.7)* | — | test that the window is made with it |
+| The audio callback | The device module in `magplay-core/src/audio` *(M2.5)* | The ring it reads | test with a counting allocator *(M2.3)*; review only for locks and logging |
+| Mixing and the channel map | `audio/mix` *(M2.4)* | The `audio` command | headless tests by tone |
+| The state file | One module in `magplay-view` *(M4.4)* | Its read and write | round-trip test |
+| `unsafe` code | The `sys` module of each crate | Its safe functions | measure `unsafe_outside_sys`; Clippy `undocumented_unsafe_blocks` |
+| The crates and their licences | `Cargo.lock`, listed in `share/third-party.txt` *(M0.9)* | — | `tests/third-party.sh` in the fast suite |
+
+## Checks with no single owner
+
+- Function and file sizes, `unwrap`, bool parameters, global state, fixed sleeps in tests, ignored results, modules without docs or tests: the compliance measures of coding rulebook §1.

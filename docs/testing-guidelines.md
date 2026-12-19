@@ -73,6 +73,7 @@ The contract layer is MagPlay's version of Magvault's behaviour recording.
 - A transcript in `tests/contract/` is the lines a host sends, and the reference copy is the lines MagPlay must answer, the log lines it must write and its exit code.
 - Fields that vary by machine (`version`, `backend`) are marked in the reference and checked for shape, not value.
 - Every command, event, field and error code in PLAN §4 is in at least one transcript. Adding to the protocol adds to the transcripts in the same commit.
+- Reference copies change only through the contract script's `--update` switch, never by hand, and the commit names the behaviour change (as Magvault's golden files).
 - Old transcripts are never edited to fit new behaviour within `magplay/1`: the protocol only adds (coding rulebook §15). If an old transcript fails, the change broke the contract.
 - Changing log wording or exit codes updates the reference copies and the docs in the same change.
 
@@ -104,6 +105,8 @@ Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): 
 - Make the fixtures with `fixtures/make.sh` from the same commit. Bring at least one real Magvault 320p proxy and, when the step needs it, an HQ proxy.
 
 **During**
+- **No commits to `main` while a hardware test is open** (as Magvault). The test runs on a named commit; the coding session waits, or works on a branch, until the report is committed.
+- Passwords (for `sudo` when installing on the stick) are typed by the owner only, never into a file, a command line, the report or a capture.
 - Drive MagPlay through a small host script that records every line in both directions with a timestamp (`host-transcript.txt`). That transcript is the main evidence, as tmux text captures are for Magvault.
 - Run each step on Vulkan and on the GL fallback (forced with the backend switch), as the prompt says. MagPlay runs on Wayland only.
 - Measure the timing targets from the transcript's timestamps.

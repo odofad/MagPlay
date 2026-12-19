@@ -9,6 +9,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour rules in `PLA
 - MagPlay starts clean: formatting and Clippy apply from the first commit that has Rust code. There is no formatting-only commit to wait for (Magvault needed one).
 - Before every commit: `tests/run.sh fast` (testing guidelines §9). It runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, the tests and the compliance measure.
 - CI must fail on formatting, Clippy warnings, a failed test or a compliance count above zero.
+- `tests/hooks/pre-push` runs the quick checks (formatting, Clippy, the tests, the compliance measure) before every push, as Magvault's. Install it once per clone: `git config core.hooksPath tests/hooks`. Skip it only knowingly: `git push --no-verify`.
 - `rustfmt.toml`: `max_width = 120`, `use_small_heuristics = "Max"` (as Magvault).
 - `clippy.toml`: `too-many-lines-threshold = 100`, `allow-unwrap-in-tests = true`, `allow-expect-in-tests = true` (as Magvault).
 - Workspace lints in the root `Cargo.toml`, shared by every crate: Clippy `too_many_lines`, `unwrap_used`, `fn_params_excessive_bools`, `undocumented_unsafe_blocks`, `print_stdout`, `print_stderr`, `dbg_macro`, `float_cmp`, `cast_possible_truncation`, `cast_sign_loss` at `warn` (so `-D warnings` makes them errors); `missing_docs` at `warn` in the two library crates.
@@ -56,6 +57,11 @@ tests/
 - The binary holds no player logic. It translates lines to `Command`s and `Event`s to lines.
 - Prefer vertical slices (by domain) inside each crate, as Magvault.
 - When you would write the second copy of a helper, extract it instead.
+- Every thing with one owner is a row of the **Owners table** in `docs/architecture.md` (as Magvault's): the thing, the one module that owns it, what everyone else uses, and the check that fails when someone goes around the owner.
+  - Read the table before adding code that touches one of its things. Go through the owner; never write a second way around it.
+  - A change that adds such a thing adds its row in the same commit, with a compliance measure or a test when one can be written, else "review only".
+  - A change that moves an owner updates its row in the same commit.
+  - A new compliance measure gets its row (or a place under "Checks with no single owner") in the same commit. The compliance script fails when the table and its baseline do not name the same measures.
 
 ## 3. Naming & Style
 
@@ -154,6 +160,7 @@ Magvault keeps one dependency on purpose. A player cannot: decoding, a GPU windo
 - Any other crate (a lock-free ring for the audio thread, for example) is added only with a reason in its commit message (PLAN §3), and this table is updated in the same commit.
 - No crate for errors, logging frameworks, argument parsing or async runtimes. The standard library does these.
 - Pin versions in `Cargo.lock`. Shared versions live in the workspace `Cargo.toml`.
+- `share/third-party.txt` (`format: magplay-third-party/1`) lists every crate in the build with its version and licence, written from `Cargo.lock` by `tests/third-party.sh --update` and checked by `tests/third-party.sh` in the fast suite (as Magvault's). The Debian copyright file (M5.1) is made from it.
 - Turn off default features and enable only what is used (`wgpu`: Vulkan and GL; `winit`: Wayland only, never its X11 feature). Review features when a version changes.
 - Everything must build offline from `cargo vendor` output (PLAN §6), so no build script downloads anything.
 - FFmpeg is Ubuntu 26.04's, 8.0. The `ffmpeg-next` version chosen must build against it (PLAN §3).

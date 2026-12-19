@@ -5,6 +5,7 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 ## Root (current reference)
 
 - `design-philosophy.md` — the principles MagPlay is built around
+- `architecture.md` — the map of the code, and the Owners table: who owns each thing
 - `glossary.md` — the terms used in the plan, the code and the docs
 - `coding-rulebook.md` — coding rules for all new and changed code
 - `commit-rulebook.md` — how commits are written and what they contain

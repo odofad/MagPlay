@@ -5,6 +5,7 @@
 //! FFmpeg's own messages are silenced: standard error carries MagPlay's log only (§9).
 //! Every `unsafe` FFmpeg call of this module is in [`sys`].
 
+pub mod decode;
 mod sys;
 
 use crate::command::event::{AudioChannel, Opened};

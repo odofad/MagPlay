@@ -44,4 +44,9 @@ A change that adds a thing with one owner adds its row here in the same commit, 
 
 ## Checks with no single owner
 
-- Function and file sizes, `unwrap`, bool parameters, global state, fixed sleeps in tests, ignored results, modules without docs or tests: the compliance measures of coding rulebook §1.
+The other compliance measures of coding rulebook §1 (`tests/compliance.sh --explain` says what each one counts):
+
+- Sizes: measure `functions_over_60_lines`, measure `functions_over_100_lines`, measure `files_over_800_lines`.
+- Errors: measure `unwrap_calls`, measure `ignored_results`.
+- Style and state: measure `bool_parameters`, measure `global_statics`, measure `unexplained_suppressions`.
+- Docs and tests: measure `modules_without_docs`, measure `modules_without_unit_tests`, measure `fixed_sleeps_in_tests`.

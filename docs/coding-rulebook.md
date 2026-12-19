@@ -15,7 +15,7 @@ Priority: **readable, predictable, and easy to modify**. Behaviour rules in `PLA
 - Workspace lints in the root `Cargo.toml`, shared by every crate: Clippy `too_many_lines`, `unwrap_used`, `fn_params_excessive_bools`, `undocumented_unsafe_blocks`, `print_stdout`, `print_stderr`, `dbg_macro`, `float_cmp`, `cast_possible_truncation`, `cast_sign_loss` at `warn` (so `-D warnings` makes them errors); `missing_docs` at `warn` in the two library crates.
 - Prefer `#[expect(..., reason = "...")]` over `#[allow(...)]` when suppressing a lint. The reason says why the rule does not fit here.
 - Edition 2021 (as Magvault). `rust-version = "1.93"`: Ubuntu 26.04's own Rust, which Launchpad builds the PPA with (PLAN §11, 18 December 2026). Clippy's `incompatible_msrv` lint checks it, and CI builds with 1.93 exactly. A crate version that needs newer Rust cannot be used. Raising the version is the owner's decision.
-- **The compliance measure** (`tests/compliance.sh`, as Magvault's) counts the breaches of this rulebook that can be counted: functions over 60 and over 100 lines, files over 800 lines, `unwrap` calls, `unsafe` outside `sys` modules, bool parameters, global statics, prints in library code, string literals for protocol words, errors matched by text, ignored results, fixed sleeps in tests, modules without docs or unit tests. MagPlay starts at zero, so the baseline is zero and stays there. A breach needs an `#[expect]` with a reason, and the measure counts those too.
+- **The compliance measure** (`tests/compliance.sh`, as Magvault's) counts the breaches of this rulebook that can be counted: functions over 60 and over 100 lines, files over 800 lines, `unwrap` calls, `unsafe` outside `sys` modules, bool parameters, global statics, prints in library code, string literals for protocol words, errors matched by text, ignored results, fixed sleeps in tests, modules without docs or unit tests. MagPlay starts at zero, so the baseline is zero and stays there. An `#[expect]` quiets Clippy, not the measure: a breach is counted all the same, and so is an `#[allow]` or an `#[expect]` without a reason. Two counts can be answered in place, with a comment on the same or the previous line: `§14 allowed: <why>` for a string that only looks like a protocol word, `§7 allowed: <why>` for a sleep inside a poll. `tests/compliance/selftest.py` plants a breach of each kind and checks that it is counted; a new measure needs its case there.
 
 ## 2. Project Structure
 
@@ -46,7 +46,7 @@ fixtures/
   out/                  # generated, ignored by git
 tests/
   run.sh                # fast | full
-  compliance.sh
+  compliance.sh         # the rulebook's counts; compliance/ has the measures and their self-test
   contract/             # protocol transcripts and their reference copies
 ```
 

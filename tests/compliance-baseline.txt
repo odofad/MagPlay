@@ -1,0 +1,17 @@
+# Compliance baseline (tests/compliance.sh). Every count is zero and stays there.
+functions_over_100_lines 0
+functions_over_60_lines 0
+files_over_800_lines 0
+unwrap_calls 0
+unsafe_outside_sys 0
+bool_parameters 0
+global_statics 0
+prints_in_libraries 0
+stdout_writers 0
+protocol_literals 0
+error_text_matches 0
+ignored_results 0
+fixed_sleeps_in_tests 0
+modules_without_docs 0
+modules_without_unit_tests 0
+unexplained_suppressions 0

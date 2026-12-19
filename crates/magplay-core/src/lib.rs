@@ -3,6 +3,8 @@
 //! It runs headless and never depends on `magplay-view`, `winit` or `wgpu`.
 #![warn(missing_docs)]
 
+pub mod blockcode;
 pub mod command;
 pub mod error;
+pub mod fixture;
 pub mod time;

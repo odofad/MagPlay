@@ -7,8 +7,11 @@
 //! to the window is `no_gpu`. MagPlay never asks for a position or to stay on top.
 
 use crate::adapter::{self, block_on};
+use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::error::{Error, ErrorCode};
+use magplay_core::media::decode::VideoFrame;
+use magplay_core::media::Colour;
 use std::sync::Arc;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -54,12 +57,20 @@ impl Handle {
             magplay_core::log_debug!("the window's loop had ended already");
         }
     }
+
+    /// Shows `frame`, drawn with `colour`, from the next screen refresh on.
+    pub fn show(&self, frame: VideoFrame, colour: Colour) {
+        if self.proxy.send_event(Request::Show(Box::new(frame), colour)).is_err() {
+            magplay_core::log_debug!("the window's loop had ended already");
+        }
+    }
 }
 
 /// What other threads ask of the window.
 #[derive(Debug)]
 enum Request {
     Close,
+    Show(Box<VideoFrame>, Colour),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
@@ -111,6 +122,12 @@ impl ApplicationHandler<Request> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, request: Request) {
         match request {
             Request::Close => event_loop.exit(),
+            Request::Show(frame, colour) => {
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.picture.upload(&gpu.device, &gpu.queue, &frame, colour);
+                    gpu.window.request_redraw();
+                }
+            }
         }
     }
 
@@ -136,6 +153,7 @@ struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    picture: PictureDrawer,
 }
 
 impl Gpu {
@@ -179,7 +197,8 @@ impl Gpu {
             config.height
         );
         let ready = Ready { backend: chosen.backend, drawing: chosen.drawing, adapter: chosen.name };
-        Ok((Self { window, surface, device, queue, config }, ready))
+        let picture = PictureDrawer::new(&device, config.format);
+        Ok((Self { window, surface, device, queue, config, picture }, ready))
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -191,7 +210,7 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
     }
 
-    /// Draws the window: black until frames are drawn (M1.8).
+    /// Draws the window: the last frame shown, letterboxed on black.
     fn draw(&mut self) {
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -207,7 +226,7 @@ impl Gpu {
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: &view,
                 depth_slice: None,
@@ -215,7 +234,9 @@ impl Gpu {
                 ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
             })],
             ..Default::default()
-        }));
+        });
+        self.picture.draw(&mut pass, (self.config.width, self.config.height));
+        drop(pass);
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(texture);

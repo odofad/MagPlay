@@ -4,4 +4,6 @@
 #![warn(missing_docs)]
 
 pub mod adapter;
+pub mod colour;
+pub mod picture;
 pub mod window;

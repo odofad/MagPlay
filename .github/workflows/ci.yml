@@ -24,7 +24,7 @@ jobs:
             libasound2-dev libvulkan-dev ffmpeg python3 fonts-dejavu-core git ca-certificates
           # The window in a headless sway, drawn by Mesa's software drivers (tests/view/sway.sh).
           apt-get install -y -qq --no-install-recommends \
-            sway mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libwayland-egl1 libxkbcommon0 libvulkan1
+            sway grim mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libwayland-egl1 libxkbcommon0 libvulkan1
       - uses: actions/checkout@v4
       - name: Crates, once (everything after builds offline)
         run: cargo fetch --locked

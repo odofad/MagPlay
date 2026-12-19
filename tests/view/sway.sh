@@ -2,13 +2,15 @@
 # The window in a real Wayland compositor, without a screen or a GPU: a headless sway with
 # Mesa's software drivers (lavapipe for Vulkan, llvmpipe for GL). Checks what a host and a
 # compositor rule see (build plan M1.7): hello first, with backend and software; the window's
-# app id `magplay`; quit ends MagPlay with 0. Run on the stick for the real GPUs.
+# app id `magplay`; quit ends MagPlay with 0. Then the picture (M1.8): each colour fixture's
+# bars, read back from a screenshot. Run on the stick for the real GPUs.
 #
-#   tests/view/sway.sh    needs sway, Mesa's Vulkan and GL drivers, and swaymsg
+#   tests/view/sway.sh    needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v sway >/dev/null || { echo "sway.sh: sway is not installed" >&2; exit 1; }
 cargo build --locked --offline --quiet -p magplay
+cargo build --locked --offline --quiet -p magplay-view --example still
 work=$(mktemp -d)
 trap 'kill "$sway_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
 mkdir -m 700 "$work/run"
@@ -16,13 +18,16 @@ export XDG_RUNTIME_DIR="$work/run" XDG_STATE_HOME="$work/state"
 unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >"$work/sway.log" 2>&1 &
 sway_pid=$!
+shopt -s nullglob
+sock="" ipc=""
 for _ in $(seq 100); do
-  sock=$(ls "$XDG_RUNTIME_DIR" 2>/dev/null | grep -m1 '^wayland-[0-9]*$' || true)
-  [ -n "$sock" ] && [ -n "$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^sway-ipc' || true)" ] && break
+  for f in "$XDG_RUNTIME_DIR"/wayland-[0-9]; do sock=${f##*/}; done
+  for f in "$XDG_RUNTIME_DIR"/sway-ipc.*; do ipc=$f; done
+  [ -n "$sock" ] && [ -n "$ipc" ] && break
   sleep 0.1  # §7 allowed: polling for sway's sockets
 done
-[ -n "${sock:-}" ] || { cat "$work/sway.log"; echo "sway.sh: sway did not start" >&2; exit 1; }
-export WAYLAND_DISPLAY="$sock" SWAYSOCK="$XDG_RUNTIME_DIR/$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^sway-ipc')"
+[ -n "$sock" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; echo "sway.sh: sway did not start" >&2; exit 1; }
+export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 
 fails=0
 check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
@@ -53,6 +58,30 @@ for backend in vulkan gl; do
   check "$backend: the surface is Fifo" "grep -q 'Fifo' '$work/err-$backend'"
   check "$backend: quit is answered and ends MagPlay with 0" "[ $status -eq 0 ] && grep -q '\"event\":\"ok\",\"id\":1' '$work/out-$backend'"
   [ "$fails" -eq 0 ] || { echo "--- stderr"; cat "$work/err-$backend"; }
+done
+# The picture: one still of each clip with bars, on each backend, read back from the screen.
+for backend in vulkan gl; do
+  for clip in $(awk '/^clip: /{c=$2} /^bars: /{print c}' fixtures/out/manifest.txt); do
+    mkfifo "$work/still"
+    WGPU_BACKEND=$backend timeout 60 target/debug/examples/still "fixtures/out/$clip" 1 <"$work/still" 2>"$work/still.log" &
+    pid=$!
+    exec 3>"$work/still"
+    shown=""
+    for _ in $(seq 100); do
+      # Drawn once the window has its size; a moment more for the first refresh.
+      if grep -q "textures for" "$work/still.log" && swaymsg -t get_tree >"$work/tree.json" && grep -q '"app_id": "magplay"' "$work/tree.json"; then shown=yes; break; fi
+      sleep 0.1  # §7 allowed: polling for the window
+    done
+    sleep 0.5  # §7 allowed: the frame reaches the screen at the next refresh, which nothing reports
+    swaymsg -t get_tree >"$work/tree.json"
+    grim -t ppm "$work/shot.ppm"
+    exec 3>&-
+    wait "$pid" || true
+    rm "$work/still"
+    if [ -z "$shown" ]; then echo "FAIL  $backend $clip: no window"; cat "$work/still.log"; fails=$((fails + 1)); continue; fi
+    printf '%-7s' "$backend"
+    python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt "$clip" || fails=$((fails + 1))
+  done
 done
 [ "$fails" -eq 0 ] || { echo "sway.sh: $fails checks failed" >&2; exit 1; }
 echo "sway.sh: all checks passed"

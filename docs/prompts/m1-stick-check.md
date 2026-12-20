@@ -66,5 +66,5 @@ Write `docs/tests/2026-12-m1-stick.md` as testing guidelines §10 asks: host (th
 - `tests/view/sway.sh`: it decides by the wording of debug lines (`drawing with`, `textures for`, `Fifo`) and has two fixed sleeps before its screenshots. Both want something typed to wait for; say what the code should give and the cloud session adds it.
 
 - The compliance measure for Q21 (a written reason excuses 61 to 100 lines; PLAN §11).
-- The 8-mono-stream fixture.
+- The 8-mono-stream fixture, and a 12-mono-stream one (Magvault's D54, PLAN §11 of 20 December).
 - Whether `tests/run.sh` should run `tests/view/sway.sh` when sway is installed. CI runs it now as its own step.

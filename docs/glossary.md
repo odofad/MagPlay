@@ -28,7 +28,7 @@ MagPlay's log lines, on standard error and in daily files under `$XDG_STATE_HOME
 One media file MagPlay plays. MagPlay plays one clip at a time.
 
 **Proxy**  
-A smaller copy of camera media made by Magvault for browsing: the **320p proxy** (H.264 in MP4) and the optional **HQ proxy** (HEVC; 8-bit in Magvault's example profile, 10-bit possible). Proxies keep the source's exact frame rate and every audio channel.
+A smaller copy of camera media made by Magvault for browsing: the **320p proxy** (H.264 in MP4) and the optional **HQ proxy** (HEVC; 8-bit in Magvault's example profile, 10-bit possible). Proxies keep the source's exact frame rate and every audio channel; since Magvault's D54, each channel as its own mono stream.
 
 **Stream**  
 One video or audio track inside a clip. Cameras often record several mono audio streams.

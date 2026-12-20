@@ -199,7 +199,7 @@ Same rules as Magvault (its PLAN D21): Ubuntu 26.04 LTS, the target of the whole
 
 ## 10. Open points (for the owner)
 
-New ones are added here with what each depends on.
+None at the moment. New ones are added here with what each depends on.
 
 ## 11. Decisions
 

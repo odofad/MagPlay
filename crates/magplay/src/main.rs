@@ -14,7 +14,9 @@ mod run;
 use magplay_core::command::event::{Backend, Drawing, Event};
 use magplay_core::log::{self, DebugLines};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 
 /// The switches MagPlay knows.
 const USAGE: &str = "usage: magplay [--debug] [--headless]";
@@ -26,20 +28,28 @@ enum Mode {
     Headless,
 }
 
-fn main() -> ExitCode {
-    let mut debug = DebugLines::Off;
-    let mut mode = Mode::Window;
-    for arg in std::env::args().skip(1) {
+/// What the switches ask for, or the first switch MagPlay does not know.
+fn switches(args: impl Iterator<Item = String>) -> Result<(DebugLines, Mode), String> {
+    let mut asked = (DebugLines::Off, Mode::Window);
+    for arg in args {
         match arg.as_str() {
-            "--debug" => debug = DebugLines::On,
-            "--headless" => mode = Mode::Headless,
-            _ => {
-                log::start(None, DebugLines::Off);
-                magplay_core::log_error!("unknown switch {arg:?}; {USAGE}");
-                return ExitCode::from(2);
-            }
+            "--debug" => asked.0 = DebugLines::On,
+            "--headless" => asked.1 = Mode::Headless,
+            _ => return Err(arg),
         }
     }
+    Ok(asked)
+}
+
+fn main() -> ExitCode {
+    let (debug, mode) = match switches(std::env::args().skip(1)) {
+        Ok(asked) => asked,
+        Err(arg) => {
+            log::start(None, DebugLines::Off);
+            magplay_core::log_error!("unknown switch {arg:?}; {USAGE}");
+            return ExitCode::from(2);
+        }
+    };
     log::start(log::default_folder(), debug);
     magplay_core::log_info!("magplay {} started", env!("CARGO_PKG_VERSION"));
     let (own, lines) = match protocol::spawn_reader(std::io::stdin()) {
@@ -64,7 +74,10 @@ fn main() -> ExitCode {
 /// Opens the window, then runs the protocol loop on the `player` thread until it ends. The
 /// window's keys join the host's lines as commands.
 fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -> ExitCode {
+    let no_player = Arc::new(AtomicBool::new(false));
+    let failed = Arc::clone(&no_player);
     let on_ready = move |ready: magplay_view::window::Ready, handle: magplay_view::window::Handle| {
+        let window = handle.clone();
         let player = std::thread::Builder::new().name("player".into()).spawn(move || {
             let hello = run::hello(ready.backend, ready.drawing);
             let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &handle);
@@ -72,7 +85,10 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             handle.close();
         });
         if let Err(e) = player {
+            // Without the player nothing answers the host: end, and exit with 1.
             magplay_core::log_error!("cannot start the player thread: {e}");
+            failed.store(true, Ordering::Relaxed);
+            window.close();
         }
     };
     let on_command = move |command| {
@@ -82,6 +98,7 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
     };
     let started = magplay_view::window::run(on_ready, on_command);
     match started {
+        Ok(()) if no_player.load(Ordering::Relaxed) => ExitCode::from(1),
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             magplay_core::log_error!("cannot start: {}", error.message());
@@ -89,5 +106,29 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             let _ = protocol::Writer::new().send(&Event::error(None, &error));
             ExitCode::from(1)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked(args: &[&str]) -> Result<(DebugLines, Mode), String> {
+        switches(args.iter().map(ToString::to_string))
+    }
+
+    #[test]
+    fn no_switches_means_a_window_and_no_debug_lines() {
+        assert_eq!(asked(&[]), Ok((DebugLines::Off, Mode::Window)));
+    }
+
+    #[test]
+    fn the_switches_are_read_in_any_order() {
+        assert_eq!(asked(&["--headless", "--debug"]), Ok((DebugLines::On, Mode::Headless)));
+    }
+
+    #[test]
+    fn an_unknown_switch_is_named() {
+        assert_eq!(asked(&["--debug", "--fullscreen"]), Err("--fullscreen".to_string()));
     }
 }

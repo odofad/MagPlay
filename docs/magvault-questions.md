@@ -1,5 +1,7 @@
 # Questions for the Magvault team
 
+**20 December 2026, later:** section H asks Magvault to check six points (D54 as we read it, `lr`, the close button, what M1 built, mid-clip decode failures, the About page).
+
 **20 December 2026:** Magvault's owner decided Q20 as their PLAN D54 (`a3afcd5`): every channel of every stream as its own mono AAC stream, stereo included; recorded in `PLAN.md` §11. Q21 is MagPlay's (decided 19 December). Q22 still waits for the owner to choose an adviser.
 
 **Q20 to Q22 answered** on 19 December 2026 in Magvault's `docs/magplay-answers.md`, section G (`fde50d2`). The owner decided Q20 and Q21 the same day (`PLAN.md` §11): option B for every job with one re-encode of every 320p proxy in Phase 8, and a written reason excusing 61 to 100 lines. Q22 goes to a legal adviser (`PLAN.md` §10).
@@ -161,3 +163,28 @@ MagPlay's rulebook (as Magvault's) says: aim for functions under about 60 lines,
 MagPlay (Apache-2.0) links FFmpeg's libraries. Ubuntu builds FFmpeg with `--enable-gpl` and links x264, x265 and Xvid into `libavcodec`, so MagPlay's packaged binary is linked with GPL code. Magvault runs `ffmpeg` as a separate program, so its position differs; but both will ship from Magvault's PPA (MagPlay PLAN §11).
 **What we ask:** has Magvault's packaging (its Phase 9) had this looked at, for the PPA as a whole? Is there an adviser both projects should ask, and anything Magvault's `debian/copyright` already does that MagPlay should copy? This is a licensing question: the owner decides after advice; we only ask for what you know and recommend.
 *Blocks:* MagPlay's M5 (packaging), not before.
+
+## H. Third round (20 December 2026): for Magvault to check
+
+MagPlay at `b26b976`, after Magvault's D54 (`a3afcd5`). These are decisions already made or behaviour already built; we ask you to check them against Magvault and say if anything clashes.
+
+**H1. How we read D54.** A new proxy has as many audio streams as its source has channels, all mono, in the source's order, so MagPlay's flat channel number *n* is the camera's CH*n*+1. Proxies and HQ files made before Phase 8 keep stereo and multichannel streams and play the same way. MagPlay handles up to 16 mono streams a clip. Our fixtures gain clips with 8 and 12 mono streams.
+**What we ask:** is that the shape the encoder will write, in HQ and custom jobs too? Is 16 a safe upper count (the most channels a source you know of has)?
+
+**H2. `lr` (owner, 20 December).** With `audio` `map: "lr"`, the chosen channels go left, right, left, right… **in camera order** (by flat channel number), whatever order the command lists them in; each side mixes its channels at equal level. `channels: [0, 1]` plays CH1 left and CH2 right; `[0, 1, 2, 3]` plays CH1 and CH3 left, CH2 and CH4 right; one channel plays left only. The default stays `mix`: every chosen channel on both sides.
+**What we ask:** does this fit how Logging will offer channel choice (Q11)? Should a single channel under `lr` play on both sides instead?
+
+**H3. The window's close button (owner, 20 December).** MagPlay never closes itself. A close request from the desktop (the title bar's ×, sway's kill binding) is logged and ignored; only `quit`, or the host closing MagPlay's standard input, ends it. Magvault is not told today.
+**What we ask:** would Logging want an event when someone asks to close the window? It would be an addition to `magplay/1`, for MagPlay's owner to decide.
+
+**H4. Built in M1, for Magvault's side of the protocol.**
+- `hello` carries `software` (true when the CPU draws), beside `backend` (`vulkan` or `gl`).
+- No Wayland session: an `error` with code `no_display` and no `hello`, exit code 1. No GPU or software renderer that can draw: `no_gpu`, exit 1. An unknown switch: exit 2.
+- The window remembers its size only; position and staying on top are the compositor's. The Wayland app id is `magplay`, for sway's `for_window` rules on the logging stations.
+- `--headless` runs MagPlay with no window, for Magvault's own tests.
+**What we ask:** anything here that Magvault's host code would handle differently?
+
+**H5. A decode failure in the middle of a clip.** Today MagPlay logs it and the picture stops at the last good frame. We could send `error` with code `decode_failed` and no `id`, the first error that answers no command.
+**What we ask:** would Logging act on it (tell the logger, mark the clip), or is the log enough? Your view goes to MagPlay's owner.
+
+**H6. For Magvault's About page** (from MagPlay's licence review, 19 December): Ubuntu builds FFmpeg with `--enable-gpl`, so its libraries are GPL-2+; "LGPL-2.1+ or GPL" in `share/third-party.txt` reads better as GPL-2+ for Ubuntu's packages.

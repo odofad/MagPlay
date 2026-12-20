@@ -88,7 +88,7 @@ The sound device asked for samples that were not ready. MagPlay plays silence fo
 Every channel of every audio stream numbered in one list: stream 0 channel 0 is 0, stream 0 channel 1 is 1, then stream 1, and so on. The `audio` command chooses channels by these numbers.
 
 **Channel map**  
-How the chosen channels reach the speakers: `mix` (all mixed to both sides at equal level, the default) or `lr`: the chosen channels left, right, left… in camera order (PLAN §4, §11).
+How the chosen channels reach the speakers: `mix` (all mixed to both sides at equal level, the default) or `lr`: the chosen channels left, right, left… in camera order, one channel alone on both sides (PLAN §4, §11).
 
 **Meter**  
 The level of one channel, shown in the overlay.

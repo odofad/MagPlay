@@ -71,6 +71,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M1.8 | View: YUV textures, the WGSL shader (BT.601 / BT.709, limited and full range, 10-bit; no tags means BT.709 limited), letterboxing, resize | On the stick: colour bars fixtures compared against known values; screenshots at the smallest size and full screen | L |
 | M1.9 | Join core and view: show the frame that is due at each screen refresh; `Space` (`toggle`), `f` and `Esc` (full screen) through the one command path | Headless with `ManualClock`: no frame skipped or repeated at 1× when keeping up; on the stick: a fixture at each rate plays smoothly | M |
 | M1.10 | Smallest window size chosen and recorded in `PLAN.md`; `docs/key-command-parity.md` marks the keys built | Doc check | S |
+| M1.11 ✓ | A decode failure during playback: `error` `decode_failed`, `id` null, with `path` and `frame`, once per failure; the last good frame stays; a decode thread that ends without a word is a failure too (PLAN §11, Magvault's H5) | Headless: a source that breaks after two frames; a source that cannot start; the loop sends it once | S |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, under sway; smoothness by eye, first frame time and CPU while playing. Report in `docs/tests/`.
 **Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7).
@@ -82,10 +83,10 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M2.1 | The channel list: every channel of every audio stream, flat numbers, layout names; `audio` in `opened` | Headless: 2-, 4- and 8-channel fixtures and the 4-, 8- and 12-mono-stream files give the expected list | S |
+| M2.1 | The channel list: every channel of every audio stream, flat numbers, layout names; `audio` in `opened` | Headless: 2-, 4- and 8-channel fixtures and the 4-, 8- and 12-mono-stream files give the expected list; over 16 channels, the first 16 and `channels_total` (PLAN §11, Magvault's H1) | S |
 | M2.2 | Audio decode: `swresample` to `f32` at the device rate, per stream, kept apart (never downmixed) | Headless: each channel's tone is found at its frequency | M |
 | M2.3 | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
-| M2.4 | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order, PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
+| M2.4 | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order; one channel on both sides; PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
 | M2.5 | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
 | M2.6 | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
 | M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |

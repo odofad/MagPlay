@@ -1,5 +1,7 @@
 # Questions for the Magvault team
 
+**20 December 2026, answered:** section H answered by Magvault at `7b5137f` (their `docs/magplay-answers.md` section H, PLAN D56); recorded in `PLAN.md` §11.
+
 **20 December 2026, later:** section H asks Magvault to check six points (D54 as we read it, `lr`, the close button, what M1 built, mid-clip decode failures, the About page).
 
 **20 December 2026:** Magvault's owner decided Q20 as their PLAN D54 (`a3afcd5`): every channel of every stream as its own mono AAC stream, stereo included; recorded in `PLAN.md` §11. Q21 is MagPlay's (decided 19 December). Q22 still waits for the owner to choose an adviser.

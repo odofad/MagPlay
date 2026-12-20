@@ -127,3 +127,33 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
     let events: Vec<Event> = text.lines().map(|l| serde_json::from_str(l).expect("event")).collect();
     assert!(matches!(&events[1..], [Event::Error { id: None, .. }]));
 }
+
+#[test]
+fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame() {
+    use magplay_core::error::{Error, ErrorCode};
+    use magplay_core::player::feed::{FrameFeed, FrameSource, Opener};
+    let manifest = magplay_core::fixture::Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g1.mp4"));
+    let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
+    let screen = Noted::default();
+    let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
+    let mut state = Loop { player, feed: None, screen: &screen };
+    let (events, _) = state.input(Input::Line(open.into_bytes()));
+    state.follow(&events);
+    // In place of the decode thread: a source that cannot start.
+    let opener: Opener =
+        Box::new(|| Err::<Box<dyn FrameSource>, _>(Error::new(ErrorCode::DecodeFailed, "a test double")));
+    let colour = state.feed.as_ref().expect("a feed").1;
+    state.feed = Some((FrameFeed::new(opener), colour));
+    state.follow(&[]);
+    let first = state.failures();
+    state.follow(&[]);
+    assert!(state.failures().is_none(), "once");
+    let Some(Event::Error { id: None, code: ErrorCode::DecodeFailed, path: Some(failed), frame: Some(frame), .. }) =
+        first
+    else {
+        panic!("expected decode_failed with path and frame, got {first:?}");
+    };
+    assert_eq!(failed, path.to_string_lossy());
+    assert_eq!(frame.0, 3);
+}

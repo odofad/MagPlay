@@ -16,7 +16,7 @@ M1.7 to M1.9 are **not** marked ✓ in the build plan: they wait for this test. 
 
 ## Before you start
 
-- Pull `main`. It holds the owner's decisions of 20 December (PLAN §11), M1.10's instructions below, and the fixes from the review against Magvault's rules (decoding that cannot start, the player thread, failed reads; rulebook §4's two new rules). The owner asked for these to be tested together with M1.7 to M1.9. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
+- Pull `main`. It holds the owner's decisions of 20 December (PLAN §11), M1.10's instructions below, and the fixes from the review against Magvault's rules (decoding that cannot start, the player thread, failed reads; rulebook §4's two new rules), and M1.11: a decode failure during playback goes to the host as `decode_failed` with `path` and `frame`. The owner asked for these to be tested together with M1.7 to M1.9. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
 - `tests/run.sh fast` must pass on the stick, as in the cloud.
 - `sudo apt install grim` if it is missing (sway, swaymsg and Mesa are there from S0). Nothing else is installed.
 

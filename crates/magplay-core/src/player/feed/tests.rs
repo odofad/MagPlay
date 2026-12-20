@@ -135,3 +135,48 @@ fn decoding_that_cannot_start_is_tried_once_per_start_not_on_every_call() {
     }
     assert_eq!(tries.load(Ordering::Relaxed), 1, "one try for 100 calls");
 }
+
+/// A test double: two frames of a real clip, then decoding fails.
+struct FailsAfterTwo {
+    decoder: VideoDecoder,
+    given: u32,
+}
+
+impl FrameSource for FailsAfterTwo {
+    fn poll(&mut self) -> Polled {
+        self.given += 1;
+        if self.given > 2 {
+            return Polled::Failed(crate::error::Error::new(
+                crate::error::ErrorCode::DecodeFailed,
+                "a test double: the stream breaks",
+            ));
+        }
+        self.decoder.poll()
+    }
+}
+
+#[test]
+fn a_failure_mid_clip_is_passed_on_once_and_the_last_good_frame_stays() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let opener: Opener = Box::new(move || {
+        Ok(Box::new(FailsAfterTwo { decoder: VideoDecoder::open(&path, &info)?, given: 0 }) as Box<dyn FrameSource>)
+    });
+    let mut feed = FrameFeed::new(opener);
+    assert!(feed.take_failure().is_none());
+    // Frame 5 is due; only 0 and 1 come, so 1 is shown, the newest there will be.
+    assert_eq!(feed.take_due(FrameNumber(5)).map(|f| f.number().0), Some(1));
+    assert_eq!(feed.take_failure().map(|e| e.code()), Some(crate::error::ErrorCode::DecodeFailed));
+    assert!(feed.take_failure().is_none(), "once");
+    assert!(feed.take_due(FrameNumber(6)).is_none());
+    assert!(feed.take_failure().is_none(), "no second report while the frame due moves on");
+}
+
+#[test]
+fn a_decode_thread_that_ends_without_a_word_is_a_failure() {
+    let (sender, receiver) = std::sync::mpsc::sync_channel::<crate::media::decode::Decoded>(1);
+    drop(sender);
+    let mut source = receiver;
+    assert!(matches!(source.poll(), Polled::Failed(_)));
+}

@@ -7,7 +7,7 @@
 //! back (play again after the end), the clip is decoded again from its start; seeking to the
 //! nearest keyframe comes in M3.1.
 
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::media::decode::{self, Decoded, VideoDecoder, VideoFrame};
 use crate::media::MediaInfo;
 use crate::time::FrameNumber;
@@ -24,8 +24,10 @@ pub enum Polled {
     Frame(VideoFrame),
     /// None yet: decoding is behind.
     NotYet,
-    /// No more: the stream ended, or decoding failed (already logged).
+    /// No more: the stream ended.
     Done,
+    /// No more: decoding failed, and the host is to be told (PLAN §11, 20 December 2026).
+    Failed(Error),
 }
 
 /// Decoded frames, in order.
@@ -44,12 +46,13 @@ impl FrameSource for Receiver<Decoded> {
                 }
                 Polled::Done
             }
-            Ok(Decoded::Failed(e)) => {
-                crate::log_warn!("decoding stopped: {}", e.message());
-                Polled::Done
-            }
+            Ok(Decoded::Failed(e)) => Polled::Failed(e),
             Err(TryRecvError::Empty) => Polled::NotYet,
-            Err(TryRecvError::Disconnected) => Polled::Done,
+            // The decode thread always sends End or Failed last; ending without either is a
+            // failure too (design philosophy §9: no thread dies silently).
+            Err(TryRecvError::Disconnected) => {
+                Polled::Failed(Error::new(ErrorCode::DecodeFailed, "the decode thread ended without a word"))
+            }
         }
     }
 }
@@ -60,10 +63,7 @@ impl FrameSource for VideoDecoder {
         match self.next_frame() {
             Ok(Some(frame)) => Polled::Frame(frame),
             Ok(None) => Polled::Done,
-            Err(e) => {
-                crate::log_warn!("decoding stopped: {}", e.message());
-                Polled::Done
-            }
+            Err(e) => Polled::Failed(e),
         }
     }
 }
@@ -90,6 +90,8 @@ pub struct FrameFeed {
     best: Option<VideoFrame>,
     /// The number of the frame last handed out.
     shown: Option<FrameNumber>,
+    /// A failure not yet passed on to the host.
+    failure: Option<Error>,
 }
 
 impl FrameFeed {
@@ -102,7 +104,7 @@ impl FrameFeed {
     /// A feed from the sources `open` starts.
     #[must_use]
     pub fn new(open: Opener) -> Self {
-        Self { open, source: None, held: None, best: None, shown: None }
+        Self { open, source: None, held: None, best: None, shown: None, failure: None }
     }
 
     /// The frame to show for `due`, once: the frame due, or the newest before it when the one
@@ -142,6 +144,14 @@ impl FrameFeed {
                     settled = true;
                     break;
                 }
+                Polled::Failed(e) => {
+                    crate::log_warn!("decoding stopped: {}", e.message());
+                    self.failure = Some(e);
+                    // No more frames come from this source: what was decoded is all there is.
+                    self.source = Some(Box::new(NoFrames));
+                    settled = true;
+                    break;
+                }
             }
         }
         if !settled {
@@ -150,6 +160,11 @@ impl FrameFeed {
         let frame = self.best.take()?;
         self.shown = Some(frame.number());
         Some(frame)
+    }
+
+    /// A decoding failure not passed on yet, once: for the host's `decode_failed`.
+    pub fn take_failure(&mut self) -> Option<Error> {
+        self.failure.take()
     }
 
     /// Starts decoding again from the clip's first frame.
@@ -163,6 +178,7 @@ impl FrameFeed {
                 // Said once. No frames come until the frame due goes back again, which asks
                 // again: a failure is not kept for good, and not retried on every tick.
                 crate::log_warn!("cannot start decoding the clip: {}", e.message());
+                self.failure = Some(e);
                 Some(Box::new(NoFrames))
             }
         };

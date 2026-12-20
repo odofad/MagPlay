@@ -28,6 +28,12 @@ pub enum Event {
         code: ErrorCode,
         /// For people and the log.
         message: String,
+        /// The clip, for a problem during playback (`decode_failed`); absent otherwise.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        path: Option<String>,
+        /// Where playback was when the problem came; absent when `path` is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<FrameNumber>,
     },
     /// A clip opened.
     Opened(Opened),
@@ -53,7 +59,20 @@ impl Event {
     /// The `error` event for `error`, answering the command with `id` if there is one.
     #[must_use]
     pub fn error(id: Option<Id>, error: &Error) -> Self {
-        Self::Error { id, code: error.code(), message: error.message().to_owned() }
+        Self::Error { id, code: error.code(), message: error.message().to_owned(), path: None, frame: None }
+    }
+
+    /// The `error` event, with no `id`, for a problem with the clip at `path` while playback
+    /// was at `frame`.
+    #[must_use]
+    pub fn error_during_playback(error: &Error, path: &str, frame: FrameNumber) -> Self {
+        Self::Error {
+            id: None,
+            code: error.code(),
+            message: error.message().to_owned(),
+            path: Some(path.to_owned()),
+            frame: Some(frame),
+        }
     }
 }
 

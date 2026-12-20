@@ -109,6 +109,7 @@ fn run_on(
             events.extend(state.player.tick());
         }
         state.follow(&events);
+        events.extend(state.failures());
         // Best effort after quit: the host asked to stop, so a lost reply changes nothing.
         let sent = send_all(out, &events);
         match (ended, sent) {
@@ -204,6 +205,13 @@ impl Loop<'_> {
                 self.screen.show(frame, *colour);
             }
         }
+    }
+
+    /// `decode_failed` for the host, once per failure, with the clip and where playback was.
+    fn failures(&mut self) -> Option<Event> {
+        let error = self.feed.as_mut()?.0.take_failure()?;
+        let path = self.player.path()?.to_string_lossy().into_owned();
+        Some(Event::error_during_playback(&error, &path, self.player.frame()?))
     }
 }
 

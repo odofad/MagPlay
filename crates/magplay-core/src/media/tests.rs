@@ -97,3 +97,23 @@ fn a_cut_or_damaged_file_still_opens_as_its_index_says() {
         assert_eq!(info.video.frames, 150, "{name}");
     }
 }
+
+fn timeline(rate: (u32, u32), time_base: (u32, u32)) -> Timeline {
+    let rate = FrameRate::new(rate.0, rate.1).expect("rate");
+    Timeline::new(Pts(0), rate, TimeBase::new(time_base.0, time_base.1).expect("time base"))
+}
+
+#[test]
+fn with_no_count_in_the_index_the_frames_are_those_in_the_duration() {
+    let t = timeline((25, 1), (1, 90_000));
+    assert_eq!(frame_count(&t, Pts(0), 0, 90_000 * 4).expect("frames"), 100);
+    assert_eq!(frame_count(&t, Pts(0), 77, 90_000 * 4).expect("frames"), 77, "the index's count wins");
+}
+
+#[test]
+fn a_length_that_cannot_be_worked_out_is_unreadable_not_0_frames() {
+    // A duration so long its frame number does not fit: no count can be given.
+    let t = timeline((60_000, 1), (1, 1));
+    let e = frame_count(&t, Pts(0), 0, i64::MAX).expect_err("no count");
+    assert_eq!(e.code(), ErrorCode::Unreadable);
+}

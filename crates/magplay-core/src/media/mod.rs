@@ -174,6 +174,18 @@ fn unreadable(what: &str) -> Error {
     Error::new(ErrorCode::Unreadable, what)
 }
 
+/// How many frames a stream has: the index's count, or, when it gives none, the frames in
+/// the stream's duration, rounded to nearest.
+fn frame_count(timeline: &Timeline, start: Pts, counted: i64, duration: i64) -> Result<u64, Error> {
+    match u64::try_from(counted) {
+        Ok(n) if n > 0 => Ok(n),
+        _ => timeline
+            .frame_nearest(Pts(start.0.saturating_add(duration.max(0))))
+            .map(|f| f.0)
+            .ok_or_else(|| unreadable("the video's length cannot be worked out")),
+    }
+}
+
 fn rational(r: ff::Rational) -> Option<(u32, u32)> {
     Some((u32::try_from(r.numerator()).ok()?, u32::try_from(r.denominator()).ok()?))
 }
@@ -192,11 +204,7 @@ fn video_info(stream: &ff::format::stream::Stream<'_>) -> Result<VideoInfo, Erro
     // FFmpeg's "no value" is i64::MIN: then frame 0 is at 0.
     let start = Pts(if stream.start_time() == i64::MIN { 0 } else { stream.start_time() });
     let timeline = Timeline::new(start, rate, time_base);
-    let frames = match u64::try_from(stream.frames()) {
-        Ok(n) if n > 0 => n,
-        // No count in the index: the frames in the stream's duration, rounded to nearest.
-        _ => timeline.frame_nearest(Pts(start.0.saturating_add(stream.duration().max(0)))).map_or(0, |f| f.0),
-    };
+    let frames = frame_count(&timeline, start, stream.frames(), stream.duration())?;
     Ok(VideoInfo {
         index: stream.index(),
         width: decoder.width(),

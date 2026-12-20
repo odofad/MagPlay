@@ -80,6 +80,8 @@ Use the standard library and `serde`'s errors. Do not add `thiserror` or `anyhow
 
 - `magplay-core` has one `Error` type with an `ErrorCode` enum and a context message. `ErrorCode` holds the protocol's stable codes (`not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device`, `no_gpu`, `no_display`) and nothing else. An internal failure that has no code of its own maps to the nearest one, chosen in one place.
 - Callers match on the code, never on the message text.
+- Never decide by our own words either: a log line, an error's message or a title is for people. What the code, or a test, needs to know travels as a type (an enum, a code, a field of an event). Names a driver or a file gives us are another party's words: deciding by them is allowed where nothing typed exists, with a comment saying so. (Magvault's rule and its measure `text_decisions`, from its audit of 19 December 2026.)
+- A read that fails is never an answer. Only a missing file (`NotFound`) may mean "empty", "off" or "not there". Any other error is passed on or said, never turned into a default with `unwrap_or_default()`, `unwrap_or(…)`, `.ok()` or an `Err(_)` arm. This holds for standard input, the state file, the log folder, a clip, the fixtures' manifest. A deliberate default keeps a comment saying why. (Magvault's rule and its measure `read_errors_as_defaults`.)
 - Prefer `?`. Add context at boundaries: opening a file, FFmpeg calls, the audio device, the GPU, the state file.
 - No `unwrap()` outside tests. `expect()` only for a true invariant, and the message states the invariant.
 - Never panic on a bad file, a bad command, a missing device or a decode error. These are values: an `error` event, a skipped frame, silent playback.
@@ -293,6 +295,7 @@ MagPlay is built for Ubuntu 26.04 only: no Mac build, and Windows is not planned
 - [ ] Log, error-code or format wording changes are reflected in the docs and tests
 - [ ] New public library items have short docs and `# Errors` where relevant
 - [ ] No new `unwrap`; `expect` only for stated invariants
+- [ ] No read whose error becomes a default; nothing decided by a message's or a log line's wording
 - [ ] Nothing new in the audio callback that allocates, locks, logs or blocks
 - [ ] Every new key has its command (`docs/key-command-parity.md`)
 - [ ] New crates are justified in the commit message and in §11

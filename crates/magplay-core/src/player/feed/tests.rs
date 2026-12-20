@@ -117,3 +117,21 @@ fn while_decoding_is_behind_nothing_earlier_than_the_frame_due_is_shown() {
     }
     assert_eq!(shown, [3]);
 }
+
+#[test]
+fn decoding_that_cannot_start_is_tried_once_per_start_not_on_every_call() {
+    use crate::error::{Error, ErrorCode};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::Arc;
+    let tries = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&tries);
+    let opener: Opener = Box::new(move || {
+        counted.fetch_add(1, Ordering::Relaxed);
+        Err(Error::new(ErrorCode::DecodeFailed, "a test double: decoding never starts"))
+    });
+    let mut feed = FrameFeed::new(opener);
+    for _ in 0..100 {
+        assert!(feed.take_due(FrameNumber(5)).is_none());
+    }
+    assert_eq!(tries.load(Ordering::Relaxed), 1, "one try for 100 calls");
+}

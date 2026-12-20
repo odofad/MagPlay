@@ -68,6 +68,15 @@ impl FrameSource for VideoDecoder {
     }
 }
 
+/// The source after decoding could not start: no frames.
+struct NoFrames;
+
+impl FrameSource for NoFrames {
+    fn poll(&mut self) -> Polled {
+        Polled::Done
+    }
+}
+
 /// Starts a source from the clip's first frame.
 pub type Opener = Box<dyn FnMut() -> Result<Box<dyn FrameSource>, Error> + Send>;
 
@@ -151,8 +160,10 @@ impl FrameFeed {
         self.source = match (self.open)() {
             Ok(source) => Some(source),
             Err(e) => {
-                crate::log_warn!("cannot decode the clip again: {}", e.message());
-                None
+                // Said once. No frames come until the frame due goes back again, which asks
+                // again: a failure is not kept for good, and not retried on every tick.
+                crate::log_warn!("cannot start decoding the clip: {}", e.message());
+                Some(Box::new(NoFrames))
             }
         };
     }

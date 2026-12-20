@@ -16,7 +16,7 @@ M1.7 to M1.9 are **not** marked ✓ in the build plan: they wait for this test. 
 
 ## Before you start
 
-- Pull `main`, then merge the branch `m1-decisions` (the owner's decisions of 20 December and M1.10's instructions): `git fetch && git merge --ff-only origin/m1-decisions`. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
+- Pull `main`. It holds the owner's decisions of 20 December (PLAN §11), M1.10's instructions below, and the fixes from the review against Magvault's rules (decoding that cannot start, the player thread, failed reads; rulebook §4's two new rules). The owner asked for these to be tested together with M1.7 to M1.9. No commits to `main` while this test is open (testing guidelines §10): the cloud session holds off until you report.
 - `tests/run.sh fast` must pass on the stick, as in the cloud.
 - `sudo apt install grim` if it is missing (sway, swaymsg and Mesa are there from S0). Nothing else is installed.
 
@@ -61,6 +61,9 @@ Float the window (`swaymsg floating enable` with it focused) and shrink it until
 Write `docs/tests/2026-12-m1-stick.md` as testing guidelines §10 asks: host (the dock it was in), GPU, driver and Mesa versions, what passed, what failed with the commit, the numbers. Commit it on its own. If everything passed, mark M1.7, M1.8 and M1.9 ✓ in `docs/build-plan.md` in the same commit, and say so to the owner. If something failed, leave them open and describe it; the cloud session fixes it.
 
 ## Still waiting on the test session
+
+- Two compliance measures for rulebook §4's new rules, as Magvault's: `text_decisions` and `read_errors_as_defaults`, each with its row in the Owners table.
+- `tests/view/sway.sh`: it decides by the wording of debug lines (`drawing with`, `textures for`, `Fifo`) and has two fixed sleeps before its screenshots. Both want something typed to wait for; say what the code should give and the cloud session adds it.
 
 - The compliance measure for Q21 (a written reason excuses 61 to 100 lines; PLAN §11).
 - The 8-mono-stream fixture.

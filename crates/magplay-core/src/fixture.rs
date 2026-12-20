@@ -9,6 +9,13 @@ use crate::error::{Error, ErrorCode};
 use crate::time::FrameRate;
 use std::path::{Path, PathBuf};
 
+// §14 allowed: a manifest key, not the protocol's word.
+const KEY_FRAMES: &str = "frames";
+// §14 allowed: a manifest key, not the protocol's word.
+const KEY_RATE: &str = "rate";
+// §14 allowed: a manifest key, not the protocol's word.
+const KEY_CODE: &str = "code";
+
 /// The manifest's format line.
 const FORMAT: &str = "format: magplay-fixtures/1";
 
@@ -43,26 +50,48 @@ impl ManifestClip {
         self.keys.iter().filter(move |(k, _)| k == key).map(|(_, v)| v.as_str())
     }
 
-    /// How many frames the clip has; 0 if the manifest does not say.
+    /// How many frames the clip has.
+    ///
+    /// # Panics
+    ///
+    /// When the manifest gives the clip no count, or one that is not a number: a test never
+    /// goes on with 0 frames and nothing to check.
     #[must_use]
     pub fn frames(&self) -> u64 {
-        // §14 allowed: a manifest key, not the protocol's word.
-        self.value("frames").and_then(|v| v.parse().ok()).unwrap_or(0)
+        let text = self.value(KEY_FRAMES).unwrap_or_else(|| self.bad(KEY_FRAMES, "is missing"));
+        text.parse().unwrap_or_else(|_| self.bad(KEY_FRAMES, text))
     }
 
-    /// The clip's frame rate.
+    /// The clip's frame rate; `None` if the manifest gives none.
+    ///
+    /// # Panics
+    ///
+    /// When the manifest's value is not a frame rate.
     #[must_use]
     pub fn rate(&self) -> Option<FrameRate> {
-        // §14 allowed: a manifest key, not the protocol's word.
-        self.value("rate")?.parse().ok()
+        let text = self.value(KEY_RATE)?;
+        Some(text.parse().unwrap_or_else(|_| self.bad(KEY_RATE, text)))
     }
 
-    /// Where the block code is.
+    /// Where the block code is; `None` if the clip has none.
+    ///
+    /// # Panics
+    ///
+    /// When the manifest's value is not three numbers.
     #[must_use]
     pub fn code_place(&self) -> Option<CodePlace> {
-        // §14 allowed: a manifest key, not the protocol's word.
-        let mut n = self.value("code")?.split_whitespace().map(|v| v.parse().ok());
-        Some(CodePlace { left: n.next()??, top: n.next()??, square: n.next()?? })
+        let text = self.value(KEY_CODE)?;
+        let n: Vec<u32> =
+            text.split_whitespace().map(|v| v.parse().unwrap_or_else(|_| self.bad(KEY_CODE, text))).collect();
+        match n.as_slice() {
+            [left, top, square] => Some(CodePlace { left: *left, top: *top, square: *square }),
+            _ => self.bad(KEY_CODE, text),
+        }
+    }
+
+    /// A manifest value that cannot be used: the test fails here, saying which.
+    fn bad(&self, key: &str, what: &str) -> ! {
+        panic!("the manifest's `{key}` of {}: {what:?}; run fixtures/make.sh", self.name)
     }
 }
 
@@ -92,8 +121,13 @@ impl Manifest {
     /// `not_found` if there is no manifest, `unreadable` if it is not one.
     pub fn read(folder: &Path) -> Result<Self, Error> {
         let path = folder.join("manifest.txt");
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| Error::new(ErrorCode::NotFound, format!("no fixture manifest {}: {e}", path.display())))?;
+        // Only a missing file is "not found"; any other failed read is said as what it is.
+        let text = std::fs::read_to_string(&path).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                Error::new(ErrorCode::NotFound, format!("no fixture manifest {}: {e}", path.display()))
+            }
+            _ => Error::new(ErrorCode::Unreadable, format!("cannot read {}: {e}", path.display())),
+        })?;
         if text.lines().next() != Some(FORMAT) {
             return Err(Error::new(ErrorCode::Unreadable, format!("{} is not {FORMAT}", path.display())));
         }
@@ -148,6 +182,38 @@ mod tests {
         assert_eq!(clip.code_place(), Some(CodePlace { left: 16, top: 280, square: 24 }));
         assert!(manifest.path_of(clip).is_file(), "{}", manifest.path_of(clip).display());
         assert!(manifest.clips().len() >= 30);
+    }
+
+    fn clip_with(key: &str, value: &str) -> ManifestClip {
+        ManifestClip { name: "made-up.mp4".into(), keys: vec![(key.into(), value.into())] }
+    }
+
+    #[test]
+    #[should_panic(expected = "frames")]
+    fn a_clip_with_no_frame_count_fails_the_test_that_asks() {
+        let _ = clip_with("rate", "25/1").frames();
+    }
+
+    #[test]
+    #[should_panic(expected = "frames")]
+    fn a_frame_count_that_is_not_a_number_fails_the_test_that_asks() {
+        let _ = clip_with("frames", "many").frames();
+    }
+
+    #[test]
+    #[should_panic(expected = "code")]
+    fn a_code_place_of_two_numbers_fails_the_test_that_asks() {
+        let _ = clip_with("code", "16 280").code_place();
+    }
+
+    #[test]
+    fn a_manifest_that_cannot_be_read_is_unreadable_not_missing() {
+        // A folder named manifest.txt: it is there, and reading it fails.
+        let folder = std::env::temp_dir().join(format!("magplay-fixture-{}", std::process::id()));
+        std::fs::create_dir_all(folder.join("manifest.txt")).expect("folder");
+        let e = Manifest::read(&folder).expect_err("a folder is not a manifest");
+        std::fs::remove_dir_all(&folder).expect("clean up");
+        assert_eq!(e.code(), ErrorCode::Unreadable);
     }
 
     #[test]

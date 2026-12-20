@@ -149,20 +149,42 @@ pub fn file_for(folder: &Path, secs: i64) -> PathBuf {
 }
 
 /// Deletes the daily files in `folder` older than `keep_days` before the day of `now_secs`.
-/// Only files named as daily files are touched. Returns how many were deleted.
-pub fn prune(folder: &Path, now_secs: i64, keep_days: i64) -> usize {
+/// Only files named as daily files are touched. Returns how many were deleted. A folder that
+/// is not there yet has nothing to delete.
+///
+/// # Errors
+///
+/// The first failure, after trying every file: the folder cannot be listed, or a file
+/// cannot be deleted.
+pub fn prune(folder: &Path, now_secs: i64, keep_days: i64) -> std::io::Result<usize> {
     let oldest = utc_date(now_secs - keep_days * 86_400);
-    let Ok(entries) = std::fs::read_dir(folder) else { return 0 };
-    let mut deleted = 0;
-    for name in entries.filter_map(Result::ok).map(|e| e.file_name()) {
+    let entries = match std::fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e),
+    };
+    let (mut deleted, mut first_failure) = (0, None);
+    for entry in entries {
+        let name = match entry {
+            Ok(entry) => entry.file_name(),
+            Err(e) => {
+                first_failure.get_or_insert(e);
+                continue;
+            }
+        };
         let Some(name) = name.to_str() else { continue };
         let Some(day) = name.strip_suffix(".log") else { continue };
         let is_day = day.len() == 10 && day.bytes().enumerate().all(|(i, b)| [4, 7].contains(&i) == (b == b'-'));
-        if is_day && day < oldest.as_str() && std::fs::remove_file(folder.join(name)).is_ok() {
-            deleted += 1;
+        if is_day && day < oldest.as_str() {
+            match std::fs::remove_file(folder.join(name)) {
+                Ok(()) => deleted += 1,
+                Err(e) => {
+                    first_failure.get_or_insert(e);
+                }
+            }
         }
     }
-    deleted
+    first_failure.map_or(Ok(deleted), Err)
 }
 
 /// Writes entries to standard error (or another writer, in tests) and to the daily file.
@@ -215,10 +237,12 @@ fn sink() -> MutexGuard<'static, Option<Logger>> {
 
 /// Starts the log: standard error, and daily files in `folder` (pruned to [`KEEP_DAYS`]).
 pub fn start(folder: Option<PathBuf>, debug: DebugLines) {
-    if let Some(f) = &folder {
-        prune(f, now_secs(), KEEP_DAYS);
-    }
+    let pruned = folder.as_deref().map(|f| prune(f, now_secs(), KEEP_DAYS));
     *sink() = Some(Logger::new(folder, debug, Box::new(std::io::stderr()), now_secs));
+    if let Some(Err(e)) = pruned {
+        // Old log files stay; MagPlay runs on. Said once the log can say it.
+        write(Level::Warn, module_path!(), &format!("cannot remove old log files: {e}"));
+    }
 }
 
 /// Writes an entry from `module_path` (use the `log_*!` macros). Before [`start`], nothing.

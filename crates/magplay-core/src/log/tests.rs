@@ -113,14 +113,14 @@ fn pruning_deletes_only_daily_files_older_than_the_days_kept() {
         std::fs::write(dir.join(name), "x").expect("written");
     }
     // 30 days before 2026-12-18 is 2026-11-18: that day stays, the day before goes.
-    assert_eq!(prune(&dir, MOMENT, KEEP_DAYS), 1);
+    assert_eq!(prune(&dir, MOMENT, KEEP_DAYS).expect("pruned"), 1);
     let mut left: Vec<_> = std::fs::read_dir(&dir)
         .expect("listed")
         .map(|e| e.expect("an entry").file_name().into_string().expect("UTF-8"))
         .collect();
     left.sort();
     assert_eq!(left, ["2026-1-01.log", "2026-11-01.txt", "2026-11-18.log", "2026-12-18.log", "notes.log"]);
-    assert_eq!(prune(Path::new("/nonexistent/magplay"), MOMENT, KEEP_DAYS), 0);
+    assert_eq!(prune(Path::new("/nonexistent/magplay"), MOMENT, KEEP_DAYS).expect("nothing to prune"), 0);
 }
 
 #[test]
@@ -132,4 +132,23 @@ fn the_default_folder_is_under_the_state_home() {
     } else if let Some(home) = std::env::var_os("HOME") {
         assert_eq!(folder, Some(Path::new(&home).join(".local/state/magplay/logs")));
     }
+}
+
+#[test]
+fn pruning_a_folder_that_cannot_be_listed_is_an_error_not_nothing_to_delete() {
+    let dir = scratch("prune-not-a-folder");
+    std::fs::create_dir_all(&dir).expect("made");
+    let file = dir.join("logs");
+    std::fs::write(&file, "x").expect("written");
+    assert!(prune(&file, MOMENT, KEEP_DAYS).is_err());
+}
+
+#[test]
+fn an_old_file_that_cannot_be_deleted_is_an_error_and_the_others_still_go() {
+    let dir = scratch("prune-stuck");
+    // A folder with a daily file's name: remove_file fails on it.
+    std::fs::create_dir_all(dir.join("2026-11-01.log")).expect("made");
+    std::fs::write(dir.join("2026-11-02.log"), "x").expect("written");
+    assert!(prune(&dir, MOMENT, KEEP_DAYS).is_err());
+    assert!(!dir.join("2026-11-02.log").exists(), "the file that could be deleted was");
 }

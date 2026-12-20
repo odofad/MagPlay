@@ -7,7 +7,7 @@ fn inputs(text: &[u8]) -> Vec<Input> {
     let mut reader = Cursor::new(text.to_vec());
     let mut all = Vec::new();
     loop {
-        let input = read_line(&mut reader);
+        let input = read_line(&mut reader).expect("a read from memory");
         let closed = matches!(input, Input::Closed);
         all.push(input);
         if closed {
@@ -89,4 +89,23 @@ fn each_event_is_one_line() {
     writer.send(&Event::Ok { id: Id::Number(2) }).expect("send");
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
     assert_eq!(text, "{\"event\":\"ok\",\"id\":1}\n{\"event\":\"ok\",\"id\":2}\n");
+}
+
+/// A test double: standard input that fails after its first line.
+struct FailsAfter(Cursor<Vec<u8>>);
+
+impl std::io::Read for FailsAfter {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self.0.read(buf)? {
+            0 => Err(std::io::Error::other("a test double: the read fails")),
+            n => Ok(n),
+        }
+    }
+}
+
+#[test]
+fn a_read_that_fails_is_an_error_not_the_host_closing() {
+    let mut reader = std::io::BufReader::new(FailsAfter(Cursor::new(b"{\"cmd\":\"play\"}\n".to_vec())));
+    assert!(matches!(read_line(&mut reader), Ok(Input::Line(_))));
+    assert!(read_line(&mut reader).is_err());
 }

@@ -41,7 +41,12 @@ pub fn spawn_reader(reader: impl Read + Send + 'static) -> std::io::Result<(Send
     std::thread::Builder::new().name("host-lines".into()).spawn(move || {
         let mut reader = BufReader::new(reader);
         loop {
-            let input = read_line(&mut reader);
+            // A read that fails is not the host closing its side: it is said, then MagPlay
+            // ends as if it had, because nothing more can be read.
+            let input = read_line(&mut reader).unwrap_or_else(|e| {
+                magplay_core::log_error!("reading standard input failed: {e}");
+                Input::Closed
+            });
             let closed = matches!(input, Input::Closed);
             if sender.send(input).is_err() || closed {
                 return;
@@ -52,25 +57,23 @@ pub fn spawn_reader(reader: impl Read + Send + 'static) -> std::io::Result<(Send
 }
 
 /// One line, at most [`MAX_LINE`] bytes; a longer one is read to its end and dropped.
-fn read_line(reader: &mut impl BufRead) -> Input {
+/// `Closed` only at the end of the input; a read that fails is an error.
+fn read_line(reader: &mut impl BufRead) -> std::io::Result<Input> {
     let mut line = Vec::new();
     let limit = u64::try_from(MAX_LINE).unwrap_or(u64::MAX) + 1;
-    match Read::take(&mut *reader, limit).read_until(b'\n', &mut line) {
-        Ok(0) | Err(_) => Input::Closed,
-        Ok(_) if line.last() == Some(&b'\n') => {
-            line.pop();
-            Input::Line(line)
-        }
-        Ok(_) if line.len() <= MAX_LINE => Input::Line(line),
-        Ok(_) => {
-            // The rest of the long line is read and dropped, up to its newline.
-            let mut rest = Vec::new();
-            match reader.read_until(b'\n', &mut rest) {
-                Ok(_) => Input::TooLong,
-                Err(_) => Input::Closed,
-            }
-        }
+    if Read::take(&mut *reader, limit).read_until(b'\n', &mut line)? == 0 {
+        return Ok(Input::Closed);
     }
+    if line.last() == Some(&b'\n') {
+        line.pop();
+        return Ok(Input::Line(line));
+    }
+    if line.len() <= MAX_LINE {
+        return Ok(Input::Line(line));
+    }
+    // The rest of the long line is read and dropped, up to its newline.
+    reader.read_until(b'\n', &mut Vec::new())?;
+    Ok(Input::TooLong)
 }
 
 /// A line's `id` alone, for answering a line that is not a command.

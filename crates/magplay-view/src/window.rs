@@ -13,7 +13,9 @@ use magplay_core::command::Command;
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
+use magplay_core::time::FrameNumber;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, WindowEvent};
@@ -28,6 +30,9 @@ pub const APP_ID: &str = "magplay";
 /// The window's size when it opens, in logical pixels, until the state file (M4.4) and the
 /// smallest size (M1.10) are built.
 pub const START_SIZE: LogicalSize<u32> = LogicalSize::new(640, 360);
+
+/// How often at most the `frame N on screen` debug line is written while playing.
+const ON_SCREEN_EVERY: Duration = Duration::from_millis(100);
 
 /// The smallest the window can be made, in logical pixels; chosen properly in M1.10.
 pub const MIN_SIZE: LogicalSize<u32> = LogicalSize::new(160, 90);
@@ -178,6 +183,7 @@ impl ApplicationHandler<Request> for App {
                 }
             }
             Request::Fullscreen(full) => {
+                magplay_core::log_debug!("full screen {full:?}");
                 if let Some(gpu) = &self.gpu {
                     gpu.window.set_fullscreen((full == FullScreen::On).then_some(Fullscreen::Borderless(None)));
                 }
@@ -197,6 +203,7 @@ impl ApplicationHandler<Request> for App {
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
                 let fullscreen = if gpu.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
                 if let Some(command) = crate::keys::command(&event.logical_key, self.mods, fullscreen) {
+                    magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
                     (self.on_command)(command);
                 }
             }
@@ -215,6 +222,8 @@ struct Gpu {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     picture: PictureDrawer,
+    /// The last `frame N on screen` line: its frame and when.
+    last_said: Option<(FrameNumber, Instant)>,
 }
 
 impl Gpu {
@@ -258,7 +267,7 @@ impl Gpu {
         );
         let ready = Ready { backend: chosen.backend, drawing: chosen.drawing, adapter: chosen.name };
         let picture = PictureDrawer::new(&device, config.format);
-        Ok((Self { window, surface, device, queue, config, picture }, ready))
+        Ok((Self { window, surface, device, queue, config, picture, last_said: None }, ready))
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -300,6 +309,26 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(texture);
+        self.said_on_screen();
+    }
+
+    /// The debug line `frame N on screen`, the evidence a test waits for: for every frame
+    /// whose number changed, at most [`ON_SCREEN_EVERY`] apart, and always for the first
+    /// after the picture was cleared. The line is a contract (rulebook §9).
+    fn said_on_screen(&mut self) {
+        let Some(frame) = self.picture.frame() else {
+            self.last_said = None;
+            return;
+        };
+        let now = Instant::now();
+        let say = match self.last_said {
+            None => true,
+            Some((last, at)) => last != frame && now.duration_since(at) >= ON_SCREEN_EVERY,
+        };
+        if say {
+            magplay_core::log_debug!("frame {} on screen", frame.0);
+            self.last_said = Some((frame, now));
+        }
     }
 }
 

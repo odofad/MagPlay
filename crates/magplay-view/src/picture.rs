@@ -7,6 +7,7 @@
 use crate::colour::Conversion;
 use magplay_core::media::decode::{PixelLayout, VideoFrame};
 use magplay_core::media::Colour;
+use magplay_core::time::FrameNumber;
 
 /// Where the picture goes in a target: `(x, y, width, height)` in the target's pixels,
 /// centred, as large as fits without changing its shape.
@@ -34,6 +35,8 @@ pub struct PictureDrawer {
     sampler: wgpu::Sampler,
     uniform: wgpu::Buffer,
     planes: Option<Planes>,
+    /// The number of the frame in the textures.
+    frame: Option<FrameNumber>,
 }
 
 impl PictureDrawer {
@@ -54,7 +57,7 @@ impl PictureDrawer {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        Self { pipeline, bind_layout, sampler, uniform, planes: None }
+        Self { pipeline, bind_layout, sampler, uniform, planes: None, frame: None }
     }
 
     /// Writes `frame` into the textures, making them first if its size or layout is new.
@@ -64,6 +67,7 @@ impl PictureDrawer {
             self.planes = Some(self.make_planes(device, frame));
         }
         let Some(planes) = &self.planes else { return };
+        self.frame = Some(frame.number());
         queue.write_buffer(&self.uniform, 0, &Conversion::of(colour, frame.layout()).bytes());
         let bytes_per_sample = match frame.layout() {
             PixelLayout::Yuv420 => 1,
@@ -133,6 +137,13 @@ impl PictureDrawer {
     /// Forgets the picture: nothing is drawn until the next frame. The textures go too.
     pub fn clear(&mut self) {
         self.planes = None;
+        self.frame = None;
+    }
+
+    /// The number of the frame in the textures, drawn by the next [`Self::draw`].
+    #[must_use]
+    pub fn frame(&self) -> Option<FrameNumber> {
+        self.frame
     }
 
     /// Draws the last frame uploaded, letterboxed in a target of `target` pixels. Draws

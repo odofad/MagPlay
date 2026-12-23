@@ -136,7 +136,7 @@ As Magvault §8:
 - **The log** goes through one log module to two places: standard error, and MagPlay's own daily file `$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log` (UTC days). Both use Magvault's line format: `2026-12-18T13:58:03Z  INFO   audio     message` (UTC time, level, module, message). One entry per line; control characters in a message are escaped.
 - Files older than 30 days are deleted at startup (Magvault's default). Debug lines are off unless the `--debug` switch is given.
 - A log file that cannot be written is not an error: MagPlay logs to standard error only and says so once.
-- Log lines are a contract (as Magvault): changing their wording updates the docs and tests in the same change.
+- Log lines are a contract (as Magvault): changing their wording updates the docs and tests in the same change. The debug lines tests read, whole: `surface <format>, <present mode>, <W>x<H>` once the window can draw; `frame <N> on screen` after a frame is presented (every change of frame, at most ten a second, and always the first after the picture was cleared); `key <key> with <modifiers>: <command>` and `full screen On|Off` for a hardware test's transcript.
 - Log what is needed to diagnose later: the file opened, its streams and rates, the backend chosen, frames skipped and why, device changes, errors with their code.
 - Never log per frame at the default level. Per-frame detail is at `trace`, off by default, and never inside the audio callback (§18).
 - Paths may hold names people chose. Log them escaped, never as a raw string.

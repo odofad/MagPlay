@@ -42,6 +42,11 @@ done
 [ -n "$sock" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; echo "sway.sh: sway did not start" >&2; exit 1; }
 export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 
+# The log lines a test may read, whole, as the log module writes them (rulebook §9):
+# "<time>  DEBUG  <module>  <message>", the message as the code gives it.
+log_line() { grep -qE "^[0-9T:Z-]+  $1  [a-z_]+ +$2\$" "$3"; }
+on_screen() { log_line DEBUG "frame $1 on screen" "$2"; }
+
 fails=0
 check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
 
@@ -63,12 +68,12 @@ for backend in vulkan gl; do
   status=0; wait "$pid" || status=$?
   first=$(head -1 "$work/out-$backend")
   echo "--- $backend: $first"
-  grep -m1 "drawing with" "$work/err-$backend" || true
+  grep -m1 "INFO   window    drawing with" "$work/err-$backend" || true
   check "$backend: hello is the first line" "grep -q '\"event\":\"hello\"' <<<'$first'"
   check "$backend: hello says $backend" "grep -q '\"backend\":\"$backend\"' <<<'$first'"
   check "$backend: software is $software" "grep -q '\"software\":$software' <<<'$first'"
   check "$backend: the window has the app id magplay" "grep -q '\"app_id\": \"magplay\"' <<<\"\$tree\""
-  check "$backend: the surface is Fifo" "grep -q 'Fifo' '$work/err-$backend'"
+  check "$backend: the surface is Fifo" "log_line DEBUG 'surface [A-Za-z0-9]+, Fifo, [0-9]+x[0-9]+' '$work/err-$backend'"
   check "$backend: quit is answered and ends MagPlay with 0" "[ $status -eq 0 ] && grep -q '\"event\":\"ok\",\"id\":1' '$work/out-$backend'"
   [ "$fails" -eq 0 ] || { echo "--- stderr"; cat "$work/err-$backend"; }
 done
@@ -81,11 +86,9 @@ for backend in vulkan gl; do
     exec 3>"$work/still"
     shown=""
     for _ in $(seq 100); do
-      # Drawn once the window has its size; a moment more for the first refresh.
-      if grep -q "textures for" "$work/still.log" && swaymsg -t get_tree >"$work/tree.json" && grep -q '"app_id": "magplay"' "$work/tree.json"; then shown=yes; break; fi
-      sleep 0.1  # §7 allowed: polling for the window
+      if on_screen 1 "$work/still.log"; then shown=yes; break; fi
+      sleep 0.1  # §7 allowed: polling for the frame on screen
     done
-    sleep 0.5  # §7 allowed: the frame reaches the screen at the next refresh, which nothing reports
     swaymsg -t get_tree >"$work/tree.json"
     grim -t ppm "$work/shot.ppm"
     exec 3>&-
@@ -98,13 +101,13 @@ for backend in vulkan gl; do
 done
 # The player and the window together, as a host drives them.
 mkfifo "$work/host"
-timeout 60 target/debug/magplay <"$work/host" >"$work/host.out" 2>"$work/host.err" &
+timeout 60 target/debug/magplay --debug <"$work/host" >"$work/host.out" 2>"$work/host.err" &
 pid=$!
 exec 3>"$work/host"
 clip="$PWD/fixtures/out/colour-bt709.mp4"
 echo "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":1}" >&3
-for _ in $(seq 100); do grep -q '"event":"ok","id":1' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the reply
-sleep 1  # §7 allowed: the frame is decoded and reaches the screen at a later refresh, which nothing reports
+for _ in $(seq 100); do on_screen 1 "$work/host.err" && break; sleep 0.1; done  # §7 allowed: polling for the frame on screen
+check "player: frame 1 of the clip opened is on screen" "on_screen 1 '$work/host.err'"
 swaymsg -t get_tree >"$work/tree.json"
 grim -t ppm "$work/shot.ppm"
 printf '%-7s' "player"

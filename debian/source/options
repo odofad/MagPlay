@@ -1,0 +1,5 @@
+# The vendored crates come in; the build tree and the test clips stay out.
+tar-ignore = target
+tar-ignore = fixtures/out
+tar-ignore = .git
+tar-ignore = debian/cargo-home

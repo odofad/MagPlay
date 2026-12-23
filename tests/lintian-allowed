@@ -1,0 +1,3 @@
+# lintian tags tests/debian.sh passes over, each with its reason (build plan M5.1).
+# None today: the maintainer's address (example.invalid until the owner's is set, M5.2)
+# raises no tag.

@@ -1,0 +1,6 @@
+magplay (0.0.0) resolute; urgency=medium
+
+  * First package (build plan M5.1): the player as of milestone M4, built
+    offline from vendored crates with Ubuntu 26.04's Rust.
+
+ -- Painted Dog TV (Pty) Ltd <magplay-maintainer@example.invalid>  Thu, 24 Dec 2026 00:00:00 +0000

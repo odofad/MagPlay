@@ -59,6 +59,11 @@ if [ "$mode" = full ]; then
     missing+=("the window in a headless sway (sway is not installed; CI runs it as its own step)")
   fi
   step "release build"; cargo build --release --locked --offline --quiet
+  if command -v dpkg-buildpackage >/dev/null; then
+    part M5.1 "the package" tests/debian.sh
+  else
+    missing+=("the package (dpkg-buildpackage is not installed)")
+  fi
 fi
 if [ "${#missing[@]}" -gt 0 ]; then
   printf '\nNot built yet, or not run here:\n'; printf '  %s\n' "${missing[@]}"

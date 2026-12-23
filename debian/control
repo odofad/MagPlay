@@ -1,0 +1,44 @@
+Source: magplay
+Section: video
+Priority: optional
+Maintainer: Painted Dog TV (Pty) Ltd <magplay-maintainer@example.invalid>
+Build-Depends:
+ debhelper-compat (= 13),
+ cargo (>= 1.93),
+ rustc (>= 1.93),
+ clang,
+ pkgconf,
+ libasound2-dev,
+ libavcodec-dev,
+ libavformat-dev,
+ libavutil-dev,
+ libswresample-dev,
+ python3,
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://github.com/odofad/MagPlay
+Vcs-Git: https://github.com/odofad/MagPlay.git
+Vcs-Browser: https://github.com/odofad/MagPlay
+
+Package: magplay
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+ fonts-dejavu-core,
+ libvulkan1,
+Recommends:
+ pipewire-alsa,
+ mesa-vulkan-drivers,
+Description: video player driven by another program over standard input and output
+ MagPlay opens one native Wayland window and plays the clip a host program
+ tells it to: a host starts it as a child process, writes commands to its
+ standard input and reads events from its standard output, one JSON object a
+ line (protocol magplay/1). Frame-accurate seeking and stepping, shuttle
+ forward and backwards, every audio channel chosen and mapped by the host,
+ timecode with drop-frame, an overlay with meters. Made for Magvault's
+ Logging screen; any program that speaks the protocol can drive it.
+ .
+ The source is under the Apache License 2.0. This package links Ubuntu's
+ FFmpeg, built under the GPL, so the package as a whole is distributed under
+ the GNU GPL version 3 or later: see its copyright file.

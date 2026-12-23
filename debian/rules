@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# MagPlay's package (build plan M5.1). Built offline from the vendored crates in vendor/
+# (debian/make-source.sh puts them there), with Ubuntu's Rust, as Launchpad builds.
+
+export CARGO_HOME = $(CURDIR)/debian/cargo-home
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	mkdir -p $(CARGO_HOME)
+	printf '[source.crates-io]\nreplace-with = "vendored-sources"\n\n[source.vendored-sources]\ndirectory = "%s"\n' "$(CURDIR)/vendor" > $(CARGO_HOME)/config.toml
+
+override_dh_auto_build:
+	cargo build --release --locked --offline --frozen -p magplay
+
+override_dh_auto_test:
+	cargo test --release --locked --offline --frozen -p magplay-core --lib -- time:: command:: error:: log::
+
+override_dh_auto_install:
+	install -D -m 0755 target/release/magplay $(CURDIR)/debian/magplay/usr/bin/magplay
+
+override_dh_auto_clean:
+	rm -rf target $(CARGO_HOME)

@@ -21,7 +21,8 @@ jobs:
           apt-get install -y -qq --no-install-recommends \
             rustc cargo rustfmt rust-clippy clang pkg-config \
             libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
-            libasound2-dev libvulkan-dev ffmpeg python3 fonts-dejavu-core git ca-certificates
+            libasound2-dev libvulkan-dev ffmpeg python3 fonts-dejavu-core git ca-certificates \
+            build-essential dpkg-dev debhelper lintian man-db
           # The window in a headless sway, drawn by Mesa's software drivers (tests/view/sway.sh).
           apt-get install -y -qq --no-install-recommends \
             sway grim mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libwayland-egl1 libxkbcommon0 libvulkan1

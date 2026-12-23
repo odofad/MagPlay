@@ -6,7 +6,7 @@
 //! chunk of the stream that is furthest behind whenever the mixer waits for one. Underruns
 //! are counted in the callback and logged here, at most once a second.
 
-use crate::clock::SoundClock;
+use crate::clock::{SoundClock, SoundPosition};
 use crate::error::Error;
 use crate::media::audio::AudioDecoder;
 use crate::media::MediaInfo;
@@ -66,6 +66,8 @@ pub struct Playhead {
     played_at_start: AtomicU64,
     /// Frames the sink has played, ever: the sink's own counter, written in its callback.
     played: Arc<AtomicU64>,
+    /// Counts up at every `Play`, so a position from before a seek is known for what it is.
+    start: AtomicU64,
 }
 
 /// The player thread's end of the sound thread.
@@ -89,6 +91,7 @@ impl SoundEngine {
             base: AtomicU64::new(0),
             played_at_start: AtomicU64::new(0),
             played: sink.played_counter(),
+            start: AtomicU64::new(0),
         });
         let rate = sink.rate();
         let meters = Arc::new(Meters::new());
@@ -132,7 +135,7 @@ impl SoundEngine {
     /// Where sound is now, in seconds into the clip, while it plays; `None` otherwise.
     #[must_use]
     pub fn playhead(&self) -> Option<Duration> {
-        self.clock().playhead()
+        self.clock().playhead().map(|p| p.at)
     }
 
     /// The channel meters, for the view (it reads what the sound thread writes).
@@ -156,14 +159,15 @@ pub struct PlayheadClock {
 }
 
 impl SoundClock for PlayheadClock {
-    fn playhead(&self) -> Option<Duration> {
+    fn playhead(&self) -> Option<SoundPosition> {
         let p = &self.playhead;
         if !p.playing.load(Ordering::Acquire) {
             return None;
         }
+        let start = p.start.load(Ordering::Acquire);
         let played = p.played.load(Ordering::Acquire).saturating_sub(p.played_at_start.load(Ordering::Acquire));
         let samples = p.base.load(Ordering::Acquire).saturating_add(played);
-        Some(Duration::from_secs_f64(samples as f64 / f64::from(self.rate)))
+        Some(SoundPosition { start, at: Duration::from_secs_f64(samples as f64 / f64::from(self.rate)) })
     }
 }
 
@@ -250,8 +254,10 @@ impl SoundThread {
         }
         clip.playing = true;
         let p = &self.playhead;
+        p.playing.store(false, Ordering::Release);
         p.base.store(position, Ordering::Release);
         p.played_at_start.store(self.sink.played(), Ordering::Release);
+        p.start.fetch_add(1, Ordering::AcqRel);
         p.playing.store(true, Ordering::Release);
         self.sink.set_running(Running::Yes);
     }

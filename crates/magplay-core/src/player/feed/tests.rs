@@ -20,7 +20,8 @@ fn playing(name: &str) -> (Player, ManualClock, FrameFeed, u64, (u64, u64)) {
     let open =
         Open { path: path.to_string_lossy().into_owned(), title: None, start_tc: None, frame: None, play: Some(true) };
     player.apply(&Command::Open(open)).expect("open");
-    let opener: Opener = Box::new(move || Ok(Box::new(VideoDecoder::open(&path, &info)?) as Box<dyn FrameSource>));
+    let opener: Opener =
+        Box::new(move |from| Ok(Box::new(VideoDecoder::open_at(&path, &info, from)?) as Box<dyn FrameSource>));
     (player, clock, FrameFeed::new(opener), clip.frames(), (u64::from(rate.num()), u64::from(rate.den())))
 }
 
@@ -107,7 +108,7 @@ fn while_decoding_is_behind_nothing_earlier_than_the_frame_due_is_shown() {
     let manifest = Manifest::load();
     let path = manifest.path_of(manifest.clip("25-g25.mp4"));
     let info = media::probe(&path).expect("probe");
-    let opener: Opener = Box::new(move || {
+    let opener: Opener = Box::new(move |_| {
         Ok(Box::new(Slow { decoder: VideoDecoder::open(&path, &info)?, ready: false }) as Box<dyn FrameSource>)
     });
     let mut feed = FrameFeed::new(opener);
@@ -125,7 +126,7 @@ fn decoding_that_cannot_start_is_tried_once_per_start_not_on_every_call() {
     use std::sync::Arc;
     let tries = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&tries);
-    let opener: Opener = Box::new(move || {
+    let opener: Opener = Box::new(move |_| {
         counted.fetch_add(1, Ordering::Relaxed);
         Err(Error::new(ErrorCode::DecodeFailed, "a test double: decoding never starts"))
     });
@@ -160,7 +161,7 @@ fn a_failure_mid_clip_is_passed_on_once_and_the_last_good_frame_stays() {
     let manifest = Manifest::load();
     let path = manifest.path_of(manifest.clip("25-g25.mp4"));
     let info = media::probe(&path).expect("probe");
-    let opener: Opener = Box::new(move || {
+    let opener: Opener = Box::new(move |_| {
         Ok(Box::new(FailsAfterTwo { decoder: VideoDecoder::open(&path, &info)?, given: 0 }) as Box<dyn FrameSource>)
     });
     let mut feed = FrameFeed::new(opener);
@@ -188,12 +189,29 @@ fn a_file_that_ends_before_its_last_frame_is_said_in_a_persons_words() {
     let path = manifest.path_of(clip);
     let info = media::probe(&path).expect("probe");
     let expected = info.video.frames;
+    let mut feed = FrameFeed::decoding(path.clone(), info.clone());
+    // Ask past the end: the seek lands past the cut, where the file gives nothing.
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let mut failure = None;
+    while failure.is_none() && std::time::Instant::now() < deadline {
+        assert!(feed.take_due(FrameNumber(expected + 10)).is_none(), "nothing past the cut");
+        failure = feed.take_failure();
+        std::thread::yield_now();
+    }
+    let e = failure.expect("a failure");
+    assert_eq!(e.message(), format!("the file gives no frame at {}; it may end before", expected - 1));
+    // Decoding through from a frame before the cut finds the last good frame and the cut.
     let mut feed = FrameFeed::decoding(path, info);
-    // Ask past the end, with time for the decode thread; the last good frame comes.
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let mut last = None;
     while last.is_none() && std::time::Instant::now() < deadline {
-        last = feed.take_due(FrameNumber(expected + 10)).map(|f| f.number().0);
+        last = feed.take_due(FrameNumber(80)).map(|f| f.number().0);
+        std::thread::yield_now();
+    }
+    assert_eq!(last, Some(80));
+    let mut last = None;
+    while last.is_none() && std::time::Instant::now() < deadline {
+        last = feed.take_due(FrameNumber(80 + 40)).map(|f| f.number().0);
         std::thread::yield_now();
     }
     let last = last.expect("the last good frame");

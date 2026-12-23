@@ -19,15 +19,26 @@ pub trait Clock: Send + Sync {
 /// The audio clock: where sound is in the clip, while it plays at 1×. The master clock then
 /// (PLAN §3), because the device's rate is the one the ear follows.
 pub trait SoundClock: Send {
-    /// Seconds into the clip that the device is playing now; `None` while no sound plays
-    /// (paused, muted, another rate, no device, or the sound thread not started yet).
-    fn playhead(&self) -> Option<Duration>;
+    /// Where sound is now; `None` while no sound plays (paused, muted, another rate, no
+    /// device, or the sound thread not started yet).
+    fn playhead(&self) -> Option<SoundPosition>;
+}
+
+/// Where sound is: seconds into the clip, and which start of play it belongs to, so that a
+/// position from before a seek is known for what it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SoundPosition {
+    /// Counts up at every start of play; a position with an old count is stale.
+    pub start: u64,
+    /// Seconds into the clip that the device is playing now.
+    pub at: Duration,
 }
 
 /// A test double: the sound clock reads what the test sets. Clones share it.
 #[derive(Debug, Clone, Default)]
 pub struct ManualSoundClock {
     playhead: Arc<Mutex<Option<Duration>>>,
+    start: Arc<AtomicU64>,
 }
 
 impl ManualSoundClock {
@@ -41,11 +52,17 @@ impl ManualSoundClock {
     pub fn set(&self, playhead: Option<Duration>) {
         *self.playhead.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = playhead;
     }
+
+    /// A new start of play: as the sound thread's `Play` does.
+    pub fn restart(&self) {
+        self.start.fetch_add(1, Ordering::AcqRel);
+    }
 }
 
 impl SoundClock for ManualSoundClock {
-    fn playhead(&self) -> Option<Duration> {
-        *self.playhead.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    fn playhead(&self) -> Option<SoundPosition> {
+        let at = (*self.playhead.lock().unwrap_or_else(std::sync::PoisonError::into_inner))?;
+        Some(SoundPosition { start: self.start.load(Ordering::Acquire), at })
     }
 }
 

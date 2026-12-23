@@ -69,7 +69,7 @@ fn the_decode_thread_sends_every_frame_then_the_end() {
     let clip = manifest.clip("2997-g30.mp4");
     let path = manifest.path_of(clip);
     let info = probe(&path).expect("opens");
-    let receiver = spawn(path, &info, 4).expect("starts");
+    let receiver = spawn(path, &info, FrameNumber(0), 4).expect("starts");
     let mut numbers = Vec::new();
     let end = loop {
         match receiver.recv_timeout(std::time::Duration::from_secs(30)).expect("a message in time") {
@@ -86,7 +86,7 @@ fn a_dropped_receiver_stops_the_decode_thread() {
     let manifest = Manifest::load();
     let path = manifest.path_of(manifest.clip("25-g25.mp4"));
     let info = probe(&path).expect("opens");
-    let receiver = spawn(path, &info, 1).expect("starts");
+    let receiver = spawn(path, &info, FrameNumber(0), 1).expect("starts");
     assert!(matches!(receiver.recv().expect("one frame"), Decoded::Frame(_)));
     drop(receiver);
     // Nothing to wait for: a thread left blocked would show as a hung test run.
@@ -114,4 +114,52 @@ fn a_damaged_packet_does_not_stop_the_stream() {
             assert_eq!(code, number, "a frame that reads is the frame it says");
         }
     }
+}
+
+#[test]
+fn a_decoder_opened_at_n_gives_the_frame_whose_burnt_in_number_is_n_at_every_gop_and_rate() {
+    let manifest = Manifest::load();
+    let mut checked = 0;
+    // Every rate at every keyframe spacing; one of each also as HEVC and 10-bit.
+    // §4 allowed: the fixtures' names say their GOP and kind; the manifest has no other mark.
+    let with_gop = |name: &str| name.contains("-g") || name.starts_with("hq-");
+    let clips: Vec<_> =
+        manifest.clips().iter().filter(|c| c.code_place().is_some() && with_gop(c.name())).cloned().collect();
+    assert!(clips.len() >= 15, "{} clips with a GOP in their name", clips.len());
+    for clip in &clips {
+        let path = manifest.path_of(clip);
+        let info = probe(&path).unwrap_or_else(|e| panic!("{}: {e}", clip.name()));
+        let place = clip.code_place().expect("a code");
+        let last = info.video.frames - 1;
+        // The first, inside a GOP, on a keyframe, before and after a GOP edge, the last.
+        for target in [0, 1, 7, 24, 25, 26, 29, 30, 31, 60, last / 2, last - 1, last] {
+            let target = target.min(last);
+            let mut decoder = VideoDecoder::open_at(&path, &info, FrameNumber(target)).expect("opens at");
+            let frame = decoder
+                .next_frame()
+                .expect("decodes")
+                .unwrap_or_else(|| panic!("{}: no frame at {target}", clip.name()));
+            assert_eq!(
+                frame.number(),
+                FrameNumber(target),
+                "{}: the first frame after opening at {target}",
+                clip.name()
+            );
+            let burnt = blockcode::read(place, |x, y| luma(&frame, x, y));
+            assert_eq!(burnt, Some(FrameNumber(target)), "{}: the number burnt into frame {target}", clip.name());
+            checked += 1;
+        }
+    }
+    assert!(checked >= 15 * 13);
+}
+
+#[test]
+fn opening_past_the_end_gives_the_last_frame() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = probe(&path).expect("probe");
+    let mut decoder = VideoDecoder::open_at(&path, &info, FrameNumber(10_000)).expect("opens at");
+    let frame = decoder.next_frame().expect("decodes").expect("the last frame");
+    assert_eq!(frame.number().0, info.video.frames - 1);
+    assert!(decoder.next_frame().expect("ends").is_none());
 }

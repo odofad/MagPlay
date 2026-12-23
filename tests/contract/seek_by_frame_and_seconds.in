@@ -1,0 +1,10 @@
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","id":1}
+{"cmd":"seek","frame":40,"id":2}
+{"cmd":"seek","seconds":2.0,"id":3}
+{"cmd":"seek","frame":100000,"id":4}
+{"cmd":"seek","seconds":-1,"id":5}
+{"cmd":"seek","frame":1,"seconds":1,"id":6}
+{"cmd":"seek","tc":"00:00:01:00","id":7}
+{"cmd":"close","id":8}
+{"cmd":"seek","frame":3,"id":9}
+{"cmd":"quit","id":10}

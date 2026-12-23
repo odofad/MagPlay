@@ -138,8 +138,8 @@ fn errors_change_nothing() {
         play: Some(true),
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
-    let seek = Command::Seek(Seek { frame: Some(FrameNumber(9)), seconds: None, tc: None });
-    assert_eq!(p.apply(&seek).expect_err("not built").code(), ErrorCode::BadCommand);
+    let step = Command::Step { frames: 1 };
+    assert_eq!(p.apply(&step).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!(p.apply(&Command::Rate { value: Rate::Forward2 }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
@@ -196,6 +196,7 @@ fn sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump() {
     p.tick();
     assert_eq!(p.frame(), Some(FrameNumber(25)));
     // Sound arrives a little behind: the picture waits, it never goes back.
+    sound.restart();
     sound.set(Some(Duration::from_millis(900)));
     p.tick();
     assert_eq!(p.frame(), Some(FrameNumber(25)), "no jump back to frame 22");
@@ -233,8 +234,86 @@ fn the_end_comes_from_the_sound_clock_too() {
     let sound = ManualSoundClock::new();
     p.set_sound_clock(Box::new(sound.clone()));
     p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    sound.restart();
     sound.set(Some(Duration::from_secs(7)));
     let events = p.tick();
     assert_eq!(kinds(&events), ["position", "ended"]);
     assert_eq!(p.frame(), Some(FrameNumber(149)));
+}
+
+fn seek_frame(frame: u64) -> Command {
+    Command::Seek(Seek { frame: Some(FrameNumber(frame)), seconds: None, tc: None })
+}
+
+#[test]
+fn seek_goes_there_paused_or_playing_and_clamps_past_the_end() {
+    let (mut p, mono) = player();
+    p.apply(&open("25-g25.mp4", None, None)).expect("opens");
+    let events = p.apply(&seek_frame(40)).expect("seek");
+    assert_eq!(frames_in(&events), [40]);
+    assert_eq!(p.state(), PlayState::Paused);
+    let events = p.apply(&Command::Seek(Seek { frame: None, seconds: Some(2.0), tc: None })).expect("seek");
+    assert_eq!(frames_in(&events), [50]);
+    let events = p.apply(&seek_frame(10_000)).expect("seek");
+    assert_eq!(frames_in(&events), [149], "clamped to the last frame");
+    // Playing: play goes on from the new frame.
+    p.apply(&seek_frame(0)).expect("seek");
+    p.apply(&Command::Play).expect("play");
+    mono.advance(Duration::from_secs(1));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(25)));
+    let events = p.apply(&seek_frame(100)).expect("seek");
+    assert_eq!(frames_in(&events), [100]);
+    assert_eq!(p.state(), PlayState::Playing);
+    mono.advance(Duration::from_millis(400));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(110)));
+    // After the end, a seek pauses there.
+    mono.advance(Duration::from_secs(10));
+    p.tick();
+    assert_eq!(p.state(), PlayState::Ended);
+    p.apply(&seek_frame(5)).expect("seek");
+    assert_eq!(p.state(), PlayState::Paused);
+    assert_eq!(p.frame(), Some(FrameNumber(5)));
+}
+
+#[test]
+fn seek_refuses_bad_targets_and_changes_nothing() {
+    let (mut p, _) = player();
+    assert_eq!(p.apply(&seek_frame(3)).expect_err("no clip").code(), ErrorCode::BadValue);
+    p.apply(&open("25-g25.mp4", Some(7), None)).expect("opens");
+    let bad = [
+        Command::Seek(Seek { frame: None, seconds: Some(-1.0), tc: None }),
+        Command::Seek(Seek { frame: Some(FrameNumber(1)), seconds: Some(1.0), tc: None }),
+        Command::Seek(Seek { frame: None, seconds: None, tc: None }),
+    ];
+    for command in &bad {
+        assert_eq!(p.apply(command).expect_err("bad").code(), ErrorCode::BadValue);
+        assert_eq!(p.frame(), Some(FrameNumber(7)));
+    }
+    let tc = Command::Seek(Seek { frame: None, seconds: None, tc: Some("00:00:01:00".into()) });
+    assert_eq!(p.apply(&tc).expect_err("not built").code(), ErrorCode::BadCommand);
+}
+
+#[test]
+fn after_a_seek_while_playing_the_old_sound_position_is_not_followed() {
+    use crate::clock::ManualSoundClock;
+    let (mut p, mono) = player();
+    let sound = ManualSoundClock::new();
+    p.set_sound_clock(Box::new(sound.clone()));
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    sound.restart();
+    sound.set(Some(Duration::from_secs(4)));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(100)));
+    // Back to frame 25: sound still says 4 s until it has started again.
+    p.apply(&seek_frame(25)).expect("seek");
+    mono.advance(Duration::from_millis(200));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(30)), "the monotonic clock, not the stale sound");
+    // The sound thread starts again from 1 s: followed from then on.
+    sound.restart();
+    sound.set(Some(Duration::from_millis(1240)));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(31)));
 }

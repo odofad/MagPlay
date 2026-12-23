@@ -3,9 +3,9 @@
 //! The player says which frame is due; the feed takes decoded frames in order and hands
 //! out the newest one that is due, once. At 1×, while decoding keeps up, that is every frame
 //! once, none skipped and none repeated. When decoding falls behind, the picture waits for
-//! the frame due and shows it as soon as it arrives; frames already late are passed over. When the frame due goes
-//! back (play again after the end), the clip is decoded again from its start; seeking to the
-//! nearest keyframe comes in M3.1.
+//! the frame due and shows it as soon as it arrives; frames already late are passed over.
+//! When the frame due goes back, or jumps far ahead, decoding starts again from the keyframe
+//! before it (a seek, PLAN §3).
 
 use crate::error::{Error, ErrorCode};
 use crate::media::decode::{self, Decoded, VideoDecoder, VideoFrame};
@@ -77,8 +77,13 @@ impl FrameSource for NoFrames {
     }
 }
 
-/// Starts a source from the clip's first frame.
-pub type Opener = Box<dyn FnMut() -> Result<Box<dyn FrameSource>, Error> + Send>;
+/// Starts a source whose first frame is the one given (the keyframe before is decoded and
+/// dropped on the way).
+pub type Opener = Box<dyn FnMut(FrameNumber) -> Result<Box<dyn FrameSource>, Error> + Send>;
+
+/// Further ahead than this, a seek is cheaper than decoding through: about a Magvault
+/// proxy's keyframe interval (one second, 24 to 60 frames).
+const DECODE_THROUGH: u64 = 48;
 
 /// The frames to show, from a source the feed can start again.
 pub struct FrameFeed {
@@ -97,6 +102,8 @@ pub struct FrameFeed {
     expected: Option<u64>,
     /// The number of the last frame the source gave.
     last_decoded: Option<FrameNumber>,
+    /// The frame the source was started at, until it has ended.
+    started_at: Option<FrameNumber>,
 }
 
 impl FrameFeed {
@@ -104,8 +111,8 @@ impl FrameFeed {
     #[must_use]
     pub fn decoding(path: PathBuf, info: MediaInfo) -> Self {
         let expected = info.video.frames;
-        let mut feed = Self::new(Box::new(move || {
-            Ok(Box::new(decode::spawn(path.clone(), &info, AHEAD)?) as Box<dyn FrameSource>)
+        let mut feed = Self::new(Box::new(move |from| {
+            Ok(Box::new(decode::spawn(path.clone(), &info, from, AHEAD)?) as Box<dyn FrameSource>)
         }));
         feed.expected = Some(expected);
         feed
@@ -123,6 +130,7 @@ impl FrameFeed {
             failure: None,
             expected: None,
             last_decoded: None,
+            started_at: None,
         }
     }
 
@@ -133,10 +141,11 @@ impl FrameFeed {
             return None;
         }
         // Frames come in order, and those up to the one shown are gone: going back means
-        // decoding again from the start.
+        // decoding again from the keyframe before. Far ahead, a seek beats decoding through.
         let behind = self.shown.is_some_and(|s| due < s);
-        if behind || self.source.is_none() {
-            self.restart();
+        let far_ahead = self.last_decoded.is_some_and(|d| due.0 > d.0.saturating_add(DECODE_THROUGH));
+        if behind || far_ahead || self.source.is_none() {
+            self.restart(due);
         }
         // Take frames up to the one due. An earlier frame is shown only once it is clear the
         // one due will not come: a later frame came, or the stream ended. Until then the
@@ -185,15 +194,21 @@ impl FrameFeed {
     /// The source gave its last: what was decoded is all there is. A stream that ends before
     /// the clip's last frame is a failure too, said in a person's words.
     fn ended(&mut self, failed: Option<Error>) {
-        if self.last_decoded.is_none() && failed.is_none() {
-            // Nothing came and nothing failed: the source had ended already, or has no frames.
+        if self.started_at.is_none() && failed.is_none() {
+            // The source had ended already and was asked again: nothing new to say.
             return;
         }
+        let started_at = self.started_at.take();
         let short = || {
-            let (last, expected) = (self.last_decoded?, self.expected?);
-            let before_last = last.0.checked_add(1)? < expected;
-            let message = format!("the file ends at frame {}, before its last frame ({})", last.0, expected - 1);
-            before_last.then(|| Error::new(ErrorCode::DecodeFailed, message))
+            let expected = self.expected?;
+            let message = match (self.last_decoded, started_at) {
+                (Some(last), _) if last.0.checked_add(1)? < expected => {
+                    format!("the file ends at frame {}, before its last frame ({})", last.0, expected - 1)
+                }
+                (None, Some(from)) => format!("the file gives no frame at {}; it may end before", from.0),
+                _ => return None,
+            };
+            Some(Error::new(ErrorCode::DecodeFailed, message))
         };
         if let Some(e) = failed.or_else(short) {
             crate::log_warn!("decoding stopped: {}", e.message());
@@ -210,13 +225,16 @@ impl FrameFeed {
         self.failure.take()
     }
 
-    /// Starts decoding again from the clip's first frame.
-    fn restart(&mut self) {
+    /// Starts decoding again from `from`.
+    fn restart(&mut self, from: FrameNumber) {
         self.held = None;
         self.best = None;
         self.last_decoded = None;
         self.shown = None;
-        self.source = match (self.open)() {
+        // Past the end there is only the last frame; what is said names it.
+        let from = FrameNumber(self.expected.map_or(from.0, |n| from.0.min(n.saturating_sub(1))));
+        self.started_at = Some(from);
+        self.source = match (self.open)(from) {
             Ok(source) => Some(source),
             Err(e) => {
                 // Said once. No frames come until the frame due goes back again, which asks

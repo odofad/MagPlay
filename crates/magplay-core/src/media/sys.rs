@@ -22,6 +22,29 @@ pub fn layout_name(layout: &ff::ChannelLayout) -> String {
     name.to_string_lossy().into_owned()
 }
 
+/// Seeks `input` so that the next packet read of stream `stream` is the keyframe at or before
+/// `pts` (in the stream's time base), or the first keyframe if none is before it.
+///
+/// # Errors
+///
+/// FFmpeg's error when the file cannot be seeked.
+pub fn seek_stream_to_keyframe_before(
+    input: &mut ff::format::context::Input,
+    stream: usize,
+    pts: i64,
+) -> Result<(), ff::Error> {
+    let index = i32::try_from(stream).map_err(|_| ff::Error::Bug)?;
+    // SAFETY: `input` owns a valid, open `AVFormatContext`; `avformat_seek_file` reads and
+    // repositions it and touches nothing else. Reading from the stream's start up to `pts`
+    // asks for the last keyframe at or before `pts`; FFmpeg gives the first if none is.
+    let status = unsafe { ff::ffi::avformat_seek_file(input.as_mut_ptr(), index, i64::MIN, pts, pts, 0) };
+    if status >= 0 {
+        Ok(())
+    } else {
+        Err(ff::Error::from(status))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -13,7 +13,7 @@
 
 use crate::clock::{Clock, SoundClock};
 use crate::command::event::{Event, Opened, PlayState, Position};
-use crate::command::{Audio, Command, Open, Rate};
+use crate::command::{Audio, Command, Open, Rate, Seek, SeekTo};
 use crate::error::{Error, ErrorCode};
 use crate::media::{self, MediaInfo};
 use crate::sound::mixer::SoundChoice;
@@ -59,6 +59,11 @@ pub struct Player {
     /// The audio clock, when there is sound.
     sound_clock: Option<Box<dyn SoundClock>>,
     master: Master,
+    /// The start of play whose sound positions are stale: the one before a seek or a new
+    /// play, until the sound thread has started again.
+    stale_sound: Option<u64>,
+    /// The start of play the sound clock last gave.
+    sound_start: Option<u64>,
     /// What is heard: kept from one `open` to the next (PLAN §11).
     sound: SoundChoice,
     clip: Option<Clip>,
@@ -76,6 +81,8 @@ impl Player {
             clock,
             sound_clock: None,
             master: Master::Monotonic,
+            stale_sound: None,
+            sound_start: None,
             sound: SoundChoice::default(),
             clip: None,
             state: PlayState::Paused,
@@ -129,7 +136,7 @@ impl Player {
             Command::Close => Ok(self.close()),
             Command::Quit => Ok(Vec::new()),
             Command::Rate { .. } => Err(not_built("M3.4 and M4.1")),
-            Command::Seek(_) => Err(not_built("M3.1")),
+            Command::Seek(seek) => self.seek(seek),
             Command::Step { .. } => Err(not_built("M3.3")),
             Command::Loop { .. } => Err(not_built("M3.7")),
             Command::Audio(audio) => self.audio(audio),
@@ -170,11 +177,14 @@ impl Player {
         let now = self.clock.now();
         let timeline = clip.info.video.timeline;
         let playhead = if self.sound.mute { None } else { self.sound_clock.as_ref().and_then(|c| c.playhead()) };
+        // A position from before a seek, or a play that has not restarted yet, is not followed.
+        let playhead = playhead.filter(|p| Some(p.start) != self.stale_sound);
         let due = match playhead {
             Some(playhead) => {
                 self.master = Master::Sound;
+                self.sound_start = Some(playhead.start);
                 // Never back: if sound started a little late, the picture waits for it.
-                frame_at(timeline, FrameNumber(0), playhead).unwrap_or(self.frame).max(self.frame)
+                frame_at(timeline, FrameNumber(0), playhead.at).unwrap_or(self.frame).max(self.frame)
             }
             None => {
                 if self.master == Master::Sound {
@@ -246,7 +256,38 @@ impl Player {
         let now = self.clock.now();
         self.anchor = Some(Anchor { frame: self.frame, at: now });
         self.state = PlayState::Playing;
+        self.stale_sound = self.sound_start;
         Ok(vec![Event::State { state: PlayState::Playing }, self.position(now)])
+    }
+
+    /// `seek`: goes to a frame and shows it, paused or playing as before. The host's `tc`
+    /// waits for timecode (M3.5).
+    fn seek(&mut self, seek: &Seek) -> Result<Vec<Event>, Error> {
+        let Some(clip) = &self.clip else { return Err(no_clip()) };
+        let target = match seek.target()? {
+            SeekTo::Frame(frame) => frame,
+            SeekTo::Seconds(seconds) => {
+                if !seconds.is_finite() || seconds < 0.0 {
+                    return Err(Error::new(ErrorCode::BadValue, format!("seconds must be 0 or more, not {seconds}")));
+                }
+                clip.info.video.timeline.frame_at_seconds(seconds).ok_or_else(|| {
+                    Error::new(ErrorCode::BadValue, format!("{seconds} s is past any frame of this clip"))
+                })?
+            }
+            SeekTo::Timecode(_) => return Err(not_built("M3.5")),
+        };
+        // Rulebook §16: past the last frame is the last frame, and `position` shows it.
+        self.frame = target.min(clip.last());
+        let now = self.clock.now();
+        if self.state == PlayState::Playing {
+            // Play goes on from here: the clocks start again at this frame.
+            self.anchor = Some(Anchor { frame: self.frame, at: now });
+            self.master = Master::Monotonic;
+            self.stale_sound = self.sound_start;
+        } else if self.state == PlayState::Ended {
+            self.state = PlayState::Paused;
+        }
+        Ok(vec![self.position(now)])
     }
 
     fn pause(&mut self) -> Result<Vec<Event>, Error> {

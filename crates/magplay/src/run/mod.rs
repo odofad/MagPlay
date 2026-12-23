@@ -222,6 +222,10 @@ impl Loop<'_> {
         };
         match applied {
             Ok(mut events) => {
+                if matches!(request.command, Command::Seek(_)) && self.player.state() == PlayState::Playing {
+                    // Sound starts again from where the picture went.
+                    self.sound_from_the_frame_due();
+                }
                 events.extend(request.id.clone().map(|id| Event::Ok { id }));
                 events
             }

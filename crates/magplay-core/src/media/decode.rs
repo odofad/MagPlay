@@ -118,6 +118,8 @@ pub struct VideoDecoder {
     timeline: Timeline,
     skipped: u64,
     flushed: bool,
+    /// Frames before this one are decoded and dropped: the run-up from a keyframe.
+    first_wanted: FrameNumber,
 }
 
 impl VideoDecoder {
@@ -137,7 +139,39 @@ impl VideoDecoder {
         let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
             .and_then(|c| c.decoder().video())
             .map_err(|e| Error::new(ErrorCode::Unreadable, format!("no video decoder for {shown}: {e}")))?;
-        Ok(Self { input, decoder, index, timeline: info.video.timeline, skipped: 0, flushed: false })
+        Ok(Self {
+            input,
+            decoder,
+            index,
+            timeline: info.video.timeline,
+            skipped: 0,
+            flushed: false,
+            first_wanted: FrameNumber(0),
+        })
+    }
+
+    /// A decoder like [`Self::open`] whose first frame is `frame` (or the last frame, for one
+    /// past the end): the file is seeked to the keyframe at or before it and the frames
+    /// between are decoded and dropped (PLAN §3). Frame 0 is the file's start, with no seek.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`]; a file that cannot be seeked is `unreadable`.
+    pub fn open_at(path: &Path, info: &MediaInfo, frame: FrameNumber) -> Result<Self, Error> {
+        let mut decoder = Self::open(path, info)?;
+        let frame = FrameNumber(frame.0.min(info.video.frames.saturating_sub(1)));
+        if frame.0 == 0 {
+            return Ok(decoder);
+        }
+        let Some(pts) = decoder.timeline.pts_of(frame) else {
+            return Err(Error::new(ErrorCode::BadValue, format!("frame {} has no time in this clip", frame.0)));
+        };
+        super::sys::seek_stream_to_keyframe_before(&mut decoder.input, decoder.index, pts.0).map_err(|e| {
+            Error::new(ErrorCode::Unreadable, format!("cannot seek {} to frame {}: {e}", path.display(), frame.0))
+        })?;
+        decoder.decoder.flush();
+        decoder.first_wanted = frame;
+        Ok(decoder)
     }
 
     /// How many broken packets and frames were skipped so far.
@@ -146,7 +180,8 @@ impl VideoDecoder {
         self.skipped
     }
 
-    /// The next frame in presentation order, or `None` at the end of the stream.
+    /// The next frame in presentation order, or `None` at the end of the stream. After
+    /// [`Self::open_at`], the first is the frame asked for (or the next one there is).
     ///
     /// # Errors
     ///
@@ -157,7 +192,10 @@ impl VideoDecoder {
             match self.decoder.receive_frame(&mut picture) {
                 Ok(()) => {
                     if let Some(frame) = self.frame_of(picture)? {
-                        return Ok(Some(frame));
+                        if frame.number() >= self.first_wanted {
+                            return Ok(Some(frame));
+                        }
+                        // The run-up from the keyframe: decoded, not given.
                     }
                     picture = ff::frame::Video::empty();
                     continue;
@@ -238,14 +276,14 @@ pub enum Decoded {
     Failed(Error),
 }
 
-/// Decodes `path`'s video on a thread named `decode`, sending at most `capacity` frames
+/// Decodes `path`'s video from frame `from` on a thread named `decode`, sending at most `capacity` frames
 /// ahead. Dropping the receiver stops the thread.
 ///
 /// # Errors
 ///
 /// `unreadable` if the decoder cannot be opened; the thread is not started then.
-pub fn spawn(path: PathBuf, info: &MediaInfo, capacity: usize) -> Result<Receiver<Decoded>, Error> {
-    let decoder = VideoDecoder::open(&path, info)?;
+pub fn spawn(path: PathBuf, info: &MediaInfo, from: FrameNumber, capacity: usize) -> Result<Receiver<Decoded>, Error> {
+    let decoder = VideoDecoder::open_at(&path, info, from)?;
     let (sender, receiver) = mpsc::sync_channel(capacity);
     std::thread::Builder::new()
         .name("decode".into())

@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 23 December 2026, after M2 (`42b8dfc`).
+Last brought up to date: 24 December 2026, after M3.1.
 
 ## 1. Starting MagPlay
 
@@ -41,6 +41,12 @@ Last brought up to date: 23 December 2026, after M2 (`42b8dfc`).
 - The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
 - Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
+
+## 4a. Seeking
+
+- `seek` with exactly one of `frame`, `seconds` or `tc` (`tc` answers `bad_command` until M3.5). Reply: `position`, then `ok`. Paused stays paused; playing goes on from there, picture and sound. After the end, a seek pauses at the frame. *(M3.1; transcript `seek_by_frame_and_seconds`)*
+- Past the last frame is the last frame; `seconds` is rounded to the nearest frame; a negative time or two targets at once is `bad_value` and nothing changes.
+- A seek decodes from the keyframe at or before the frame; on a Magvault proxy (a keyframe each second) that is under a second of decoding. The frame reaches the screen a little after `ok`, as on `open`.
 
 ## 5. Sound
 

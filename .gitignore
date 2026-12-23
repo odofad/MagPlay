@@ -2,3 +2,4 @@
 /fixtures/out
 /fixtures/out.new-*
 /vendor
+__pycache__/

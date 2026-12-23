@@ -104,8 +104,8 @@ impl Handle {
     }
 
     /// Shows `frame`, drawn with `colour`, from the next screen refresh on.
-    pub fn show(&self, frame: VideoFrame, colour: Colour) {
-        if self.proxy.send_event(Request::Show(Box::new(frame), colour)).is_err() {
+    pub fn show(&self, frame: Arc<VideoFrame>, colour: Colour) {
+        if self.proxy.send_event(Request::Show(frame, colour)).is_err() {
             magplay_core::log_debug!("the window's loop had ended already");
         }
     }
@@ -115,7 +115,7 @@ impl Handle {
 #[derive(Debug)]
 enum Request {
     Close,
-    Show(Box<VideoFrame>, Colour),
+    Show(Arc<VideoFrame>, Colour),
     Clear,
     Fullscreen(FullScreen),
     Muted(Muted),

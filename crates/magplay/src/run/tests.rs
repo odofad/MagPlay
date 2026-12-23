@@ -82,7 +82,7 @@ fn a_line_too_long_is_bad_command_without_an_id() {
 struct Noted(Mutex<Vec<String>>);
 
 impl Screen for Noted {
-    fn show(&self, frame: VideoFrame, _colour: Colour) {
+    fn show(&self, frame: Arc<VideoFrame>, _colour: Colour) {
         self.0.lock().expect("lock").push(format!("show {}", frame.number().0));
     }
     fn clear(&self) {

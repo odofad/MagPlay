@@ -92,6 +92,12 @@ impl VideoFrame {
         self.picture.height()
     }
 
+    /// The bytes the picture takes in memory: every plane's rows at their stride.
+    #[must_use]
+    pub fn bytes(&self) -> usize {
+        (0..3).filter_map(|i| self.plane(i)).map(|p| p.stride * usize::try_from(p.height).unwrap_or(0)).sum()
+    }
+
     /// Plane `index`: 0 is Y, 1 is U, 2 is V. `None` past the third.
     #[must_use]
     pub fn plane(&self, index: usize) -> Option<Plane<'_>> {

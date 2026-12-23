@@ -10,9 +10,11 @@
 use crate::error::{Error, ErrorCode};
 use crate::media::decode::{self, Decoded, VideoDecoder, VideoFrame};
 use crate::media::MediaInfo;
+use crate::player::cache::{self, FrameCache};
 use crate::time::FrameNumber;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::Arc;
 
 /// Frames decoded ahead of the one shown.
 pub const AHEAD: usize = 8;
@@ -90,9 +92,9 @@ pub struct FrameFeed {
     open: Opener,
     source: Option<Box<dyn FrameSource>>,
     /// The first frame decoded that was not yet due.
-    held: Option<VideoFrame>,
+    held: Option<Arc<VideoFrame>>,
     /// The newest frame before the one due, kept until the one due comes or cannot.
-    best: Option<VideoFrame>,
+    best: Option<Arc<VideoFrame>>,
     /// The number of the frame last handed out.
     shown: Option<FrameNumber>,
     /// A failure not yet passed on to the host.
@@ -104,6 +106,8 @@ pub struct FrameFeed {
     last_decoded: Option<FrameNumber>,
     /// The frame the source was started at, until it has ended.
     started_at: Option<FrameNumber>,
+    /// Frames seen, around the position: a step back inside it decodes nothing.
+    cache: FrameCache,
 }
 
 impl FrameFeed {
@@ -131,22 +135,20 @@ impl FrameFeed {
             expected: None,
             last_decoded: None,
             started_at: None,
+            cache: FrameCache::new(cache::DEFAULT_BYTES),
         }
     }
 
     /// The frame to show for `due`, once: the frame due, or the newest before it when the one
     /// due does not exist. `None` while it has not been decoded yet, or once handed out.
-    pub fn take_due(&mut self, due: FrameNumber) -> Option<VideoFrame> {
+    pub fn take_due(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
         if self.shown == Some(due) {
             return None;
         }
-        // Frames come in order, and those up to the one shown are gone: going back means
-        // decoding again from the keyframe before. Far ahead, a seek beats decoding through.
-        let behind = self.shown.is_some_and(|s| due < s);
-        let far_ahead = self.last_decoded.is_some_and(|d| due.0 > d.0.saturating_add(DECODE_THROUGH));
-        if behind || far_ahead || self.source.is_none() {
-            self.restart(due);
+        if let Some(frame) = self.cached_frame(due) {
+            return Some(frame);
         }
+        self.start_if_needed(due);
         // Take frames up to the one due. An earlier frame is shown only once it is clear the
         // one due will not come: a later frame came, or the stream ended. Until then the
         // best so far is kept, so opening at frame N never flashes frame 0 first.
@@ -167,7 +169,9 @@ impl FrameFeed {
             }
             match self.source.as_mut().map_or(Polled::Done, |s| s.poll()) {
                 Polled::Frame(frame) => {
+                    let frame = Arc::new(frame);
                     self.last_decoded = Some(frame.number());
+                    self.cache.insert(&frame, due);
                     self.held = Some(frame);
                 }
                 Polled::NotYet => break,
@@ -223,6 +227,31 @@ impl FrameFeed {
     /// A decoding failure not passed on yet, once: for the host's `decode_failed`.
     pub fn take_failure(&mut self) -> Option<Error> {
         self.failure.take()
+    }
+
+    /// The frame due from the cache, when the source has already given it (a step back, or
+    /// a step forward over frames already seen); handed out once.
+    fn cached_frame(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
+        let passed = self.last_decoded.is_some_and(|d| due <= d);
+        let frame = if passed || self.shown.is_some_and(|s| due < s) { self.cache.get(due)? } else { return None };
+        self.shown = Some(due);
+        Some(frame)
+    }
+
+    /// Starts the source at `due` when there is none, or when frames come in order and the
+    /// due one is behind (gone) or far ahead (a seek beats decoding through).
+    fn start_if_needed(&mut self, due: FrameNumber) {
+        let behind = self.shown.is_some_and(|s| due < s);
+        let far_ahead = self.last_decoded.is_some_and(|d| due.0 > d.0.saturating_add(DECODE_THROUGH));
+        if behind || far_ahead || self.source.is_none() {
+            self.restart(due);
+        }
+    }
+
+    /// How many frames the cache holds, for tests and the log.
+    #[must_use]
+    pub fn cached(&self) -> usize {
+        self.cache.len()
     }
 
     /// Starts decoding again from `from`.

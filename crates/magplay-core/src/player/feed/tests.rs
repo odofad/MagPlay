@@ -242,3 +242,52 @@ fn a_whole_clip_ending_is_no_failure() {
     assert!(feed.take_due(FrameNumber(expected + 11)).is_none());
     assert!(feed.take_failure().is_none());
 }
+
+/// A source that counts how often it is opened and how many frames it decodes.
+struct Counted {
+    decoder: VideoDecoder,
+    decoded: Arc<std::sync::atomic::AtomicU32>,
+}
+
+impl FrameSource for Counted {
+    fn poll(&mut self) -> Polled {
+        self.decoded.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.decoder.poll()
+    }
+}
+
+#[test]
+fn a_step_back_inside_the_cache_decodes_nothing_and_a_far_one_seeks() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let opens = Arc::new(AtomicU32::new(0));
+    let decoded = Arc::new(AtomicU32::new(0));
+    let (o, d) = (Arc::clone(&opens), Arc::clone(&decoded));
+    let opener: Opener = Box::new(move |from| {
+        o.fetch_add(1, Ordering::Relaxed);
+        Ok(Box::new(Counted { decoder: VideoDecoder::open_at(&path, &info, from)?, decoded: Arc::clone(&d) })
+            as Box<dyn FrameSource>)
+    });
+    let mut feed = FrameFeed::new(opener);
+    // Play 0 to 60: every frame once.
+    for n in 0..=60 {
+        assert_eq!(feed.take_due(FrameNumber(n)).map(|f| f.number().0), Some(n));
+    }
+    assert_eq!(opens.load(Ordering::Relaxed), 1);
+    let decoded_so_far = decoded.load(Ordering::Relaxed);
+    assert_eq!(feed.cached(), 61);
+    // Step back across a GOP edge and forward again: all from the cache.
+    for n in [59, 50, 49, 25, 24, 10, 11, 60] {
+        assert_eq!(feed.take_due(FrameNumber(n)).map(|f| f.number().0), Some(n));
+    }
+    assert_eq!(opens.load(Ordering::Relaxed), 1, "no new decoder");
+    assert_eq!(decoded.load(Ordering::Relaxed), decoded_so_far, "nothing decoded");
+    // The same frame asked twice is handed out once.
+    assert!(feed.take_due(FrameNumber(60)).is_none());
+    // Far ahead, outside the cache: a seek, and the frames between are not decoded through.
+    assert_eq!(feed.take_due(FrameNumber(140)).map(|f| f.number().0), Some(140));
+    assert_eq!(opens.load(Ordering::Relaxed), 2, "a seek");
+    assert!(decoded.load(Ordering::Relaxed) - decoded_so_far < 40, "from the keyframe at 125, not from 61");
+}

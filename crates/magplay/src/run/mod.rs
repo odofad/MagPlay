@@ -32,7 +32,7 @@ const TICK: Duration = Duration::from_millis(4);
 /// Where the frames go: the window, or nowhere when headless.
 pub trait Screen {
     /// Shows a frame.
-    fn show(&self, frame: VideoFrame, colour: Colour);
+    fn show(&self, frame: Arc<VideoFrame>, colour: Colour);
     /// Shows nothing.
     fn clear(&self);
     /// Fills the screen, or stops filling it.
@@ -48,7 +48,7 @@ pub trait Screen {
 pub struct NoScreen;
 
 impl Screen for NoScreen {
-    fn show(&self, _frame: VideoFrame, _colour: Colour) {}
+    fn show(&self, _frame: Arc<VideoFrame>, _colour: Colour) {}
     fn clear(&self) {}
     fn set_fullscreen(&self, _full: FullScreen) {}
     fn set_muted(&self, _muted: Muted) {}
@@ -56,7 +56,7 @@ impl Screen for NoScreen {
 }
 
 impl Screen for magplay_view::window::Handle {
-    fn show(&self, frame: VideoFrame, colour: Colour) {
+    fn show(&self, frame: Arc<VideoFrame>, colour: Colour) {
         magplay_view::window::Handle::show(self, frame, colour);
     }
     fn clear(&self) {

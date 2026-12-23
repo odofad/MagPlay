@@ -5,7 +5,8 @@
 #                       tests, the contract transcripts, the compliance measure, the
 #                       third-party list
 #   tests/run.sh full   before every push, and at the end of a milestone: fast, every fixture,
-#                       and a release build
+#                       the window in a headless sway (where sway is installed), and a
+#                       release build
 #   tests/run.sh push   what tests/hooks/pre-push runs: formatting, Clippy, the tests, the
 #                       compliance measure
 #
@@ -50,9 +51,14 @@ if [ "$mode" != push ]; then
   part M0.9 "third-party list" tests/third-party.sh
 fi
 if [ "$mode" = full ]; then
+  if command -v sway >/dev/null; then
+    part M1.7 "the window in a headless sway" tests/view/sway.sh
+  else
+    missing+=("the window in a headless sway (sway is not installed; CI runs it as its own step)")
+  fi
   step "release build"; cargo build --release --locked --offline --quiet
 fi
 if [ "${#missing[@]}" -gt 0 ]; then
-  printf '\nNot built yet:\n'; printf '  %s\n' "${missing[@]}"
+  printf '\nNot built yet, or not run here:\n'; printf '  %s\n' "${missing[@]}"
 fi
 printf '\nALL %s CHECKS PASSED in %s s\n' "${mode^^}" "$SECONDS"

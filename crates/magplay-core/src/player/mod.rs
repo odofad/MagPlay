@@ -17,6 +17,7 @@ use crate::command::{Audio, Command, Open, Rate, Seek, SeekTo};
 use crate::error::{Error, ErrorCode};
 use crate::media::{self, MediaInfo};
 use crate::sound::mixer::SoundChoice;
+use crate::time::timecode::{ClipTimecode, Timecode};
 use crate::time::{FrameNumber, Timeline};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -28,6 +29,9 @@ pub const POSITION_EVERY: Duration = Duration::from_millis(100);
 struct Clip {
     path: PathBuf,
     info: MediaInfo,
+    /// Frame 0's timecode and the count it runs in: the file's tag, else the host's
+    /// `start_tc`, else none (PLAN §2).
+    timecode: Option<ClipTimecode>,
 }
 
 impl Clip {
@@ -233,15 +237,17 @@ impl Player {
     fn position(&mut self, now: Duration) -> Event {
         self.last_position = Some(now);
         let seconds = self.clip.as_ref().map_or(0.0, |c| c.info.video.timeline.seconds_of(self.frame));
+        let tc = self.clip.as_ref().and_then(|c| c.timecode).map(|t| t.of_frame(self.frame.0).to_string());
         let rate = if self.state == PlayState::Playing { self.rate } else { Rate::Pause };
-        Event::Position(Position { frame: self.frame, seconds, tc: None, rate })
+        Event::Position(Position { frame: self.frame, seconds, tc, rate })
     }
 
     fn open(&mut self, open: &Open) -> Result<Vec<Event>, Error> {
         let path = PathBuf::from(&open.path);
         let info = media::probe(&path)?;
         let opened: Opened = info.opened(&open.path);
-        let clip = Clip { path, info };
+        let timecode = clip_timecode(&info, open.start_tc.as_deref(), &open.path)?;
+        let clip = Clip { path, info, timecode };
         // Rulebook §16: a frame past the last is clamped, and the clamp shows in `position`.
         self.frame = open.frame.unwrap_or(FrameNumber(0)).min(clip.last());
         self.clip = Some(clip);
@@ -344,7 +350,15 @@ impl Player {
                     Error::new(ErrorCode::BadValue, format!("{seconds} s is past any frame of this clip"))
                 })?
             }
-            SeekTo::Timecode(_) => return Err(not_built("M3.5")),
+            SeekTo::Timecode(text) => {
+                let Some(timecode) = clip.timecode else {
+                    return Err(Error::new(
+                        ErrorCode::BadValue,
+                        "this clip has no timecode: seek by frame or seconds".to_string(),
+                    ));
+                };
+                FrameNumber(timecode.frame_of(text.parse()?)?)
+            }
         };
         // Rulebook §16: past the last frame is the last frame, and `position` shows it.
         self.frame = target.min(clip.last());
@@ -390,6 +404,20 @@ impl Player {
         self.frame = FrameNumber(0);
         vec![Event::Closed]
     }
+}
+
+/// The clip's timecode: the file's tag wins, else the host's `start_tc`, else none. A tag
+/// that cannot be read is logged and passed over (the file's fault, not the host's); a
+/// `start_tc` that will not do is the host's `bad_value`.
+fn clip_timecode(info: &MediaInfo, start_tc: Option<&str>, path: &str) -> Result<Option<ClipTimecode>, Error> {
+    let rate = info.video.timeline.rate();
+    if let Some(tag) = &info.timecode {
+        match tag.parse::<Timecode>().and_then(|tc| ClipTimecode::new(tc, rate)) {
+            Ok(timecode) => return Ok(Some(timecode)),
+            Err(e) => crate::log_warn!("{path}: the timecode tag {tag:?} is not used: {}", e.message()),
+        }
+    }
+    start_tc.map(|text| ClipTimecode::new(text.parse()?, rate)).transpose()
 }
 
 /// The frame showing `elapsed` after frame `from` started.

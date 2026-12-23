@@ -17,8 +17,10 @@ fn open(name: &str, frame: Option<u64>, play: Option<bool>) -> Command {
     Command::Open(Open { path, title: None, start_tc: None, frame: frame.map(FrameNumber), play })
 }
 
+/// A position of `25-g25.mp4`, whose tag starts at 10:00:00:00.
 fn position(frame: u64, seconds: f64, rate: Rate) -> Event {
-    Event::Position(Position { frame: FrameNumber(frame), seconds, tc: None, rate })
+    let tc = format!("10:00:{:02}:{:02}", frame / 25, frame % 25);
+    Event::Position(Position { frame: FrameNumber(frame), seconds, tc: Some(tc), rate })
 }
 
 fn state(state: PlayState) -> Event {
@@ -290,8 +292,6 @@ fn seek_refuses_bad_targets_and_changes_nothing() {
         assert_eq!(p.apply(command).expect_err("bad").code(), ErrorCode::BadValue);
         assert_eq!(p.frame(), Some(FrameNumber(7)));
     }
-    let tc = Command::Seek(Seek { frame: None, seconds: None, tc: Some("00:00:01:00".into()) });
-    assert_eq!(p.apply(&tc).expect_err("not built").code(), ErrorCode::BadCommand);
 }
 
 #[test]
@@ -419,4 +419,70 @@ fn position_names_the_rate() {
     let Some(Event::Position(position)) = events.first() else { panic!("a position") };
     assert_eq!(position.frame, FrameNumber(149), "the last frame, then ended");
     assert_eq!(position.rate, Rate::Pause, "at the end nothing moves");
+}
+
+#[test]
+fn timecode_comes_from_the_tag_else_start_tc_else_none() {
+    let (mut p, _) = player();
+    // A tag: 10:00:00:00 at 25.
+    let events = p.apply(&open("25-g25.mp4", Some(30), None)).expect("opens");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.tc.as_deref(), Some("10:00:01:05"));
+    // A drop-frame tag at 29.97: 00:08:58;00; frame 60 is 00:09:00;02.
+    let events = p.apply(&open("2997-g30.mp4", Some(60), None)).expect("opens");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.tc.as_deref(), Some("00:09:00;02"));
+    // No tag: none, or the host's start_tc.
+    let events = p.apply(&open("colour-bt709.mp4", Some(5), None)).expect("opens");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.tc, None);
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("colour-bt709.mp4")).to_string_lossy().into_owned();
+    let with_start = |start_tc: &str| {
+        Command::Open(Open {
+            path: path.clone(),
+            title: None,
+            start_tc: Some(start_tc.into()),
+            frame: Some(FrameNumber(5)),
+            play: None,
+        })
+    };
+    let events = p.apply(&with_start("01:00:00:00")).expect("opens");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.tc.as_deref(), Some("01:00:00:05"));
+    // A start_tc that will not do: the host's bad_value, and the clip before stays open.
+    let e = p.apply(&with_start("01:00:00;00")).expect_err("drop-frame at 25");
+    assert_eq!(e.code(), ErrorCode::BadValue);
+    let e = p.apply(&with_start("nonsense")).expect_err("not a timecode");
+    assert_eq!(e.code(), ErrorCode::BadValue);
+    assert_eq!(p.frame(), Some(FrameNumber(5)));
+    // The tag wins over start_tc.
+    let manifest_path = manifest.path_of(manifest.clip("25-g25.mp4")).to_string_lossy().into_owned();
+    let both = Command::Open(Open {
+        path: manifest_path,
+        title: None,
+        start_tc: Some("01:00:00:00".into()),
+        frame: None,
+        play: None,
+    });
+    let events = p.apply(&both).expect("opens");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.tc.as_deref(), Some("10:00:00:00"));
+}
+
+#[test]
+fn seek_by_timecode() {
+    let (mut p, _) = player();
+    p.apply(&open("2997-g30.mp4", None, None)).expect("opens");
+    let seek_tc = |text: &str| Command::Seek(Seek { frame: None, seconds: None, tc: Some(text.into()) });
+    assert_eq!(frames_in(&p.apply(&seek_tc("00:09:00;02")).expect("seek")), [60]);
+    assert_eq!(frames_in(&p.apply(&seek_tc("00:08:58;00")).expect("seek")), [0]);
+    assert_eq!(p.apply(&seek_tc("00:09:00;00")).expect_err("dropped").code(), ErrorCode::BadValue);
+    assert_eq!(p.apply(&seek_tc("00:09:00:02")).expect_err("non-drop mark").code(), ErrorCode::BadValue);
+    assert_eq!(p.apply(&seek_tc("9:00:00;02")).expect_err("not a timecode").code(), ErrorCode::BadValue);
+    // Past the end: the last frame, as any seek.
+    assert_eq!(frames_in(&p.apply(&seek_tc("00:10:00;00")).expect("seek")), [179]);
+    // A clip with no timecode cannot be sought by it.
+    p.apply(&open("colour-bt709.mp4", None, None)).expect("opens");
+    assert_eq!(p.apply(&seek_tc("00:00:01:00")).expect_err("no timecode").code(), ErrorCode::BadValue);
 }

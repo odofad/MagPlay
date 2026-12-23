@@ -15,6 +15,8 @@
 //! `f64` seconds appear only at the edge, for people and the protocol
 //! ([`Timeline::seconds_of`], [`Timeline::frame_at_seconds`]).
 
+pub mod timecode;
+
 use crate::error::{Error, ErrorCode};
 use serde::{Deserialize, Serialize};
 use std::fmt;

@@ -1,0 +1,38 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "opened", "path": "@FIXTURES@/2997-g30.mp4", "frames": 180, "fps": "30000/1001", "duration_s": 6.006, "width": 568, "height": 320, "timecode": "00:08:58;00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": "00:08:58;00", "rate": 0}
+{"event": "ok", "id": 1}
+{"event": "position", "frame": 60, "seconds": 2.002, "tc": "00:09:00;02", "rate": 0}
+{"event": "ok", "id": 2}
+{"event": "error", "id": 3, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 4, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
+{"event": "position", "frame": 179, "seconds": 5.9726333333333335, "tc": "00:09:04;01", "rate": 0}
+{"event": "ok", "id": 6}
+{"event": "opened", "path": "@FIXTURES@/colour-bt709.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": null, "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 5, "seconds": 0.2, "tc": null, "rate": 0}
+{"event": "ok", "id": 7}
+{"event": "error", "id": 8, "code": "bad_value", "message": "<message>"}
+{"event": "opened", "path": "@FIXTURES@/colour-bt709.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": null, "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 5, "seconds": 0.2, "tc": "01:00:00:05", "rate": 0}
+{"event": "ok", "id": 9}
+{"event": "position", "frame": 10, "seconds": 0.4, "tc": "01:00:00:10", "rate": 0}
+{"event": "ok", "id": 10}
+{"event": "error", "id": 11, "code": "bad_value", "message": "<message>"}
+{"event": "ok", "id": 12}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  INFO   player    opened @FIXTURES@/2997-g30.mp4 (180 frames at 30000/1001)
+<time>  WARN   run       a command failed: 00:09:00;00 is a dropped label
+<time>  WARN   run       a command failed: 00:09:00:02 is not drop-frame, but this clip's timecode is (use ;)
+<time>  WARN   run       a command failed: not a timecode: "9:00:00;02" (HH:MM:SS:FF, or ; for drop-frame)
+<time>  INFO   player    opened @FIXTURES@/colour-bt709.mp4 (150 frames at 25/1)
+<time>  WARN   run       a command failed: this clip has no timecode: seek by frame or seconds
+<time>  INFO   player    opened @FIXTURES@/colour-bt709.mp4 (150 frames at 25/1)
+<time>  WARN   run       a command failed: drop-frame timecode is for 29.97 and 59.94, not 25/1
+<time>  INFO   main      magplay ended: the host sent quit

@@ -3,17 +3,18 @@
 {"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
 {"event": "opened", "path": "@FIXTURES@/25-g25.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": "10:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
 {"event": "state", "state": "paused"}
-{"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 0}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": "10:00:00:00", "rate": 0}
 {"event": "ok", "id": 1}
-{"event": "position", "frame": 40, "seconds": 1.6, "tc": null, "rate": 0}
+{"event": "position", "frame": 40, "seconds": 1.6, "tc": "10:00:01:15", "rate": 0}
 {"event": "ok", "id": 2}
-{"event": "position", "frame": 50, "seconds": 2.0, "tc": null, "rate": 0}
+{"event": "position", "frame": 50, "seconds": 2.0, "tc": "10:00:02:00", "rate": 0}
 {"event": "ok", "id": 3}
-{"event": "position", "frame": 149, "seconds": 5.96, "tc": null, "rate": 0}
+{"event": "position", "frame": 149, "seconds": 5.96, "tc": "10:00:05:24", "rate": 0}
 {"event": "ok", "id": 4}
 {"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
 {"event": "error", "id": 6, "code": "bad_value", "message": "<message>"}
-{"event": "error", "id": 7, "code": "bad_command", "message": "<message>"}
+{"event": "position", "frame": 149, "seconds": 5.96, "tc": "10:00:05:24", "rate": 0}
+{"event": "ok", "id": 7}
 {"event": "closed"}
 {"event": "ok", "id": 8}
 {"event": "error", "id": 9, "code": "bad_value", "message": "<message>"}
@@ -23,6 +24,5 @@
 <time>  INFO   player    opened @FIXTURES@/25-g25.mp4 (150 frames at 25/1)
 <time>  WARN   run       a command failed: seconds must be 0 or more, not -1
 <time>  WARN   run       a command failed: seek needs exactly one of frame, seconds or tc
-<time>  WARN   run       a command failed: this command is not built yet (build plan M3.5)
 <time>  WARN   run       a command failed: no clip is open
 <time>  INFO   main      magplay ended: the host sent quit

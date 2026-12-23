@@ -3,21 +3,21 @@
 {"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
 {"event": "opened", "path": "@FIXTURES@/25-g25.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": "10:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
 {"event": "state", "state": "paused"}
-{"event": "position", "frame": 10, "seconds": 0.4, "tc": null, "rate": 0}
+{"event": "position", "frame": 10, "seconds": 0.4, "tc": "10:00:00:10", "rate": 0}
 {"event": "ok", "id": 1}
-{"event": "position", "frame": 11, "seconds": 0.44, "tc": null, "rate": 0}
+{"event": "position", "frame": 11, "seconds": 0.44, "tc": "10:00:00:11", "rate": 0}
 {"event": "ok", "id": 2}
-{"event": "position", "frame": 6, "seconds": 0.24, "tc": null, "rate": 0}
+{"event": "position", "frame": 6, "seconds": 0.24, "tc": "10:00:00:06", "rate": 0}
 {"event": "ok", "id": 3}
-{"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 0}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": "10:00:00:00", "rate": 0}
 {"event": "ok", "id": 4}
-{"event": "position", "frame": 149, "seconds": 5.96, "tc": null, "rate": 0}
+{"event": "position", "frame": 149, "seconds": 5.96, "tc": "10:00:05:24", "rate": 0}
 {"event": "ok", "id": 5}
 {"event": "state", "state": "playing"}
-{"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 1}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": "10:00:00:00", "rate": 1}
 {"event": "ok", "id": 6}
 {"event": "state", "state": "paused"}
-{"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 0}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": "10:00:00:00", "rate": 0}
 {"event": "ok", "id": 7}
 {"event": "closed"}
 {"event": "ok", "id": 8}

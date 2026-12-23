@@ -1,0 +1,12 @@
+{"cmd":"open","path":"@FIXTURES@/2997-g30.mp4","id":1}
+{"cmd":"seek","tc":"00:09:00;02","id":2}
+{"cmd":"seek","tc":"00:09:00;00","id":3}
+{"cmd":"seek","tc":"00:09:00:02","id":4}
+{"cmd":"seek","tc":"9:00:00;02","id":5}
+{"cmd":"seek","tc":"00:10:00;00","id":6}
+{"cmd":"open","path":"@FIXTURES@/colour-bt709.mp4","frame":5,"id":7}
+{"cmd":"seek","tc":"00:00:01:00","id":8}
+{"cmd":"open","path":"@FIXTURES@/colour-bt709.mp4","start_tc":"01:00:00:00","frame":5,"id":9}
+{"cmd":"seek","tc":"01:00:00:10","id":10}
+{"cmd":"open","path":"@FIXTURES@/colour-bt709.mp4","start_tc":"01:00:00;00","id":11}
+{"cmd":"quit","id":12}

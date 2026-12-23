@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.4.
+Last brought up to date: 24 December 2026, after M3.5.
 
 ## 1. Starting MagPlay
 
@@ -25,7 +25,7 @@ Last brought up to date: 24 December 2026, after M3.4.
 
 ## 3. Opening a clip
 
-- `open` with `path` (absolute, or relative to MagPlay's working directory), optionally `frame` to start there and `play: true` to start playing. `title` and `start_tc` are read and kept but not shown until the overlay is built (M3.6).
+- `open` with `path` (absolute, or relative to MagPlay's working directory), optionally `frame` to start there and `play: true` to start playing. `title` is read and kept but not shown until the overlay is built (M3.6). `start_tc` (`HH:MM:SS:FF`, or `;FF` for drop-frame) is frame 0's timecode **when the file has no timecode tag**; a file's tag always wins. A `start_tc` that is not a timecode, or does not exist at the clip's rate (drop-frame is only at 29.97 and 59.94; frame 25 at 25 fps; a dropped label such as `00:01:00;00`), answers `bad_value` and the clip before stays open. A tag the file carries that will not do is logged and passed over, and the clip has no timecode. *(M3.5; test `timecode_comes_from_the_tag_else_start_tc_else_none`; transcript `seek_by_timecode`)*
 - Replies: `opened`, then `state` (`paused`, or `playing` with `play: true`), then `position`, then `ok`. The first frame reaches the screen a little after `ok` (section 10 says how to wait for it in a test). *(M1.5, M1.9)*
 - `opened` lists `path`, `frames`, `fps` (a rational string such as `30000/1001`), `duration_s`, `width`, `height`, `timecode` (the file's start timecode or null), and `audio`: every channel of every audio stream, in flat order (stream 0's channels, then stream 1's…), each `{stream, channel, layout_name}`. **At most 16 are listed and played**; `channels_total` says how many the file has, so a host can show "16 of 24". A Magvault proxy since its D54 lists one `mono` entry per source channel: flat channel *n* is the camera's CH*n*+1. *(M2.1; test `a_clip_with_more_than_16_channels_lists_the_first_16_and_says_how_many`)*
 - A `frame` past the end is clamped to the last frame, and `position` shows the clamp. *(M1.5; transcript `open_at_a_frame_and_past_the_end`)*
@@ -36,7 +36,7 @@ Last brought up to date: 24 December 2026, after M3.4.
 ## 4. Playing
 
 - `play`, `pause`, `toggle`: `state` when it changes, then `position`, then `ok`. `play` when already playing is `ok` with nothing else. *(M1.5)*
-- `position` comes with every change while paused, and **at most ten times a second** while playing: `frame`, `seconds`, `tc` (null until timecode is built, M3.5), `rate` (0 paused, 1 playing). A host that wants every frame reads `frame` from `position`, not a count of events. *(M1.5; test `position_goes_out_at_most_ten_times_a_second_while_playing`)*
+- `position` comes with every change while paused, and **at most ten times a second** while playing: `frame`, `seconds`, `tc` (the frame's timecode as a string, `;` before the frames when drop-frame, or null when the clip has none), `rate` (0 paused, 1 playing). A host that wants every frame reads `frame` from `position`, not a count of events. *(M1.5; test `position_goes_out_at_most_ten_times_a_second_while_playing`)*
 - At the last frame: `position`, then `state` `ended`. `play` after the end starts again from frame 0. *(M1.5)*
 - The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
@@ -51,7 +51,8 @@ Last brought up to date: 24 December 2026, after M3.4.
 
 ## 4a. Seeking
 
-- `seek` with exactly one of `frame`, `seconds` or `tc` (`tc` answers `bad_command` until M3.5). Reply: `position`, then `ok`. Paused stays paused; playing goes on from there, picture and sound. After the end, a seek pauses at the frame. *(M3.1; transcript `seek_by_frame_and_seconds`)*
+- `seek` with exactly one of `frame`, `seconds` or `tc`. Reply: `position`, then `ok`. Paused stays paused; playing goes on from there, picture and sound. After the end, a seek pauses at the frame. *(M3.1; transcript `seek_by_frame_and_seconds`)*
+- `seek` by `tc` takes the clip's own timecode, written as `position` shows it (`;` on a drop-frame clip, `:` otherwise; the other mark is `bad_value`, as is a dropped label or a frame past the rate). A timecode before the clip's start is taken as the next day's (a clip across midnight); past the end, the last frame. A clip with no timecode answers `bad_value`. Timecode counts at the nominal rate (24 at 23.976, 30 at 29.97, 60 at 59.94) and wraps at 24 hours. *(M3.5; test `seek_by_timecode`; transcript `seek_by_timecode`)*
 - Past the last frame is the last frame; `seconds` is rounded to the nearest frame; a negative time or two targets at once is `bad_value` and nothing changes.
 - A seek decodes from the keyframe at or before the frame; on a Magvault proxy (a keyframe each second) that is under a second of decoding. The frame reaches the screen a little after `ok`, as on `open`.
 
@@ -105,7 +106,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5; `seek` by `tc` too. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

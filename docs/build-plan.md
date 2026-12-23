@@ -105,7 +105,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M3.1 ✓ | Seek by frame: to the keyframe at or before, decode forward to the target PTS; `seek` with `frame` and `seconds`; `open` with `frame` | Headless: seek to N shows the frame whose burnt-in number is N, at GOP 1, 25 and 250, and at every rate | M |
 | M3.2 ✓ | The frame cache, bounded by bytes, around the current position | Unit tests on its bounds; headless: a step back inside the cache decodes nothing | M |
 | M3.3 ✓ | `step` ±N; `←` `→`, `Shift+←` `Shift+→` (one second at the clip's rate, rounded); `k` held with `j` / `l` | Headless across GOP edges; clamped at frame 0 and the last frame | M |
-| M3.4 | Shuttle forward: `rate` 1, 2, 4, 8; `l`; `k`; frames skipped above 1×, never behind the clock; sound muted above 1× | Headless with `ManualClock`: frames shown rise and keep up with the clock | M |
+| M3.4 ✓ | Shuttle forward: `rate` 1, 2, 4, 8; `l`; `k`; frames skipped above 1×, never behind the clock; sound muted above 1× | Headless with `ManualClock`: frames shown rise and keep up with the clock | M |
 | M3.5 | Timecode: from the file's tag, else `start_tc`, else none; drop-frame at 29.97 and 59.94; `tc` in `position`; `seek` by `tc` | Unit tests at every boundary (coding rulebook §16); the fixture with a tag and the one without | M |
 | M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `Shift+O`; the `overlay` command; text drawn as chosen in S0.6 | On the stick: screenshots at the smallest size and full screen; a title with accented letters | L |
 | M3.7 | `loop` | Headless: the frame after the last is frame 0 | S |

@@ -42,6 +42,13 @@ pub struct Request {
     pub command: Command,
 }
 
+/// Every command's name, as the host writes it in `cmd`: a line with one of these and a
+/// field that will not do is `bad_value`, not `bad_command`.
+pub const COMMAND_NAMES: [&str; 14] = [
+    "open", "play", "pause", "toggle", "seek", "step", "rate", "loop", "audio", "overlay", "keys", "window", "close",
+    "quit",
+];
+
 /// A command from the host (PLAN §4).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]

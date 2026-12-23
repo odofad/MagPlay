@@ -62,10 +62,12 @@ pub struct Player {
     /// The start of play whose sound positions are stale: the one before a seek or a new
     /// play, until the sound thread has started again.
     stale_sound: Option<u64>,
-    /// The start of play the sound clock last gave.
+    /// The start of play the sound clock last gave, used or not.
     sound_start: Option<u64>,
     /// What is heard: kept from one `open` to the next (PLAN §11).
     sound: SoundChoice,
+    /// The shuttle rate while playing (`Pause` otherwise).
+    rate: Rate,
     clip: Option<Clip>,
     state: PlayState,
     frame: FrameNumber,
@@ -84,6 +86,7 @@ impl Player {
             stale_sound: None,
             sound_start: None,
             sound: SoundChoice::default(),
+            rate: Rate::Pause,
             clip: None,
             state: PlayState::Paused,
             frame: FrameNumber(0),
@@ -133,9 +136,10 @@ impl Player {
             Command::Toggle => self.play(),
             Command::Rate { value: Rate::Pause } => self.pause(),
             Command::Rate { value: Rate::Forward1 } => self.play(),
+            Command::Rate { value: rate @ (Rate::Forward2 | Rate::Forward4 | Rate::Forward8) } => self.shuttle(*rate),
             Command::Close => Ok(self.close()),
             Command::Quit => Ok(Vec::new()),
-            Command::Rate { .. } => Err(not_built("M3.4 and M4.1")),
+            Command::Rate { .. } => Err(not_built("M4.1")),
             Command::Seek(seek) => self.seek(seek),
             Command::Step { frames } => self.step(*frames),
             Command::Loop { .. } => Err(not_built("M3.7")),
@@ -176,13 +180,18 @@ impl Player {
         let (Some(clip), Some(anchor)) = (&self.clip, self.anchor) else { return Vec::new() };
         let now = self.clock.now();
         let timeline = clip.info.video.timeline;
-        let playhead = if self.sound.mute { None } else { self.sound_clock.as_ref().and_then(|c| c.playhead()) };
-        // A position from before a seek, or a play that has not restarted yet, is not followed.
-        let playhead = playhead.filter(|p| Some(p.start) != self.stale_sound);
+        // Whatever sound says is noted, so a start of play seen before is known as stale later.
+        let playhead = self.sound_clock.as_ref().and_then(|c| c.playhead());
+        if let Some(p) = &playhead {
+            self.sound_start = Some(p.start);
+        }
+        // Sound is the master only at 1×, unmuted (PLAN §3), and not from before a seek or
+        // a start of play that the sound thread has not caught up with.
+        let at_1x = self.rate == Rate::Forward1;
+        let playhead = playhead.filter(|p| at_1x && !self.sound.mute && Some(p.start) != self.stale_sound);
         let due = match playhead {
             Some(playhead) => {
                 self.master = Master::Sound;
-                self.sound_start = Some(playhead.start);
                 // Never back: if sound started a little late, the picture waits for it.
                 frame_at(timeline, FrameNumber(0), playhead.at).unwrap_or(self.frame).max(self.frame)
             }
@@ -193,7 +202,9 @@ impl Player {
                     self.anchor = Some(Anchor { frame: self.frame, at: now });
                 }
                 let anchor = self.anchor.unwrap_or(anchor);
-                frame_at(timeline, anchor.frame, now.saturating_sub(anchor.at)).unwrap_or(anchor.frame)
+                // Above 1× the clock runs faster: frames are skipped, never shown late.
+                let elapsed = now.saturating_sub(anchor.at) * u32::from(self.speed());
+                frame_at(timeline, anchor.frame, elapsed).unwrap_or(anchor.frame)
             }
         };
         let last = clip.last();
@@ -202,7 +213,9 @@ impl Player {
             self.anchor = None;
             self.master = Master::Monotonic;
             self.state = PlayState::Ended;
-            return vec![self.position(now), Event::State { state: PlayState::Ended }];
+            let position = self.position(now);
+            self.rate = Rate::Pause;
+            return vec![position, Event::State { state: PlayState::Ended }];
         }
         if due == self.frame {
             return Vec::new();
@@ -220,7 +233,7 @@ impl Player {
     fn position(&mut self, now: Duration) -> Event {
         self.last_position = Some(now);
         let seconds = self.clip.as_ref().map_or(0.0, |c| c.info.video.timeline.seconds_of(self.frame));
-        let rate = if self.state == PlayState::Playing { Rate::Forward1 } else { Rate::Pause };
+        let rate = if self.state == PlayState::Playing { self.rate } else { Rate::Pause };
         Event::Position(Position { frame: self.frame, seconds, tc: None, rate })
     }
 
@@ -245,19 +258,59 @@ impl Player {
         Ok(events)
     }
 
+    /// `play`, and `rate` 1: plays at 1× from here; already playing at 1× changes nothing.
     fn play(&mut self) -> Result<Vec<Event>, Error> {
-        let Some(clip) = &self.clip else { return Err(no_clip()) };
-        if self.state == PlayState::Playing {
+        if self.clip.is_none() {
+            return Err(no_clip());
+        }
+        if self.state == PlayState::Playing && self.rate == Rate::Forward1 {
             return Ok(Vec::new());
         }
-        if self.state == PlayState::Ended || self.frame >= clip.last() {
-            self.frame = FrameNumber(0);
+        self.shuttle(Rate::Forward1)
+    }
+
+    /// `rate` 1, 2, 4 or 8: plays forward at that speed, from here (after the end, from
+    /// frame 0); already playing, the new speed counts from the frame due now.
+    fn shuttle(&mut self, rate: Rate) -> Result<Vec<Event>, Error> {
+        let Some(clip) = &self.clip else { return Err(no_clip()) };
+        let mut events = Vec::new();
+        if self.state == PlayState::Playing {
+            // From the frame due now: the new speed counts from here.
+            events = self.tick();
+            events.retain(|e| !matches!(e, Event::Position(_)));
+            if self.state == PlayState::Ended {
+                return Ok(events);
+            }
+        } else {
+            if self.state == PlayState::Ended || self.frame >= clip.last() {
+                self.frame = FrameNumber(0);
+            }
+            self.state = PlayState::Playing;
+            events.push(Event::State { state: PlayState::Playing });
         }
         let now = self.clock.now();
         self.anchor = Some(Anchor { frame: self.frame, at: now });
-        self.state = PlayState::Playing;
+        self.master = Master::Monotonic;
+        self.rate = rate;
+        // Sound starts again from here (the loop restarts it); what it said before is stale.
         self.stale_sound = self.sound_start;
-        Ok(vec![Event::State { state: PlayState::Playing }, self.position(now)])
+        events.push(self.position(now));
+        Ok(events)
+    }
+
+    /// The shuttle rate while playing; `Pause` otherwise.
+    #[must_use]
+    pub fn rate(&self) -> Rate {
+        if self.state == PlayState::Playing {
+            self.rate
+        } else {
+            Rate::Pause
+        }
+    }
+
+    /// How many times faster than real time the picture moves.
+    fn speed(&self) -> u8 {
+        i8::from(self.rate).unsigned_abs().max(1)
     }
 
     /// `step`: pauses (if playing), then moves `frames` on (back for a negative count),
@@ -277,7 +330,7 @@ impl Player {
         Ok(events)
     }
 
-    /// `seek`: goes to a frame and shows it, paused or playing as before. The host's `tc`
+    /// `seek`: goes to a frame and shows it, paused or playing (at its rate) as before. The host's `tc`
     /// waits for timecode (M3.5).
     fn seek(&mut self, seek: &Seek) -> Result<Vec<Event>, Error> {
         let Some(clip) = &self.clip else { return Err(no_clip()) };
@@ -303,6 +356,7 @@ impl Player {
             self.stale_sound = self.sound_start;
         } else if self.state == PlayState::Ended {
             self.state = PlayState::Paused;
+            self.rate = Rate::Pause;
         }
         Ok(vec![self.position(now)])
     }
@@ -321,6 +375,7 @@ impl Player {
         self.anchor = None;
         self.master = Master::Monotonic;
         self.state = PlayState::Paused;
+        self.rate = Rate::Pause;
         events.retain(|e| !matches!(e, Event::Position(_)));
         events.push(Event::State { state: PlayState::Paused });
         events.push(self.position(self.clock.now()));

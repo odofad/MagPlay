@@ -10,7 +10,7 @@
 use crate::protocol::{self, Input, Writer};
 use magplay_core::clock::{Clock, MonotonicClock};
 use magplay_core::command::event::{Backend, Drawing, Event, Hello, PlayState};
-use magplay_core::command::{Command, Request, Window};
+use magplay_core::command::{Command, Rate, Request, Window};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
@@ -43,6 +43,8 @@ pub trait Screen {
     fn show_meters(&self, meters: Option<Arc<Meters>>);
     /// One second of the open clip's frames, rounded, for the window's keys; 0 with no clip.
     fn set_frames_in_a_second(&self, frames: u32);
+    /// The shuttle rate now, for the window's `j` `k` `l`.
+    fn set_rate(&self, rate: Rate);
 }
 
 /// No window: frames are dropped (the test switch, PLAN §5).
@@ -56,6 +58,7 @@ impl Screen for NoScreen {
     fn set_muted(&self, _muted: Muted) {}
     fn show_meters(&self, _meters: Option<Arc<Meters>>) {}
     fn set_frames_in_a_second(&self, _frames: u32) {}
+    fn set_rate(&self, _rate: Rate) {}
 }
 
 impl Screen for magplay_view::window::Handle {
@@ -76,6 +79,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_frames_in_a_second(&self, frames: u32) {
         magplay_view::window::Handle::set_frames_in_a_second(self, frames);
+    }
+    fn set_rate(&self, rate: Rate) {
+        magplay_view::window::Handle::set_rate(self, rate);
     }
 }
 
@@ -162,7 +168,15 @@ fn run_on(
     if let Some(engine) = &sound {
         player.set_sound_clock(Box::new(engine.clock()));
     }
-    let mut state = Loop { player, feed: None, screen, muted: Muted::Off, sound, choice: SoundChoice::default() };
+    let mut state = Loop {
+        player,
+        feed: None,
+        screen,
+        muted: Muted::Off,
+        sound,
+        choice: SoundChoice::default(),
+        rate: Rate::Pause,
+    };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
             Ok(input) => state.input(input),
@@ -195,6 +209,8 @@ struct Loop<'a> {
     sound: Option<SoundEngine>,
     /// What the sound thread was last told is heard.
     choice: SoundChoice,
+    /// The rate the window was last told.
+    rate: Rate,
 }
 
 impl Loop<'_> {
@@ -228,8 +244,9 @@ impl Loop<'_> {
         };
         match applied {
             Ok(mut events) => {
-                if matches!(request.command, Command::Seek(_)) && self.player.state() == PlayState::Playing {
-                    // Sound starts again from where the picture went.
+                let moved = matches!(request.command, Command::Seek(_) | Command::Play | Command::Rate { .. });
+                if moved && self.sound_wanted() {
+                    // Sound starts again from where the picture is, at 1×.
                     self.sound_from_the_frame_due();
                 }
                 events.extend(request.id.clone().map(|id| Event::Ok { id }));
@@ -268,34 +285,18 @@ impl Loop<'_> {
             self.choice = self.player.sound().clone();
             self.sound(Control::Choice(self.choice.clone()));
         }
+        let rate = self.player.rate();
+        if rate != self.rate {
+            self.screen.set_rate(rate);
+            if self.rate == Rate::Forward1 && self.player.state() == PlayState::Playing {
+                // Above 1× there is no sound.
+                self.sound(Control::Stop);
+            }
+            self.rate = rate;
+        }
         for event in events {
             match event {
-                Event::Opened(_) => {
-                    self.feed =
-                        self.player.path().zip(self.player.media()).map(|(path, info)| {
-                            (FrameFeed::decoding(path.to_path_buf(), info.clone()), info.video.colour)
-                        });
-                    if let Some((path, info)) = self.player.path().zip(self.player.media()) {
-                        let open = Control::Open {
-                            path: path.to_path_buf(),
-                            info: Box::new(info.clone()),
-                            choice: self.choice.clone(),
-                        };
-                        self.sound(open);
-                    }
-                    if self.player.state() == PlayState::Playing {
-                        self.sound_from_the_frame_due();
-                    }
-                    if let Some(info) = self.player.media() {
-                        let rate = info.video.timeline.rate();
-                        // One second of frames, rounded: 24 at 23.976, 30 at 29.97.
-                        let second = (u64::from(rate.num()) + u64::from(rate.den()) / 2) / u64::from(rate.den());
-                        self.screen.set_frames_in_a_second(u32::try_from(second).unwrap_or(u32::MAX));
-                    }
-                    let has_audio = self.player.media().is_some_and(|info| !info.audio.is_empty());
-                    self.screen.show_meters(self.sound.as_ref().filter(|_| has_audio).map(SoundEngine::meters));
-                }
-                Event::State { state: PlayState::Playing } => self.sound_from_the_frame_due(),
+                Event::Opened(_) => self.opened(),
                 Event::State { state: PlayState::Paused | PlayState::Ended } => self.sound(Control::Stop),
                 Event::Closed => {
                     self.feed = None;
@@ -314,11 +315,34 @@ impl Loop<'_> {
         }
     }
 
+    /// A clip opened: the feed, the sound thread, and what the window needs to know.
+    fn opened(&mut self) {
+        let Some((path, info)) = self.player.path().zip(self.player.media()) else { return };
+        self.feed = Some((FrameFeed::decoding(path.to_path_buf(), info.clone()), info.video.colour));
+        let open =
+            Control::Open { path: path.to_path_buf(), info: Box::new(info.clone()), choice: self.choice.clone() };
+        self.sound(open);
+        if self.sound_wanted() {
+            self.sound_from_the_frame_due();
+        }
+        let rate = info.video.timeline.rate();
+        // One second of frames, rounded: 24 at 23.976, 30 at 29.97.
+        let second = (u64::from(rate.num()) + u64::from(rate.den()) / 2) / u64::from(rate.den());
+        self.screen.set_frames_in_a_second(u32::try_from(second).unwrap_or(u32::MAX));
+        let has_audio = !info.audio.is_empty();
+        self.screen.show_meters(self.sound.as_ref().filter(|_| has_audio).map(SoundEngine::meters));
+    }
+
     /// Tells the sound thread, if there is one.
     fn sound(&self, control: Control) {
         if let Some(engine) = &self.sound {
             engine.send(control);
         }
+    }
+
+    /// Whether sound plays now: playing at 1× (above it the picture runs alone, PLAN §3).
+    fn sound_wanted(&self) -> bool {
+        self.player.state() == PlayState::Playing && self.player.rate() == Rate::Forward1
     }
 
     /// Sound from where the picture is.

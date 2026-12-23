@@ -109,3 +109,23 @@ fn a_read_that_fails_is_an_error_not_the_host_closing() {
     assert!(matches!(read_line(&mut reader), Ok(Input::Line(_))));
     assert!(read_line(&mut reader).is_err());
 }
+
+#[test]
+fn a_known_command_with_a_bad_field_is_bad_value() {
+    let (code, id) = code_and_id(br#"{"cmd":"rate","value":3,"id":7}"#);
+    assert_eq!(code, ErrorCode::BadValue);
+    assert_eq!(id, Some(Id::Number(7)));
+    assert_eq!(code_and_id(br#"{"cmd":"step","frames":"two"}"#).0, ErrorCode::BadValue);
+    assert_eq!(code_and_id(br#"{"cmd":"open"}"#).0, ErrorCode::BadValue, "a field missing");
+}
+
+#[test]
+fn every_command_name_is_known() {
+    // The list and the enum must agree: each name deserializes, at least to a field error.
+    for name in COMMAND_NAMES {
+        let line = format!(r#"{{"cmd":"{name}"}}"#);
+        if let Err((_, e)) = parse(line.as_bytes()) {
+            assert_eq!(e.code(), ErrorCode::BadValue, "{name}: known, so only its fields can be wrong");
+        }
+    }
+}

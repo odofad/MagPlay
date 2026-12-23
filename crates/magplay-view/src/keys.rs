@@ -5,7 +5,7 @@
 //! window is told of (full screen, mute). Keys MagPlay does not handle go to the host in M4.2.
 
 use crate::window::FullScreen;
-use magplay_core::command::{Audio, Command, Window};
+use magplay_core::command::{Audio, Command, Rate, Window};
 use magplay_core::sound::Muted;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
@@ -20,6 +20,8 @@ pub struct Now {
     pub k_held: Held,
     /// One second of the open clip's frames, rounded (24 at 23.976, 30 at 29.97); 0 with no clip.
     pub frames_in_a_second: u32,
+    /// The shuttle rate now.
+    pub rate: Rate,
 }
 
 /// Whether a key is held down.
@@ -49,6 +51,9 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
         // Resolve-style: with k held, l and j step one frame.
         Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "l" => step(1),
         Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "j" => step(-1),
+        Key::Character(c) if plain && c.as_str() == "k" => Some(Command::Rate { value: Rate::Pause }),
+        // l: forward, and each further press doubles, to 8×.
+        Key::Character(c) if plain && c.as_str() == "l" => Some(Command::Rate { value: faster_forward(now.rate) }),
         Key::Character(c) if plain && c.as_str() == "f" => Some(set_fullscreen(now.fullscreen == FullScreen::Off)),
         // Only while full screen: otherwise Esc is the host's (D8: back).
         Key::Named(NamedKey::Escape) if plain && now.fullscreen == FullScreen::On => Some(set_fullscreen(false)),
@@ -58,11 +63,27 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
     }
 }
 
+/// The rate after `l`: 1× from pause or reverse; otherwise twice the rate, to 8×.
+fn faster_forward(now: Rate) -> Rate {
+    match now {
+        Rate::Forward1 => Rate::Forward2,
+        Rate::Forward2 => Rate::Forward4,
+        Rate::Forward4 | Rate::Forward8 => Rate::Forward8,
+        Rate::Pause | Rate::Back1 | Rate::Back2 => Rate::Forward1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const NOW: Now = Now { fullscreen: FullScreen::Off, muted: Muted::Off, k_held: Held::No, frames_in_a_second: 25 };
+    const NOW: Now = Now {
+        fullscreen: FullScreen::Off,
+        muted: Muted::Off,
+        k_held: Held::No,
+        frames_in_a_second: 25,
+        rate: Rate::Pause,
+    };
 
     fn press(key: Key, fullscreen: FullScreen) -> Option<Command> {
         command(&key, ModifiersState::empty(), Now { fullscreen, ..NOW })
@@ -132,8 +153,22 @@ mod tests {
             command(&Key::Character("j".into()), ModifiersState::empty(), held),
             Some(Command::Step { frames: -1 })
         );
-        // Without k they are shuttle keys (M3.4, M4.1): not these.
-        assert_eq!(press(Key::Character("l".into()), FullScreen::Off), None);
+    }
+
+    #[test]
+    fn l_plays_forward_and_doubles_to_8x_and_k_pauses() {
+        let at = |rate| Now { rate, ..NOW };
+        let rate = |value| Some(Command::Rate { value });
+        let l = Key::Character("l".into());
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Pause)), rate(Rate::Forward1));
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Forward1)), rate(Rate::Forward2));
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Forward2)), rate(Rate::Forward4));
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Forward4)), rate(Rate::Forward8));
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Forward8)), rate(Rate::Forward8), "stays at 8");
+        assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Back2)), rate(Rate::Forward1), "from reverse: 1");
+        assert_eq!(press(Key::Character("k".into()), FullScreen::Off), rate(Rate::Pause));
+        // j is reverse (M4.1): not yet.
+        assert_eq!(press(Key::Character("j".into()), FullScreen::Off), None);
     }
 
     #[test]

@@ -1,0 +1,8 @@
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","id":1}
+{"cmd":"rate","value":4,"id":2}
+{"cmd":"rate","value":8,"id":3}
+{"cmd":"rate","value":1,"id":4}
+{"cmd":"rate","value":0,"id":5}
+{"cmd":"rate","value":3,"id":6}
+{"cmd":"rate","value":-1,"id":7}
+{"cmd":"quit","id":8}

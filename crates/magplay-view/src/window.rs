@@ -11,7 +11,7 @@ use crate::keys::Held;
 use crate::meters::MeterDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
-use magplay_core::command::Command;
+use magplay_core::command::{Command, Rate};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
@@ -94,6 +94,11 @@ impl Handle {
         self.send(Request::FramesInASecond(frames));
     }
 
+    /// Tells the window the shuttle rate now, for `l`.
+    pub fn set_rate(&self, rate: Rate) {
+        self.send(Request::Rate(rate));
+    }
+
     /// Tells the window whether sound is muted, for `Shift+M`.
     pub fn set_muted(&self, muted: Muted) {
         self.send(Request::Muted(muted));
@@ -128,6 +133,7 @@ enum Request {
     Muted(Muted),
     Meters(Option<Arc<Meters>>),
     FramesInASecond(u32),
+    Rate(Rate),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
@@ -162,6 +168,7 @@ pub fn run(
         muted: Muted::Off,
         k_held: Held::No,
         frames_in_a_second: 0,
+        rate: Rate::Pause,
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
@@ -177,6 +184,7 @@ struct App {
     muted: Muted,
     k_held: Held,
     frames_in_a_second: u32,
+    rate: Rate,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -213,6 +221,7 @@ impl ApplicationHandler<Request> for App {
             }
             Request::Muted(muted) => self.muted = muted,
             Request::FramesInASecond(frames) => self.frames_in_a_second = frames,
+            Request::Rate(rate) => self.rate = rate,
             Request::Meters(meters) => {
                 if let Some(gpu) = self.gpu.as_mut() {
                     gpu.meters.follow(meters);
@@ -249,6 +258,7 @@ impl ApplicationHandler<Request> for App {
                         muted: self.muted,
                         k_held: self.k_held,
                         frames_in_a_second: self.frames_in_a_second,
+                        rate: self.rate,
                     };
                     if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
                         magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);

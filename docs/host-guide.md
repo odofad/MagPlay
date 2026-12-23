@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.3.
+Last brought up to date: 24 December 2026, after M3.4.
 
 ## 1. Starting MagPlay
 
@@ -16,7 +16,7 @@ Last brought up to date: 24 December 2026, after M3.3.
 ## 2. The conversation
 
 - One JSON object a line, UTF-8, newline-ended. The last line may lack its newline. A line is at most 64 KiB; a longer one is refused whole with `bad_command` (`id` null) and reading goes on. *(M1.6; tests `a_line_over_the_limit_is_dropped_whole_and_reading_goes_on`)*
-- A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read, `id` null otherwise. MagPlay never exits over a bad line. *(M1.6; transcript `lines_that_are_not_commands`)*
+- A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read, `id` null otherwise. A known command with a field that will not do (`rate` 3, `step` with text, `open` with no `path`) gets `bad_value`. MagPlay never exits over a bad line. *(M1.6, M3.4; transcripts `lines_that_are_not_commands`, `shuttle_forward`)*
 - Unknown fields are ignored, so a newer host may send fields an older MagPlay does not know. A host should ignore event fields it does not know, for the same reason the other way. *(M0.9)*
 - `id` is a number or a string, echoed as sent. A command without `id` gets no `ok`; its errors still come, with `id` null.
 - **Order of replies:** the events a command causes come first, then its `ok`. A command that fails gives only its `error`, and changes nothing. Example: `open` → `opened`, `state`, `position`, `ok`. *(M1.6; test `a_commands_events_come_before_its_ok`)*
@@ -41,6 +41,13 @@ Last brought up to date: 24 December 2026, after M3.3.
 - The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
 - Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
+
+## 4c. Shuttle
+
+- `rate` 1, 2, 4 or 8 plays forward at that speed from where the picture is (after the end, from frame 0); 0 pauses; 1 is `play`. Reply: `state` `playing` if it was not, then `position`, whose `rate` names the speed, then `ok`. Already playing, a new rate counts from the frame due now with no `state` event. *(M3.4; transcript `shuttle_forward`)*
+- Above 1× frames are skipped so the picture keeps up with the clock, and there is no sound; back at 1×, sound starts again from the picture. At the end, `position` says `rate` 0, then `state` `ended`.
+- Reverse (−1, −2) is M4.1: `bad_command` until then.
+- The window's `l` plays forward and each further press doubles the speed to 8×; `k` pauses (and held, makes `j` / `l` step). *(M3.4)*
 
 ## 4a. Seeking
 
@@ -80,7 +87,7 @@ Last brought up to date: 24 December 2026, after M3.3.
 
 ## 8. Keys
 
-`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute), `←` `→` and `Shift+←` `Shift+→` (step), `k` held with `j` / `l` (step). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
+`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute), `←` `→` and `Shift+←` `Shift+→` (step), `k` held with `j` / `l` (step), `k` (pause), `l` (forward, faster each press). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
 
 ## 9. Ending
 
@@ -98,7 +105,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `rate` other than 0 and 1 (M3.4, M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5; `seek` by `tc` too. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

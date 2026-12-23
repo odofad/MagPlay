@@ -103,6 +103,9 @@ impl Screen for Noted {
     fn set_frames_in_a_second(&self, frames: u32) {
         self.0.lock().expect("lock").push(format!("second {frames}"));
     }
+    fn set_rate(&self, rate: Rate) {
+        self.0.lock().expect("lock").push(format!("rate {rate:?}"));
+    }
 }
 
 #[test]
@@ -112,8 +115,15 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state =
-        Loop { player, feed: None, screen: &screen, muted: Muted::Off, sound: None, choice: SoundChoice::default() };
+    let mut state = Loop {
+        player,
+        feed: None,
+        screen: &screen,
+        muted: Muted::Off,
+        sound: None,
+        choice: SoundChoice::default(),
+        rate: Rate::Pause,
+    };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // The decode thread brings frame 3 soon; nothing else moves, so it is shown once.
@@ -169,8 +179,15 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state =
-        Loop { player, feed: None, screen: &screen, muted: Muted::Off, sound: None, choice: SoundChoice::default() };
+    let mut state = Loop {
+        player,
+        feed: None,
+        screen: &screen,
+        muted: Muted::Off,
+        sound: None,
+        choice: SoundChoice::default(),
+        rate: Rate::Pause,
+    };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // In place of the decode thread: a source that cannot start.
@@ -268,6 +285,7 @@ fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
         muted: Muted::Off,
         sound: Some(engine),
         choice: SoundChoice::default(),
+        rate: Rate::Pause,
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -286,4 +304,46 @@ fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
         std::thread::yield_now();
     }
     assert!(!playing(&state), "paused: no sound plays");
+}
+
+#[test]
+fn above_1x_sound_stops_and_the_window_hears_the_rate() {
+    use magplay_core::sound::engine::SoundEngine;
+    use magplay_core::sound::NullAudioSink;
+    let (producer, consumer) = SoundEngine::ring_for(48_000);
+    let sink = NullAudioSink::new(consumer, 48_000);
+    let engine = SoundEngine::spawn(Box::new(sink.clone()), producer).expect("the sound thread");
+    let manifest = magplay_core::fixture::Manifest::load();
+    let path = manifest.path_of(manifest.clip("ch8.mp4"));
+    let open = format!(r#"{{"cmd":"open","path":{},"play":true}}"#, serde_json::to_string(&path).expect("path"));
+    let screen = Noted::default();
+    let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
+    let mut state = Loop {
+        player,
+        feed: None,
+        screen: &screen,
+        muted: Muted::Off,
+        sound: Some(engine),
+        choice: SoundChoice::default(),
+        rate: Rate::Pause,
+    };
+    let playing = |state: &Loop<'_>| state.sound.as_ref().and_then(SoundEngine::playhead).is_some();
+    let wait_until = |state: &Loop<'_>, want: bool| {
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        while playing(state) != want && std::time::Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert_eq!(playing(state), want);
+    };
+    let (events, _) = state.input(Input::Line(open.into_bytes()));
+    state.follow(&events);
+    wait_until(&state, true);
+    let (events, _) = state.input(Input::Line(br#"{"cmd":"rate","value":4}"#.to_vec()));
+    state.follow(&events);
+    wait_until(&state, false);
+    let (events, _) = state.input(Input::Line(br#"{"cmd":"rate","value":1}"#.to_vec()));
+    state.follow(&events);
+    wait_until(&state, true);
+    let told: Vec<String> = screen.0.lock().expect("lock").iter().filter(|n| n.starts_with("rate ")).cloned().collect();
+    assert_eq!(told, ["rate Forward1", "rate Forward4", "rate Forward1"]);
 }

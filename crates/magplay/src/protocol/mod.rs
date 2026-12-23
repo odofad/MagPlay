@@ -6,7 +6,7 @@
 //! a `bad_command` error, with the line's `id` when one can be read, and reading goes on.
 
 use magplay_core::command::event::Event;
-use magplay_core::command::{Command, Id, Request};
+use magplay_core::command::{Command, Id, Request, COMMAND_NAMES};
 use magplay_core::error::{Error, ErrorCode};
 use serde::Deserialize;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -76,10 +76,11 @@ fn read_line(reader: &mut impl BufRead) -> std::io::Result<Input> {
     Ok(Input::TooLong)
 }
 
-/// A line's `id` alone, for answering a line that is not a command.
+/// A line's `id` and `cmd` alone, for answering a line that is not a command.
 #[derive(Deserialize)]
-struct OnlyId {
+struct Heading {
     id: Option<Id>,
+    cmd: Option<String>,
 }
 
 /// The request in a line, or the `bad_command` error for it, with the line's `id` if found.
@@ -92,8 +93,17 @@ pub fn parse(line: &[u8]) -> Result<Request, (Option<Id>, Error)> {
     let text = std::str::from_utf8(line).map_err(|_| bad(None, "the line is not UTF-8".into()))?;
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|e| bad(None, format!("the line is not JSON: {e}")))?;
-    let id = OnlyId::deserialize(&value).ok().and_then(|o| o.id);
-    Request::deserialize(&value).map_err(|e| bad(id, format!("not a command: {e}")))
+    let heading = Heading::deserialize(&value).ok();
+    let id = heading.as_ref().and_then(|h| h.id.clone());
+    let known = heading.as_ref().and_then(|h| h.cmd.as_deref()).is_some_and(|c| COMMAND_NAMES.contains(&c));
+    Request::deserialize(&value).map_err(|e| {
+        // A known command with a field that will not do is a bad value, not a bad command.
+        if known {
+            (id, Error::new(ErrorCode::BadValue, format!("{e}")))
+        } else {
+            bad(id, format!("not a command: {e}"))
+        }
+    })
 }
 
 /// Writes events to standard output (or another writer, in tests), a line each, flushed.

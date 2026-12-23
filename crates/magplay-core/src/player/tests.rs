@@ -139,7 +139,7 @@ fn errors_change_nothing() {
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
     assert_eq!(p.apply(&Command::Loop { on: true }).expect_err("not built").code(), ErrorCode::BadCommand);
-    assert_eq!(p.apply(&Command::Rate { value: Rate::Forward2 }).expect_err("not built").code(), ErrorCode::BadCommand);
+    assert_eq!(p.apply(&Command::Rate { value: Rate::Back2 }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
 
@@ -341,4 +341,82 @@ fn step_pauses_first_moves_by_frames_and_stops_at_both_ends() {
     assert_eq!(p.state(), PlayState::Paused);
     mono.advance(Duration::from_secs(1));
     assert!(p.tick().is_empty(), "paused stays");
+}
+
+fn rate(value: Rate) -> Command {
+    Command::Rate { value }
+}
+
+#[test]
+fn shuttle_forward_skips_frames_and_never_falls_behind_the_clock() {
+    use crate::clock::ManualSoundClock;
+    let (mut p, mono) = player();
+    let sound = ManualSoundClock::new();
+    p.set_sound_clock(Box::new(sound.clone()));
+    p.apply(&open("50-g50.mp4", None, None)).expect("opens");
+    // From pause: 4× starts playing.
+    let events = p.apply(&rate(Rate::Forward4)).expect("4x");
+    assert_eq!(kinds(&events), ["playing", "position"]);
+    assert_eq!(p.rate(), Rate::Forward4);
+    let mut shown = vec![0];
+    for _ in 0..25 {
+        // A refresh every 20 ms: at 4× that is 4 frames of 50 fps each time.
+        mono.advance(Duration::from_millis(20));
+        p.tick();
+        shown.push(p.frame().expect("open").0);
+    }
+    assert_eq!(shown, (0..=100).step_by(4).collect::<Vec<_>>(), "4 frames a refresh, in order");
+    // Sound says otherwise: ignored above 1×.
+    sound.restart();
+    sound.set(Some(Duration::from_secs(1)));
+    mono.advance(Duration::from_millis(20));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(104)), "the monotonic clock at 4×, not sound");
+    // 8× from here: 8 frames a refresh, from 104.
+    let events = p.apply(&rate(Rate::Forward8)).expect("8x");
+    assert_eq!(kinds(&events), ["position"], "already playing: no state change");
+    mono.advance(Duration::from_millis(20));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(112)));
+    // Back to 1×: play goes on from here at the clock's pace.
+    p.apply(&rate(Rate::Forward1)).expect("1x");
+    assert_eq!(p.rate(), Rate::Forward1);
+    mono.advance(Duration::from_millis(20));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(113)));
+    // Rate 0 pauses; 2 again from pause.
+    let events = p.apply(&rate(Rate::Pause)).expect("pause");
+    assert_eq!(kinds(&events), ["paused", "position"]);
+    assert_eq!(p.rate(), Rate::Pause);
+    p.apply(&rate(Rate::Forward2)).expect("2x");
+    mono.advance(Duration::from_millis(100));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(123)));
+    // 8× reaches the end; after it, 2× starts from 0.
+    p.apply(&rate(Rate::Forward8)).expect("8x");
+    mono.advance(Duration::from_secs(60));
+    let events = p.tick();
+    assert_eq!(kinds(&events), ["position", "ended"]);
+    assert_eq!(p.rate(), Rate::Pause);
+    let events = p.apply(&rate(Rate::Forward2)).expect("2x");
+    assert_eq!(frames_in(&events), [0]);
+}
+
+#[test]
+fn position_names_the_rate() {
+    let (mut p, mono) = player();
+    p.apply(&open("25-g25.mp4", None, None)).expect("opens");
+    let events = p.apply(&rate(Rate::Forward8)).expect("8x");
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.rate, Rate::Forward8);
+    mono.advance(Duration::from_millis(400));
+    let events = p.tick();
+    let Some(Event::Position(position)) = events.last() else { panic!("a position") };
+    assert_eq!(position.rate, Rate::Forward8);
+    assert_eq!(position.frame, FrameNumber(80), "8 times 10 frames");
+    mono.advance(Duration::from_secs(1));
+    let events = p.tick();
+    let Some(Event::Position(position)) = events.first() else { panic!("a position") };
+    assert_eq!(position.frame, FrameNumber(149), "the last frame, then ended");
+    assert_eq!(position.rate, Rate::Pause, "at the end nothing moves");
 }

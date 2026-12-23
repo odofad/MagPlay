@@ -1,0 +1,18 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "opened", "path": "@FIXTURES@/broken-cut.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": "10:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 85, "seconds": 3.4, "tc": "10:00:03:10", "rate": 0}
+{"event": "ok", "id": 1}
+{"event": "position", "frame": 90, "seconds": 3.6, "tc": "10:00:03:15", "rate": 0}
+{"event": "ok", "id": 2}
+{"event": "error", "id": null, "code": "decode_failed", "message": "<message>", "path": "@FIXTURES@/broken-cut.mp4", "frame": 90}
+{"event": "position", "frame": 91, "seconds": 3.64, "tc": "10:00:03:16", "rate": 0}
+{"event": "ok", "id": 3}
+{"event": "ok", "id": 4}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  INFO   player    opened @FIXTURES@/broken-cut.mp4 (150 frames at 25/1)
+<time>  WARN   player    decoding stopped: the file ends at frame 89, before its last frame (149)
+<time>  INFO   main      magplay ended: the host sent quit

@@ -137,6 +137,8 @@ Key names (decided 18 December 2026 with Magvault, its Q8; they map one-to-one o
 
 Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits), `no_display` (no Wayland session to open a window in: exits).
 
+Exit codes (stable; written in at M4.5, 24 December 2026): **0** after `quit`, or when the host closes its side (standard input, or it stops reading standard output); **1** when MagPlay cannot start (`no_display`, `no_gpu`, a thread that will not start), said as one `error` with `id` null before it exits, with no `hello`; **2** for a switch it does not know, said in the log alone. Nothing else exits MagPlay: a bad line, a bad clip or a decode failure is an `error` and it carries on.
+
 ## 5. Testing
 
 Follow `docs/testing-guidelines.md` (Magvault's testing guidelines, adapted to a player).

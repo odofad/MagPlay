@@ -83,6 +83,7 @@ The contract layer is MagPlay's version of Magvault's behaviour recording.
 
 - A transcript in `tests/contract/` is the lines a host sends, and the reference copy is the lines MagPlay must answer, the log lines it must write and its exit code.
 - Fields that vary by machine (`version`, `backend`) are marked in the reference and checked for shape, not value.
+- A line `# wait: NAME` in a transcript holds the lines after it until MagPlay has written the event NAME, or an error with that code: for what MagPlay says on its own and in its own time, such as `decode_failed`. What it waits for is deterministic by construction (a step onto a frame the file lacks), never a count of `position` events while playing.
 - Every command, event, field and error code in PLAN §4 is in at least one transcript. Adding to the protocol adds to the transcripts in the same commit.
 - Reference copies change only through the contract script's `--update` switch, never by hand, and the commit names the behaviour change (as Magvault's golden files).
 - Old transcripts are never edited to fit new behaviour within `magplay/1`: the protocol only adds (coding rulebook §15). If an old transcript fails, the change broke the contract.

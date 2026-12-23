@@ -1,0 +1,5 @@
+{"cmd":"open","path":"@FIXTURES@/broken-cut.mp4","frame":85,"id":1}
+{"cmd":"step","frames":5,"id":2}
+# wait: decode_failed
+{"cmd":"step","frames":1,"id":3}
+{"cmd":"quit","id":4}

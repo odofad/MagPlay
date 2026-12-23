@@ -125,7 +125,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M4.2 ✓ | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on the stick: Magvault's Logging keys reach the host | M |
 | M4.3 ✓ | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on the stick). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on the stick | M |
 | M4.4 ✓ | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename. Only a size the person chose is kept: under a tiling compositor the window's size is the compositor's, and is not saved (S0) | Round-trip test; a broken file gives defaults and a warning | S |
-| M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
+| M4.5 ✓ | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
 | M4.6 | Headless mode (no window, and no sound device: `--headless` never sends `no_device`, so a host's transcript is the same on every machine; decided at M2.5) for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
 | M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
 

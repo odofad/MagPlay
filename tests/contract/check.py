@@ -3,7 +3,9 @@
 
 A transcript `NAME.in` is the lines a host sends, one a line; `@FIXTURES@` stands for the
 fixtures' folder. MagPlay runs with `--headless`, the test switch; a first line
-`# args: ...` gives other switches in its place. The reference copy `NAME.ref`
+`# args: ...` gives other switches in its place. A line `# wait: NAME` holds the lines after
+it until MagPlay has written an event named NAME, or an error with that code (for what
+MagPlay says on its own, such as `decode_failed`). The reference copy `NAME.ref`
 holds MagPlay's exit code, the lines it writes to standard output and the lines it writes
 to its log, with what varies by machine or by wording marked:
 
@@ -26,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 TIMEOUT_S = 20
+WAIT_S = 10
 LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  ")
 LOG_VERSION = re.compile(r"\bmagplay \S+ started$")
 
@@ -47,23 +50,67 @@ def mark_event(line: str, fixtures: str) -> str:
     return json.dumps(event, ensure_ascii=False).replace(fixtures, "@FIXTURES@")
 
 
+def waited_for(line: str, name: str) -> bool:
+    """Whether `line` is the event, or the error code, a `# wait:` line names."""
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(event, dict) and name in (event.get("event"), event.get("code"))
+
+
+def drive(process: subprocess.Popen, lines: list, fixtures: str) -> list:
+    """Sends the lines, holding at each `# wait:` until the event comes; the stdout lines."""
+    import selectors
+    import time
+    out = []
+    selector = selectors.DefaultSelector()
+    selector.register(process.stdout, selectors.EVENT_READ)
+
+    def read_until(wanted, deadline):
+        while time.monotonic() < deadline:
+            if not selector.select(timeout=max(0.0, deadline - time.monotonic())):
+                break
+            line = process.stdout.readline()
+            if not line:
+                break
+            text = line.decode(errors="replace").rstrip("\n")
+            out.append(text)
+            if wanted is not None and waited_for(text, wanted):
+                return
+        if wanted is not None:
+            out.append(f"WAITED {WAIT_S} S FOR {wanted}: NOT SEEN")
+
+    for line in lines:
+        if line.startswith("# wait:"):
+            read_until(line[len("# wait:"):].strip(), time.monotonic() + WAIT_S)
+            continue
+        process.stdin.write((line.replace("@FIXTURES@", fixtures) + "\n").encode())
+        process.stdin.flush()
+    process.stdin.close()
+    read_until(None, time.monotonic() + TIMEOUT_S)
+    return out
+
+
 def run_one(binary: str, fixtures: str, transcript: Path) -> str:
     lines = transcript.read_text().splitlines()
     args = ["--headless"]
     if lines and lines[0].startswith("# args:"):
         args = lines.pop(0)[len("# args:"):].split()
-    stdin = "".join(line.replace("@FIXTURES@", fixtures) + "\n" for line in lines)
     with tempfile.TemporaryDirectory() as state:
         # No HOME, so the log goes to XDG_STATE_HOME; no Wayland session, so a transcript
         # without --headless meets no_display wherever it runs.
         env = {k: v for k, v in os.environ.items() if k not in ("HOME", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR")}
         env["XDG_STATE_HOME"] = state
+        # Unbuffered, so a line is read as soon as MagPlay writes it and none waits behind it.
+        process = subprocess.Popen([binary, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, env=env, bufsize=0)
         try:
-            done = subprocess.run([binary, *args], input=stdin.encode(), capture_output=True,
-                                  env=env, timeout=TIMEOUT_S, check=False)
-            exit_line = f"# exit {done.returncode}"
-            stdout = done.stdout.decode(errors="replace").splitlines()
-        except subprocess.TimeoutExpired:
+            stdout = drive(process, lines, fixtures)
+            exit_line = f"# exit {process.wait(timeout=TIMEOUT_S)}"
+        except (subprocess.TimeoutExpired, BrokenPipeError):
+            process.kill()
+            process.wait()
             exit_line, stdout = f"# exit: over {TIMEOUT_S} s, hung", []
         logs = sorted(Path(state).glob("magplay/logs/*"))
         log = [LOG_VERSION.sub("magplay <version> started", LOG_TIME.sub("<time>  ", l))

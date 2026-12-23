@@ -101,6 +101,10 @@ for backend in vulkan gl; do
     python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt "$clip" || fails=$((fails + 1))
   done
 done
+# No adapter MagPlay can use (WGPU_BACKEND names one that is not here): no hello, one error
+# with the code no_gpu, exit 1 (M4.5).
+WGPU_BACKEND=dx12 timeout 30 target/debug/magplay --debug </dev/null >"$work/out-nogpu" 2>"$work/err-nogpu" && status=0 || status=$?
+check "no_gpu: with no usable adapter MagPlay says so and exits 1" "[ $status -eq 1 ] && [ \"\$(wc -l <'$work/out-nogpu')\" -eq 1 ] && grep -q '\"code\":\"no_gpu\"' '$work/out-nogpu'"
 # Tiled so far: the compositor's sizes are not remembered (M4.4).
 state="$work/state/magplay/state.txt"
 check "state: no size remembered from tiled windows" "[ ! -e '$state' ]"

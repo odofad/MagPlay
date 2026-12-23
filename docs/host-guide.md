@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M4.4.
+Last brought up to date: 24 December 2026, after M4.5.
 
 ## 1. Starting MagPlay
 
@@ -101,7 +101,7 @@ Last brought up to date: 24 December 2026, after M4.4.
 
 - `quit`: `ok`, then exit 0. Lines after `quit` are not read.
 - The host closing MagPlay's standard input: MagPlay exits 0 after the current command. A host that dies takes MagPlay with it.
-- Exit 1: MagPlay could not start (`no_display`, `no_gpu`, a thread that would not start). Exit 2: an unknown switch. *(M1.6, M1.7)*
+- Exit 1: MagPlay could not start (`no_display`, `no_gpu`, a thread that would not start). Exit 2: an unknown switch. Nothing else exits MagPlay: a bad line, a bad clip or a decode failure is an `error` and it carries on. Every error code of PLAN §4 is in a transcript (`open_errors`, `lines_that_are_not_commands`, `decode_failed_during_playback`, `no_wayland_session`) or in `tests/view/sway.sh` (`no_gpu`), except `no_device`, which needs a machine with no sound device. *(M1.6, M1.7, M4.5)*
 
 ## 10. The log
 

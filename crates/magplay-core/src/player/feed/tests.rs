@@ -180,3 +180,47 @@ fn a_decode_thread_that_ends_without_a_word_is_a_failure() {
     let mut source = receiver;
     assert!(matches!(source.poll(), Polled::Failed(_)));
 }
+
+#[test]
+fn a_file_that_ends_before_its_last_frame_is_said_in_a_persons_words() {
+    let manifest = Manifest::load();
+    let clip = manifest.clip("broken-cut.mp4");
+    let path = manifest.path_of(clip);
+    let info = media::probe(&path).expect("probe");
+    let expected = info.video.frames;
+    let mut feed = FrameFeed::decoding(path, info);
+    // Ask past the end, with time for the decode thread; the last good frame comes.
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let mut last = None;
+    while last.is_none() && std::time::Instant::now() < deadline {
+        last = feed.take_due(FrameNumber(expected + 10)).map(|f| f.number().0);
+        std::thread::yield_now();
+    }
+    let last = last.expect("the last good frame");
+    assert!(last + 1 < expected, "the clip is cut: {last} of {expected}");
+    let e = feed.take_failure().expect("the cut is a failure");
+    assert_eq!(e.code(), crate::error::ErrorCode::DecodeFailed);
+    assert_eq!(e.message(), format!("the file ends at frame {last}, before its last frame ({})", expected - 1));
+    assert!(feed.take_failure().is_none(), "once");
+    assert!(feed.take_due(FrameNumber(expected + 11)).is_none());
+    assert!(feed.take_failure().is_none(), "the closed decode channel is not a second failure");
+}
+
+#[test]
+fn a_whole_clip_ending_is_no_failure() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g1.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let expected = info.video.frames;
+    let mut feed = FrameFeed::decoding(path, info);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let mut last = None;
+    while last.is_none() && std::time::Instant::now() < deadline {
+        last = feed.take_due(FrameNumber(expected + 10)).map(|f| f.number().0);
+        std::thread::yield_now();
+    }
+    assert_eq!(last, Some(expected - 1));
+    assert!(feed.take_failure().is_none());
+    assert!(feed.take_due(FrameNumber(expected + 11)).is_none());
+    assert!(feed.take_failure().is_none());
+}

@@ -92,19 +92,38 @@ pub struct FrameFeed {
     shown: Option<FrameNumber>,
     /// A failure not yet passed on to the host.
     failure: Option<Error>,
+    /// How many frames the clip says it has, when known: a stream that ends before its last
+    /// frame is a failure to say.
+    expected: Option<u64>,
+    /// The number of the last frame the source gave.
+    last_decoded: Option<FrameNumber>,
 }
 
 impl FrameFeed {
     /// A feed of `path`'s frames, decoded on the `decode` thread.
     #[must_use]
     pub fn decoding(path: PathBuf, info: MediaInfo) -> Self {
-        Self::new(Box::new(move || Ok(Box::new(decode::spawn(path.clone(), &info, AHEAD)?) as Box<dyn FrameSource>)))
+        let expected = info.video.frames;
+        let mut feed = Self::new(Box::new(move || {
+            Ok(Box::new(decode::spawn(path.clone(), &info, AHEAD)?) as Box<dyn FrameSource>)
+        }));
+        feed.expected = Some(expected);
+        feed
     }
 
     /// A feed from the sources `open` starts.
     #[must_use]
     pub fn new(open: Opener) -> Self {
-        Self { open, source: None, held: None, best: None, shown: None, failure: None }
+        Self {
+            open,
+            source: None,
+            held: None,
+            best: None,
+            shown: None,
+            failure: None,
+            expected: None,
+            last_decoded: None,
+        }
     }
 
     /// The frame to show for `due`, once: the frame due, or the newest before it when the one
@@ -138,17 +157,18 @@ impl FrameFeed {
                 }
             }
             match self.source.as_mut().map_or(Polled::Done, |s| s.poll()) {
-                Polled::Frame(frame) => self.held = Some(frame),
+                Polled::Frame(frame) => {
+                    self.last_decoded = Some(frame.number());
+                    self.held = Some(frame);
+                }
                 Polled::NotYet => break,
                 Polled::Done => {
+                    self.ended(None);
                     settled = true;
                     break;
                 }
                 Polled::Failed(e) => {
-                    crate::log_warn!("decoding stopped: {}", e.message());
-                    self.failure = Some(e);
-                    // No more frames come from this source: what was decoded is all there is.
-                    self.source = Some(Box::new(NoFrames));
+                    self.ended(Some(e));
                     settled = true;
                     break;
                 }
@@ -162,6 +182,29 @@ impl FrameFeed {
         Some(frame)
     }
 
+    /// The source gave its last: what was decoded is all there is. A stream that ends before
+    /// the clip's last frame is a failure too, said in a person's words.
+    fn ended(&mut self, failed: Option<Error>) {
+        if self.last_decoded.is_none() && failed.is_none() {
+            // Nothing came and nothing failed: the source had ended already, or has no frames.
+            return;
+        }
+        let short = || {
+            let (last, expected) = (self.last_decoded?, self.expected?);
+            let before_last = last.0.checked_add(1)? < expected;
+            let message = format!("the file ends at frame {}, before its last frame ({})", last.0, expected - 1);
+            before_last.then(|| Error::new(ErrorCode::DecodeFailed, message))
+        };
+        if let Some(e) = failed.or_else(short) {
+            crate::log_warn!("decoding stopped: {}", e.message());
+            self.failure = Some(e);
+        }
+        // Not polled again: a decode thread that has sent its last ends, and its channel
+        // would then read as closed. Said once: the frames seen are forgotten with it.
+        self.source = Some(Box::new(NoFrames));
+        self.last_decoded = None;
+    }
+
     /// A decoding failure not passed on yet, once: for the host's `decode_failed`.
     pub fn take_failure(&mut self) -> Option<Error> {
         self.failure.take()
@@ -171,6 +214,7 @@ impl FrameFeed {
     fn restart(&mut self) {
         self.held = None;
         self.best = None;
+        self.last_decoded = None;
         self.shown = None;
         self.source = match (self.open)() {
             Ok(source) => Some(source),

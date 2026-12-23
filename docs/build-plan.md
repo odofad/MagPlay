@@ -93,7 +93,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.8 ✓ | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
-**Done when:** the flash and beep test passes (PLAN §7).
+**Done when:** the flash and beep test passes (PLAN §7). **Headless done, 23 December 2026;** the hardware test waits for the stick: `docs/prompts/m2-stick-check.md`.
 **Magvault can:** hear the clip, choose the channels (Q11), and show the meters.
 
 ---

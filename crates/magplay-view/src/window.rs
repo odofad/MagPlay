@@ -7,6 +7,7 @@
 //! to the window is `no_gpu`. MagPlay never asks for a position or to stay on top.
 
 use crate::adapter::{self, block_on};
+use crate::keys::Held;
 use crate::meters::MeterDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
@@ -23,7 +24,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
-use winit::keyboard::ModifiersState;
+use winit::keyboard::{Key, ModifiersState};
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Fullscreen, Window, WindowId};
 
@@ -87,6 +88,12 @@ impl Handle {
         self.send(Request::Meters(meters));
     }
 
+    /// Tells the window one second of the open clip's frames, rounded, for `Shift+←` and
+    /// `Shift+→`; 0 with no clip.
+    pub fn set_frames_in_a_second(&self, frames: u32) {
+        self.send(Request::FramesInASecond(frames));
+    }
+
     /// Tells the window whether sound is muted, for `Shift+M`.
     pub fn set_muted(&self, muted: Muted) {
         self.send(Request::Muted(muted));
@@ -120,6 +127,7 @@ enum Request {
     Fullscreen(FullScreen),
     Muted(Muted),
     Meters(Option<Arc<Meters>>),
+    FramesInASecond(u32),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
@@ -152,6 +160,8 @@ pub fn run(
         failed: None,
         mods: ModifiersState::empty(),
         muted: Muted::Off,
+        k_held: Held::No,
+        frames_in_a_second: 0,
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
@@ -165,6 +175,8 @@ struct App {
     failed: Option<Error>,
     mods: ModifiersState,
     muted: Muted,
+    k_held: Held,
+    frames_in_a_second: u32,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -200,6 +212,7 @@ impl ApplicationHandler<Request> for App {
                 }
             }
             Request::Muted(muted) => self.muted = muted,
+            Request::FramesInASecond(frames) => self.frames_in_a_second = frames,
             Request::Meters(meters) => {
                 if let Some(gpu) = self.gpu.as_mut() {
                     gpu.meters.follow(meters);
@@ -224,12 +237,23 @@ impl ApplicationHandler<Request> for App {
             }
             WindowEvent::RedrawRequested => gpu.draw(),
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
-                let fullscreen = if gpu.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
-                let now = crate::keys::Now { fullscreen, muted: self.muted };
-                if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
-                    magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
-                    (self.on_command)(command);
+            WindowEvent::KeyboardInput { event, .. } => {
+                let is_k = matches!(&event.logical_key, Key::Character(c) if c.as_str() == "k");
+                if is_k && !event.repeat {
+                    self.k_held = if event.state == ElementState::Pressed { Held::Yes } else { Held::No };
+                }
+                if event.state == ElementState::Pressed && !event.repeat {
+                    let fullscreen = if gpu.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
+                    let now = crate::keys::Now {
+                        fullscreen,
+                        muted: self.muted,
+                        k_held: self.k_held,
+                        frames_in_a_second: self.frames_in_a_second,
+                    };
+                    if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
+                        magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
+                        (self.on_command)(command);
+                    }
                 }
             }
             // MagPlay ends only on `quit` or when the host goes (PLAN §3): the host owns it.

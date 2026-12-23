@@ -1,0 +1,10 @@
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","frame":10,"id":1}
+{"cmd":"step","frames":1,"id":2}
+{"cmd":"step","frames":-5,"id":3}
+{"cmd":"step","frames":-100,"id":4}
+{"cmd":"step","frames":1000,"id":5}
+{"cmd":"play","id":6}
+{"cmd":"step","frames":-1,"id":7}
+{"cmd":"close","id":8}
+{"cmd":"step","frames":1,"id":9}
+{"cmd":"quit","id":10}

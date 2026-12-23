@@ -7,5 +7,5 @@
 # log
 <time>  INFO   main      magplay <version> started
 <time>  WARN   run       a command failed: this command is not built yet (build plan M3.7)
-<time>  WARN   run       a command failed: this command is not built yet (build plan M3.3)
+<time>  WARN   run       a command failed: this command is not built yet (build plan M3.6)
 <time>  INFO   main      magplay ended: the host sent quit

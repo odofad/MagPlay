@@ -41,6 +41,8 @@ pub trait Screen {
     fn set_muted(&self, muted: Muted);
     /// The channel meters to draw, or none.
     fn show_meters(&self, meters: Option<Arc<Meters>>);
+    /// One second of the open clip's frames, rounded, for the window's keys; 0 with no clip.
+    fn set_frames_in_a_second(&self, frames: u32);
 }
 
 /// No window: frames are dropped (the test switch, PLAN §5).
@@ -53,6 +55,7 @@ impl Screen for NoScreen {
     fn set_fullscreen(&self, _full: FullScreen) {}
     fn set_muted(&self, _muted: Muted) {}
     fn show_meters(&self, _meters: Option<Arc<Meters>>) {}
+    fn set_frames_in_a_second(&self, _frames: u32) {}
 }
 
 impl Screen for magplay_view::window::Handle {
@@ -70,6 +73,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn show_meters(&self, meters: Option<Arc<Meters>>) {
         magplay_view::window::Handle::show_meters(self, meters);
+    }
+    fn set_frames_in_a_second(&self, frames: u32) {
+        magplay_view::window::Handle::set_frames_in_a_second(self, frames);
     }
 }
 
@@ -280,6 +286,12 @@ impl Loop<'_> {
                     if self.player.state() == PlayState::Playing {
                         self.sound_from_the_frame_due();
                     }
+                    if let Some(info) = self.player.media() {
+                        let rate = info.video.timeline.rate();
+                        // One second of frames, rounded: 24 at 23.976, 30 at 29.97.
+                        let second = (u64::from(rate.num()) + u64::from(rate.den()) / 2) / u64::from(rate.den());
+                        self.screen.set_frames_in_a_second(u32::try_from(second).unwrap_or(u32::MAX));
+                    }
                     let has_audio = self.player.media().is_some_and(|info| !info.audio.is_empty());
                     self.screen.show_meters(self.sound.as_ref().filter(|_| has_audio).map(SoundEngine::meters));
                 }
@@ -289,6 +301,7 @@ impl Loop<'_> {
                     self.feed = None;
                     self.screen.clear();
                     self.screen.show_meters(None);
+                    self.screen.set_frames_in_a_second(0);
                     self.sound(Control::Close);
                 }
                 _ => {}

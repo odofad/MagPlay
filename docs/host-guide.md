@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.1.
+Last brought up to date: 24 December 2026, after M3.3.
 
 ## 1. Starting MagPlay
 
@@ -48,6 +48,12 @@ Last brought up to date: 24 December 2026, after M3.1.
 - Past the last frame is the last frame; `seconds` is rounded to the nearest frame; a negative time or two targets at once is `bad_value` and nothing changes.
 - A seek decodes from the keyframe at or before the frame; on a Magvault proxy (a keyframe each second) that is under a second of decoding. The frame reaches the screen a little after `ok`, as on `open`.
 
+## 4b. Stepping
+
+- `step` with `frames` (negative for back) pauses first, then moves, clamped at frame 0 and the last frame. Reply: `state` `paused` (only if it was playing), `position`, `ok`. After the end, a step back works from the last frame. *(M3.3; transcript `step_by_frames`)*
+- The window's `←` `→` step one frame, `Shift+←` `Shift+→` one second of frames (the clip's rate rounded: 24 at 23.976, 30 at 29.97), and `j` / `l` with `k` held step one frame (Resolve's way). Each arrives at the host as the `step` command's events with no `ok`. *(M3.3)*
+- A step back inside the last 250 frames or so shown decodes nothing (the frame cache, M3.2); further back is a seek.
+
 ## 5. Sound
 
 - Default: every channel, mixed to both sides, at the recorded level, not muted. The host decides what else is heard (PLAN §11, 20 December 2026). *(M2.4)*
@@ -74,7 +80,7 @@ Last brought up to date: 24 December 2026, after M3.1.
 
 ## 8. Keys
 
-`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
+`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute), `←` `→` and `Shift+←` `Shift+→` (step), `k` held with `j` / `l` (step). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
 
 ## 9. Ending
 
@@ -92,7 +98,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `seek` (M3.1), `step` (M3.3), `rate` other than 0 and 1 (M3.4, M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `rate` other than 0 and 1 (M3.4, M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

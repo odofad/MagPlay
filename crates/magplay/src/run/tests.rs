@@ -100,6 +100,9 @@ impl Screen for Noted {
             .expect("lock")
             .push(format!("meters {}", meters.map_or("none".to_string(), |m| m.count().to_string())));
     }
+    fn set_frames_in_a_second(&self, frames: u32) {
+        self.0.lock().expect("lock").push(format!("second {frames}"));
+    }
 }
 
 #[test]
@@ -125,7 +128,10 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
     }
     let (events, _) = state.input(Input::Line(br#"{"cmd":"close"}"#.to_vec()));
     state.follow(&events);
-    assert_eq!(*screen.0.lock().expect("lock"), ["meters none", "show 3", "clear", "meters none"]);
+    assert_eq!(
+        *screen.0.lock().expect("lock"),
+        ["second 25", "meters none", "show 3", "clear", "meters none", "second 0"]
+    );
 }
 
 #[test]

@@ -137,7 +137,7 @@ impl Player {
             Command::Quit => Ok(Vec::new()),
             Command::Rate { .. } => Err(not_built("M3.4 and M4.1")),
             Command::Seek(seek) => self.seek(seek),
-            Command::Step { .. } => Err(not_built("M3.3")),
+            Command::Step { frames } => self.step(*frames),
             Command::Loop { .. } => Err(not_built("M3.7")),
             Command::Audio(audio) => self.audio(audio),
             Command::Overlay { .. } => Err(not_built("M3.6")),
@@ -258,6 +258,23 @@ impl Player {
         self.state = PlayState::Playing;
         self.stale_sound = self.sound_start;
         Ok(vec![Event::State { state: PlayState::Playing }, self.position(now)])
+    }
+
+    /// `step`: pauses (if playing), then moves `frames` on (back for a negative count),
+    /// clamped at frame 0 and the last frame.
+    fn step(&mut self, frames: i64) -> Result<Vec<Event>, Error> {
+        let Some(clip) = &self.clip else { return Err(no_clip()) };
+        let last = clip.last();
+        let mut events = Vec::new();
+        if self.state == PlayState::Playing {
+            events = self.pause()?;
+            events.retain(|e| !matches!(e, Event::Position(_)));
+        }
+        self.state = PlayState::Paused;
+        let target = i128::from(self.frame.0) + i128::from(frames);
+        self.frame = FrameNumber(u64::try_from(target.clamp(0, i128::from(last.0))).unwrap_or(0));
+        events.push(self.position(self.clock.now()));
+        Ok(events)
     }
 
     /// `seek`: goes to a frame and shows it, paused or playing as before. The host's `tc`

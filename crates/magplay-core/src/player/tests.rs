@@ -138,8 +138,7 @@ fn errors_change_nothing() {
         play: Some(true),
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
-    let step = Command::Step { frames: 1 };
-    assert_eq!(p.apply(&step).expect_err("not built").code(), ErrorCode::BadCommand);
+    assert_eq!(p.apply(&Command::Loop { on: true }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!(p.apply(&Command::Rate { value: Rate::Forward2 }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
@@ -316,4 +315,30 @@ fn after_a_seek_while_playing_the_old_sound_position_is_not_followed() {
     sound.set(Some(Duration::from_millis(1240)));
     p.tick();
     assert_eq!(p.frame(), Some(FrameNumber(31)));
+}
+
+#[test]
+fn step_pauses_first_moves_by_frames_and_stops_at_both_ends() {
+    let (mut p, mono) = player();
+    assert_eq!(p.apply(&Command::Step { frames: 1 }).expect_err("no clip").code(), ErrorCode::BadValue);
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    mono.advance(Duration::from_secs(1));
+    p.tick();
+    let events = p.apply(&Command::Step { frames: 1 }).expect("step");
+    assert_eq!(kinds(&events), ["paused", "position"], "pauses first");
+    assert_eq!(frames_in(&events), [26]);
+    assert_eq!(p.state(), PlayState::Paused);
+    assert_eq!(frames_in(&p.apply(&Command::Step { frames: -25 }).expect("step")), [1]);
+    assert_eq!(frames_in(&p.apply(&Command::Step { frames: -5 }).expect("step")), [0], "clamped at 0");
+    assert_eq!(frames_in(&p.apply(&Command::Step { frames: 1000 }).expect("step")), [149], "clamped at the last");
+    assert_eq!(frames_in(&p.apply(&Command::Step { frames: 1 }).expect("step")), [149]);
+    // After the end: a step back from the last frame.
+    p.apply(&Command::Play).expect("play");
+    mono.advance(Duration::from_secs(10));
+    p.tick();
+    assert_eq!(p.state(), PlayState::Ended);
+    assert_eq!(frames_in(&p.apply(&Command::Step { frames: -1 }).expect("step")), [148]);
+    assert_eq!(p.state(), PlayState::Paused);
+    mono.advance(Duration::from_secs(1));
+    assert!(p.tick().is_empty(), "paused stays");
 }

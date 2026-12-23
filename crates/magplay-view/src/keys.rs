@@ -16,6 +16,19 @@ pub struct Now {
     pub fullscreen: FullScreen,
     /// Whether sound is muted.
     pub muted: Muted,
+    /// Whether `k` is held down (Resolve-style stepping with `j` and `l`).
+    pub k_held: Held,
+    /// One second of the open clip's frames, rounded (24 at 23.976, 30 at 29.97); 0 with no clip.
+    pub frames_in_a_second: u32,
+}
+
+/// Whether a key is held down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Down.
+    Yes,
+    /// Up.
+    No,
 }
 
 /// The command for a key pressed with `mods`, given the state `now`; `None` for a key
@@ -25,8 +38,17 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
     let plain = !(mods.control_key() || mods.alt_key() || mods.super_key());
     let set_fullscreen = |on| Command::Window(Window { fullscreen: Some(on), size: None });
     let set_mute = |on| Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(on) });
+    let step = |frames: i64| Some(Command::Step { frames });
+    let second = i64::from(now.frames_in_a_second);
     match key {
         Key::Named(NamedKey::Space) if plain && !mods.shift_key() => Some(Command::Toggle),
+        Key::Named(NamedKey::ArrowRight) if plain && !mods.shift_key() => step(1),
+        Key::Named(NamedKey::ArrowLeft) if plain && !mods.shift_key() => step(-1),
+        Key::Named(NamedKey::ArrowRight) if plain && second > 0 => step(second),
+        Key::Named(NamedKey::ArrowLeft) if plain && second > 0 => step(-second),
+        // Resolve-style: with k held, l and j step one frame.
+        Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "l" => step(1),
+        Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "j" => step(-1),
         Key::Character(c) if plain && c.as_str() == "f" => Some(set_fullscreen(now.fullscreen == FullScreen::Off)),
         // Only while full screen: otherwise Esc is the host's (D8: back).
         Key::Named(NamedKey::Escape) if plain && now.fullscreen == FullScreen::On => Some(set_fullscreen(false)),
@@ -40,12 +62,14 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
 mod tests {
     use super::*;
 
+    const NOW: Now = Now { fullscreen: FullScreen::Off, muted: Muted::Off, k_held: Held::No, frames_in_a_second: 25 };
+
     fn press(key: Key, fullscreen: FullScreen) -> Option<Command> {
-        command(&key, ModifiersState::empty(), Now { fullscreen, muted: Muted::Off })
+        command(&key, ModifiersState::empty(), Now { fullscreen, ..NOW })
     }
 
     fn press_muted(key: Key, muted: Muted) -> Option<Command> {
-        command(&key, ModifiersState::empty(), Now { fullscreen: FullScreen::Off, muted })
+        command(&key, ModifiersState::empty(), Now { muted, ..NOW })
     }
 
     fn fill(on: bool) -> Option<Command> {
@@ -81,22 +105,35 @@ mod tests {
     fn shift_f_and_ctrl_space_are_not_these_keys() {
         // Shift+F gives "F", which is not "f"; Ctrl+Space and Shift+Space are the host's.
         assert_eq!(press(Key::Character("F".into()), FullScreen::Off), None);
+        assert_eq!(command(&Key::Named(NamedKey::Space), ModifiersState::CONTROL, NOW), None);
+        assert_eq!(command(&Key::Named(NamedKey::Space), ModifiersState::SHIFT, NOW), None);
+    }
+
+    #[test]
+    fn the_arrows_step_a_frame_and_with_shift_a_second_of_frames() {
+        let step = |n| Some(Command::Step { frames: n });
+        assert_eq!(press(Key::Named(NamedKey::ArrowRight), FullScreen::Off), step(1));
+        assert_eq!(press(Key::Named(NamedKey::ArrowLeft), FullScreen::Off), step(-1));
+        assert_eq!(command(&Key::Named(NamedKey::ArrowRight), ModifiersState::SHIFT, NOW), step(25));
+        assert_eq!(command(&Key::Named(NamedKey::ArrowLeft), ModifiersState::SHIFT, NOW), step(-25));
+        let no_clip = Now { frames_in_a_second: 0, ..NOW };
+        assert_eq!(command(&Key::Named(NamedKey::ArrowLeft), ModifiersState::SHIFT, no_clip), None);
+        assert_eq!(command(&Key::Named(NamedKey::ArrowRight), ModifiersState::CONTROL, NOW), None, "the host's");
+    }
+
+    #[test]
+    fn with_k_held_l_and_j_step_a_frame() {
+        let held = Now { k_held: Held::Yes, ..NOW };
         assert_eq!(
-            command(
-                &Key::Named(NamedKey::Space),
-                ModifiersState::CONTROL,
-                Now { fullscreen: FullScreen::Off, muted: Muted::Off }
-            ),
-            None
+            command(&Key::Character("l".into()), ModifiersState::empty(), held),
+            Some(Command::Step { frames: 1 })
         );
         assert_eq!(
-            command(
-                &Key::Named(NamedKey::Space),
-                ModifiersState::SHIFT,
-                Now { fullscreen: FullScreen::Off, muted: Muted::Off }
-            ),
-            None
+            command(&Key::Character("j".into()), ModifiersState::empty(), held),
+            Some(Command::Step { frames: -1 })
         );
+        // Without k they are shuttle keys (M3.4, M4.1): not these.
+        assert_eq!(press(Key::Character("l".into()), FullScreen::Off), None);
     }
 
     #[test]

@@ -68,3 +68,16 @@ Write `docs/tests/2026-12-m1-stick.md` as testing guidelines §10 asks: host (th
 - The compliance measure for Q21 (a written reason excuses 61 to 100 lines; PLAN §11).
 - The 8-mono-stream fixture, and a 12-mono-stream one (Magvault's D54, PLAN §11 of 20 December).
 - Whether `tests/run.sh` should run `tests/view/sway.sh` when sway is installed. CI runs it now as its own step.
+
+## The test session's answers (23 December 2026)
+
+The test passed: `docs/tests/2026-12-m1-stick.md`, with four findings for this session. On the list above:
+
+- **Done:** the measures `text_decisions` and `read_errors_as_defaults`, and Q21's `§22 allowed:` (coding rulebook §1, §4, §22).
+- **For this session: names.** Rulebook §4 lets code decide by another party's names (a driver's, a file's) with a comment saying so. Two places do it without one: `magplay-core/src/log.rs` (`name.strip_suffix(".log")`, the log files' names) and `magplay-view/src/adapter.rs` (`SOFTWARE_NAMES` in the adapter's name). Put `// §4 allowed: <why>` on the line before each; then the test session adds `name` to `text_decisions`' words.
+- **`tests/view/sway.sh`, what to wait for:**
+  - `drawing with` → `hello`'s `backend` and `software` already say it; read those.
+  - `textures for` and the sleeps before a screenshot → have MagPlay send `position` only once the frame it names has been presented (or say in PLAN §4 that it already is). The script then waits for the `position` of the frame it wants, and the fixed sleeps go.
+  - `Fifo` → log lines are a contract (rulebook §9), so reading the surface line is allowed. Keep it, but match the whole line as the log module writes it.
+  - And finding 1 of the report: with `DRAWING=gpu`, start sway with `WLR_RENDERER=gles2 WLR_RENDER_DRM_DEVICE=/dev/dri/renderD128`.
+- **`tests/run.sh full` runs `tests/view/sway.sh`** when sway is installed, and names it as not run when it is not; the fast suite does not (it takes about 30 seconds).

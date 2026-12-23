@@ -24,7 +24,9 @@ def lines(n):
 # measure: breaches as (path, text). Each is counted once by the measure named.
 BREACHES = {
     "functions_over_100_lines": [(CORE + "a.rs", "fn long() {\n" + lines(99) + "}\n" + TEST)],
-    "functions_over_60_lines": [(CORE + "a.rs", "fn long(\n    a: u8,\n) -> u8 {\n" + lines(57) + "}\n")],
+    "functions_over_60_lines": [(CORE + "a.rs", "fn long(\n    a: u8,\n) -> u8 {\n" + lines(57) + "}\n"),
+                                (CORE + "a.rs", "// §22 allowed: in the wrong place\n\nfn long() {\n" + lines(60) + "}\n")],
+    "functions_over_100_lines + reason": [(CORE + "a.rs", "// §22 allowed: no reason excuses over 100\nfn long() {\n" + lines(99) + "}\n" + TEST)],
     "files_over_800_lines": [(VIEW + "shaders/a.wgsl", "// x\n" * 801), ("tests/a.sh", "true\n" * 801)],
     "unwrap_calls": [(CORE + "a.rs", "fn f() { g().unwrap(); }\n"), (CORE + "a.rs", TEST + "fn f() { g().unwrap(); }\n")],
     "unsafe_outside_sys": [(CORE + "a.rs", "fn f() { unsafe { g() } }\n"), (CORE + "system.rs", "unsafe fn f() {}\n")],
@@ -45,12 +47,19 @@ BREACHES = {
                               ("tests/a.sh", "x; sleep 1\n"), ("tests/a.py", "time.sleep(1)\n")],
     "modules_without_docs": [(CORE + "a.rs", None)],
     "modules_without_unit_tests": [(CORE + "a.rs", "const A: u8 = 1;\n" * 100)],
+    "read_errors_as_defaults": [(CORE + "a.rs", "fn f() {\n    let s = fs::read_to_string(p).unwrap_or_default();\n}\n"),
+                                (CORE + "a.rs", "fn f() {\n    let s = read_line(&mut r)\n        .ok();\n}\n"),
+                                (BIN + "a.rs", "fn f() {\n    for l in stdin.lines().flatten() {}\n}\n")],
+    "text_decisions": [(VIEW + "a.rs", "fn f() {\n    if title.starts_with(\"x\") {}\n}\n"),
+                       (CORE + "a.rs", "fn f() {\n    if self.status == \"x\" {}\n}\n")],
     "unexplained_suppressions": [(CORE + "a.rs", "#[allow(dead_code)]\nfn f() {}\n"),
                                  (CORE + "a.rs", "#[expect(\n    dead_code\n)]\nfn f() {}\n")],
 }
 
-# A breach that belongs to two measures at once.
-ALSO = {"functions_over_100_lines": {"functions_over_60_lines"}}
+# A breach that belongs to more than one measure. A name with " + " is a second case of the
+# measure before it.
+ALSO = {"functions_over_100_lines": {"functions_over_60_lines"},
+        "functions_over_100_lines + reason": {"functions_over_100_lines", "functions_over_60_lines"}}
 
 # Look like breaches and are not: none of these is counted by any measure.
 CLEAN = [
@@ -69,6 +78,10 @@ CLEAN = [
     (CORE + "a.rs", "fn f() -> bool { true }\nstruct S { on: bool }\nfn g(h: impl Fn(u8)) { let on: bool = true; }\n"),
     (CORE + "a.rs", "fn f() {\n    // Best effort: the file may be gone.\n    let _ = g();\n    let a = g().ok();\n}\n"),
     (CORE + "a.rs", "#[expect(dead_code, reason = \"built in M1\")]\nfn f() {}\n"),
+    (CORE + "a.rs", "/// Doc.\n// §22 allowed: one table of commands reads best whole\n#[must_use]\npub fn long() {\n" + lines(70) + "}\n"),
+    (CORE + "a.rs", "fn f() {\n    // The state file is optional: no file is the defaults.\n    let s = fs::read_to_string(p).unwrap_or_default();\n"
+                    "    let t = File::open(p).unwrap_or_else(|e| panic!(\"{e}\"));\n    let n = fs::read(p)?.len();\n}\n"),
+    (CORE + "a.rs", "fn f() {\n    // §4 allowed: the driver's own name\n    if title.contains(\"x\") {}\n    if titles.len() == 1 {}\n}\n"),
     (CORE + "a.rs", "const A: u8 = 1;\n" * 100 + TEST),
     ("tests/a.sh", "# §7 allowed: the pause of a poll\nsleep 0.1\n"),
 ]
@@ -110,7 +123,7 @@ def main():
     wrong = []
     for name, cases in BREACHES.items():
         for case in cases:
-            want = {m: 1 for m in {name} | ALSO.get(name, set())}
+            want = {m: 1 for m in {name.split(" + ")[0]} | ALSO.get(name, set())}
             got, _ = counted(case)
             if got != want:
                 wrong.append(f"{name}, planted in {case[0]}: expected {want}, counted {got}")

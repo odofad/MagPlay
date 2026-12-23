@@ -11,9 +11,11 @@ Production code only, unless a measure says otherwise: items under `#[cfg(test)]
 `tests.rs` files and each crate's `tests/` folder are test code. Comments never count,
 and code words are not looked for inside strings.
 
-Two measures can be answered in place, with a comment on the same or the previous line:
-`§14 allowed: <why>` (a string that only looks like a protocol word) and
-`§7 allowed: <why>` (a sleep inside a poll, or one that polling cannot replace).
+Some measures can be answered in place, with a comment that gives the reason:
+`§14 allowed: <why>` (a string that only looks like a protocol word), `§7 allowed: <why>`
+(a sleep inside a poll, or one that polling cannot replace) and `§4 allowed: <why>` (a
+decision by another party's words), on the same or the previous line; `§22 allowed: <why>`
+(a function of 61 to 100 lines) in the comments and attributes just above the function.
 """
 import bisect
 import os
@@ -157,6 +159,15 @@ def noted(lines, n, mark):
     return mark in lines[n] or (n > 0 and mark in lines[n - 1])
 
 
+def comments_above(lines, n):
+    """The comment and attribute lines just above line n, nearest first."""
+    out = []
+    while n > 0 and lines[n - 1].strip().startswith(("//", "#[", "#![")):
+        n -= 1
+        out.append(lines[n])
+    return out
+
+
 def within(path, *owners):
     """Whether the path is one of the owner modules (`x` is x.rs or anything in x/)."""
     return any(path == o + ".rs" or path.startswith(o + "/") for o in owners)
@@ -221,12 +232,18 @@ def functions(s):
 
 
 def long_functions(tree, limit):
+    """Functions over the limit. Over 60 and up to 100 lines, a `§22 allowed:` reason just
+    above the function excuses one (owner, PLAN §11, Q21)."""
     hits = []
     for s in tree.production():
         for start, name, _, end in functions(s):
-            n = line_of(s, end - 1) - line_of(s, start) + 1 if end else 0
-            if n > limit:
-                hits.append(f"{s.path}:{line_of(s, start) + 1}: fn {name} ({n} lines)")
+            first = line_of(s, start)
+            n = line_of(s, end - 1) - first + 1 if end else 0
+            # The reason sits above the function's first line, attributes and docs included.
+            head = first - next((k for k in range(first, -1, -1) if not s.lines[k].strip().startswith("pub")), first)
+            excused = n <= 100 and any("§22 allowed:" in c for c in comments_above(s.lines, first - head))
+            if n > limit and not excused:
+                hits.append(f"{s.path}:{first + 1}: fn {name} ({n} lines)")
     return hits
 
 
@@ -292,6 +309,41 @@ def unexplained_suppressions(tree):
     return hits
 
 
+READS = re.compile(r"\b(read_to_string|read_dir|metadata|symlink_metadata|read_link|canonicalize|read_line|read_to_end)\("
+                   r"|\b(File::open|fs::read|format::input)\(|\.lines\(\)")
+SWALLOWED = re.compile(r"\.(unwrap_or_default\(\)|unwrap_or\(|unwrap_or_else\((?!\s*\|[^|]*\|\s*panic!)|ok\(\)|flatten\(\))"
+                       r"|(map_while|filter_map)\(Result::ok\)|\bErr\(_\)")
+
+
+def read_errors_as_defaults(tree):
+    """A read whose error becomes a value (empty, off, not there) in the same statement, with
+    no comment on it or just above it saying why (§4). Statements are followed across lines."""
+    hits = []
+    for s in tree.production():
+        for m in READS.finditer(s.code):
+            end = s.code.find(";", m.end())
+            statement = s.code[m.end(): end if end >= 0 else len(s.code)][:400]
+            n = line_of(s, m.start())
+            said = "//" in s.lines[n] or comments_above(s.lines, n)
+            if SWALLOWED.search(statement) and not in_tests(s, m.start()) and not said:
+                hits.append(place(s, m.start()))
+    return hits
+
+
+# Our own words, for people, compared to decide something (§4). Errors' words are counted
+# by error_text_matches. Another party's words may be decided by, with `§4 allowed:`.
+TEXT_DECISION = (r"\b(why|said|title|status|note|summary|label|answer|reason)\b[\w.()&]*?"
+                 r"(\.(starts_with|ends_with|contains|strip_prefix|strip_suffix)\(|\s*[!=]=\s*\")")
+
+
+def text_decisions(tree):
+    return [h for s in tree.production() for h in grep_one(s, TEXT_DECISION) if not noted(s.lines, int(h.split(":")[1]) - 1, "§4 allowed:")]
+
+
+def grep_one(s, rx):
+    return [place(s, m.start()) for m in re.finditer(rx, s.code, re.M) if not in_tests(s, m.start())]
+
+
 ERROR_TEXT = (r"\b(e|err|error|message|msg)\b[\w.()&]*\.(contains|starts_with|ends_with|strip_prefix|strip_suffix)\("
               r"|\.to_string\(\)\.(contains|starts_with|ends_with)\("
               r"|\b(message|msg)\b(\(\)|\.as_str\(\))*\s*[!=]=\s*\"")
@@ -319,6 +371,10 @@ MEASURES = {
     "fixed_sleeps_in_tests": ("§7", "fixed sleeps in tests and test scripts (poll instead)", fixed_sleeps),
     "modules_without_docs": ("§6", "modules without a `//!` doc", modules_without_docs),
     "modules_without_unit_tests": ("§7", "modules over 100 lines with no unit test", modules_without_unit_tests),
+    "read_errors_as_defaults": ("§4", "a read whose error becomes a default, with no comment saying why",
+                                read_errors_as_defaults),
+    "text_decisions": ("§4", "our own words for people (a title, a status, a note) compared to decide something",
+                       text_decisions),
     "unexplained_suppressions": ("§1", "`#[allow]` or `#[expect]` without a reason", unexplained_suppressions),
 }
 

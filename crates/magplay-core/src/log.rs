@@ -173,6 +173,7 @@ pub fn prune(folder: &Path, now_secs: i64, keep_days: i64) -> std::io::Result<us
             }
         };
         let Some(name) = name.to_str() else { continue };
+        // §4 allowed: the file's name is the daily file's date, the only mark it has.
         let Some(day) = name.strip_suffix(".log") else { continue };
         let is_day = day.len() == 10 && day.bytes().enumerate().all(|(i, b)| [4, 7].contains(&i) == (b == b'-'));
         if is_day && day < oldest.as_str() {

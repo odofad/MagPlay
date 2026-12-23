@@ -30,6 +30,8 @@ pub struct Chosen {
 #[must_use]
 pub fn drawing_of(device_type: wgpu::DeviceType, name: &str) -> Drawing {
     let name = name.to_lowercase();
+    // §4 allowed: Mesa reports its software drivers as `Other`, not `Cpu`; their names are the
+    // only mark, and the names are the driver's own words.
     if device_type == wgpu::DeviceType::Cpu || SOFTWARE_NAMES.iter().any(|s| name.contains(s)) {
         Drawing::Software
     } else {

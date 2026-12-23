@@ -14,7 +14,7 @@ use std::sync::Arc;
 /// What the callback and the sound thread share.
 struct Counts {
     /// Frames handed to the device while running, silence included.
-    played: AtomicU64,
+    played: Arc<AtomicU64>,
     /// Callbacks that found the ring short while running.
     underruns: AtomicU64,
     /// Whether the ring is played, or drained to silence.
@@ -50,7 +50,7 @@ impl DeviceSink {
             buffer_size: cpal::BufferSize::Default,
         };
         let counts = Arc::new(Counts {
-            played: AtomicU64::new(0),
+            played: Arc::new(AtomicU64::new(0)),
             underruns: AtomicU64::new(0),
             running: AtomicBool::new(false),
         });
@@ -90,8 +90,8 @@ impl AudioSink for DeviceSink {
         self.rate
     }
 
-    fn played(&self) -> u64 {
-        self.counts.played.load(Ordering::Acquire)
+    fn played_counter(&self) -> Arc<AtomicU64> {
+        Arc::clone(&self.counts.played)
     }
 
     fn underruns(&self) -> u64 {
@@ -120,7 +120,11 @@ mod tests {
     #[test]
     fn the_callback_counts_while_running_and_drains_when_stopped() {
         let (mut producer, mut consumer) = ring::ring(64);
-        let counts = Counts { played: AtomicU64::new(0), underruns: AtomicU64::new(0), running: AtomicBool::new(true) };
+        let counts = Counts {
+            played: Arc::new(AtomicU64::new(0)),
+            underruns: AtomicU64::new(0),
+            running: AtomicBool::new(true),
+        };
         producer.push(&[0.5; 6]);
         let mut data = [1.0f32; 8];
         callback(&mut consumer, &counts, &mut data);

@@ -13,6 +13,7 @@ pub mod mixer;
 pub mod ring;
 
 use ring::Consumer;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Whether sound is muted, for the key map and the window (no bare bools, rulebook §4).
@@ -51,7 +52,12 @@ pub trait AudioSink: Send {
     /// The rate it plays at, in frames a second.
     fn rate(&self) -> u32;
     /// Frames played so far, silence for an underrun included: the audio clock's count.
-    fn played(&self) -> u64;
+    fn played(&self) -> u64 {
+        self.played_counter().load(Ordering::Acquire)
+    }
+    /// The count behind [`AudioSink::played`], written by the callback itself, so the clock
+    /// reads it with no lag.
+    fn played_counter(&self) -> Arc<AtomicU64>;
     /// How many times the ring ran empty while playing.
     fn underruns(&self) -> u64;
     /// Plays the ring, or drains it to silence.
@@ -71,7 +77,7 @@ struct NullInner {
     consumer: Consumer,
     underruns: u64,
     /// Frames handed out, silence included: the device plays on through an underrun.
-    frames: u64,
+    frames: Arc<AtomicU64>,
     running: Running,
 }
 
@@ -79,7 +85,7 @@ impl NullAudioSink {
     /// A sink at `rate` reading from `consumer`.
     #[must_use]
     pub fn new(consumer: Consumer, rate: u32) -> Self {
-        let inner = NullInner { consumer, underruns: 0, frames: 0, running: Running::No };
+        let inner = NullInner { consumer, underruns: 0, frames: Arc::new(AtomicU64::new(0)), running: Running::No };
         Self { inner: Arc::new(Mutex::new(inner)), rate }
     }
 
@@ -93,7 +99,7 @@ impl NullAudioSink {
             out.fill(0.0);
             return;
         }
-        inner.frames += (out.len() / OUT_CHANNELS) as u64;
+        inner.frames.fetch_add((out.len() / OUT_CHANNELS) as u64, Ordering::Release);
         if got < out.len() {
             inner.underruns += 1;
             out[got..].fill(0.0);
@@ -117,8 +123,8 @@ impl AudioSink for NullAudioSink {
         self.rate
     }
 
-    fn played(&self) -> u64 {
-        self.lock().frames
+    fn played_counter(&self) -> Arc<AtomicU64> {
+        Arc::clone(&self.lock().frames)
     }
 
     fn underruns(&self) -> u64 {

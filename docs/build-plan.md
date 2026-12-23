@@ -90,7 +90,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.5 ✓ | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
 | M2.6 ✓ | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
 | M2.7 ✓ (stick pending) | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
-| M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
+| M2.8 ✓ | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
 **Done when:** the flash and beep test passes (PLAN §7).

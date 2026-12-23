@@ -56,7 +56,7 @@ pub enum Control {
 }
 
 /// What the player thread reads without asking: the audio clock's parts.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Playhead {
     /// Whether sound is playing now.
     playing: AtomicBool,
@@ -64,8 +64,8 @@ pub struct Playhead {
     base: AtomicU64,
     /// The sink's count of frames played when the last `Play` started.
     played_at_start: AtomicU64,
-    /// Frames the sink has played, ever.
-    played: AtomicU64,
+    /// Frames the sink has played, ever: the sink's own counter, written in its callback.
+    played: Arc<AtomicU64>,
 }
 
 /// The player thread's end of the sound thread.
@@ -84,7 +84,12 @@ impl SoundEngine {
     /// When the thread cannot be started.
     pub fn spawn(sink: Box<dyn AudioSink>, producer: Producer) -> std::io::Result<Self> {
         let (control, commands) = mpsc::channel();
-        let playhead = Arc::new(Playhead::default());
+        let playhead = Arc::new(Playhead {
+            playing: AtomicBool::new(false),
+            base: AtomicU64::new(0),
+            played_at_start: AtomicU64::new(0),
+            played: sink.played_counter(),
+        });
         let rate = sink.rate();
         let meters = Arc::new(Meters::new());
         let shared = (Arc::clone(&playhead), Arc::clone(&meters));
@@ -190,7 +195,6 @@ impl SoundThread {
                 Err(RecvTimeoutError::Disconnected) => return,
             }
             self.fill();
-            self.playhead.played.store(self.sink.played(), Ordering::Release);
             self.log_underruns();
         }
     }

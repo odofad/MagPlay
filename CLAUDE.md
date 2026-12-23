@@ -7,7 +7,7 @@
 - Install the pre-push hook once per clone: `git config core.hooksPath tests/hooks`.
 - No compliance count may rise above zero. Contract reference copies change only with the contract script's `--update`, and the commit names the behaviour change.
 - No commits to `main` during an open hardware test (testing guidelines §10).
-- A new key goes into `docs/key-command-parity.md`, a new format into `docs/formats.md`, a new crate into coding rulebook §11, each in the same commit.
+- A new key goes into `docs/key-command-parity.md`, a new format into `docs/formats.md`, a new crate into coding rulebook §11, each in the same commit. Anything a host can see change (an event, a field, an order, an error, a switch, a key, what is built) updates `docs/host-guide.md` in the same commit, with its date line.
 - Test fixtures are made by script (PLAN §5). Never commit media files.
 - The protocol is a contract with other programs. Change it only by adding. Removing or changing the meaning of anything is `magplay/2`, and that is the owner's decision.
 - Decisions go into `PLAN.md` with their date. Open points (PLAN §10) are the owner's to decide: ask, don't guess.

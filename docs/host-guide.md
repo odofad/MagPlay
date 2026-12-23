@@ -1,0 +1,112 @@
+# Driving MagPlay from a host
+
+How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
+
+Last brought up to date: 23 December 2026, after M2 (`42b8dfc`).
+
+## 1. Starting MagPlay
+
+- The host starts `magplay` as a child process with its standard input and output as pipes. Standard error is MagPlay's log (see section 10); the host may leave it or capture it. *(M1.6)*
+- Switches: `--debug` (debug lines in the log), `--headless` (no window and no sound device: section 11). Any other switch: MagPlay logs it and exits with 2 before writing anything to standard output. *(M1.6, M2.5; tests `an_unknown_switch_is_named`, transcript `unknown_switch`)*
+- **The first line on standard output is `hello`**, once the window can draw. It names the protocol (`magplay/1`), MagPlay's version, the backend drawing (`vulkan` or `gl`) and whether the CPU draws (`software: true`): a host may show a note then. *(M1.7; transcript `hello_then_quit`)*
+- If there is no Wayland session, or no adapter that can draw to the window, there is **no `hello`**: one `error` with code `no_display` or `no_gpu` and `id` null, then exit 1. The host carries on without a player. *(M1.7; transcript `no_wayland_session`)*
+- **Right after `hello`, at most one line before any reply:** `error` `no_device`, `id` null, when there is no sound output device. MagPlay then plays silent, on its monotonic clock, and everything else works. It is said once per run, never per `open`. *(M2.5; test `no_device_is_said_once_after_hello_and_magplay_plays_silent`)*
+- Startup takes under a second; the host should wait for `hello` before sending commands, though commands sent earlier are read and answered in order once MagPlay is up.
+
+## 2. The conversation
+
+- One JSON object a line, UTF-8, newline-ended. The last line may lack its newline. A line is at most 64 KiB; a longer one is refused whole with `bad_command` (`id` null) and reading goes on. *(M1.6; tests `a_line_over_the_limit_is_dropped_whole_and_reading_goes_on`)*
+- A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read, `id` null otherwise. MagPlay never exits over a bad line. *(M1.6; transcript `lines_that_are_not_commands`)*
+- Unknown fields are ignored, so a newer host may send fields an older MagPlay does not know. A host should ignore event fields it does not know, for the same reason the other way. *(M0.9)*
+- `id` is a number or a string, echoed as sent. A command without `id` gets no `ok`; its errors still come, with `id` null.
+- **Order of replies:** the events a command causes come first, then its `ok`. A command that fails gives only its `error`, and changes nothing. Example: `open` → `opened`, `state`, `position`, `ok`. *(M1.6; test `a_commands_events_come_before_its_ok`)*
+- Commands are answered in the order sent, one at a time. Between commands MagPlay sends events of its own: `position` while playing, `state` at the end, `key`, and `decode_failed` (section 7).
+- Keys pressed in MagPlay's window that it handles itself (section 8) become the same commands, with no `id`: their events arrive like any other, with no `ok`. *(M1.9; test `keys_go_the_same_way_as_lines_with_no_ok`)*
+
+## 3. Opening a clip
+
+- `open` with `path` (absolute, or relative to MagPlay's working directory), optionally `frame` to start there and `play: true` to start playing. `title` and `start_tc` are read and kept but not shown until the overlay is built (M3.6).
+- Replies: `opened`, then `state` (`paused`, or `playing` with `play: true`), then `position`, then `ok`. The first frame reaches the screen a little after `ok` (section 10 says how to wait for it in a test). *(M1.5, M1.9)*
+- `opened` lists `path`, `frames`, `fps` (a rational string such as `30000/1001`), `duration_s`, `width`, `height`, `timecode` (the file's start timecode or null), and `audio`: every channel of every audio stream, in flat order (stream 0's channels, then stream 1's…), each `{stream, channel, layout_name}`. **At most 16 are listed and played**; `channels_total` says how many the file has, so a host can show "16 of 24". A Magvault proxy since its D54 lists one `mono` entry per source channel: flat channel *n* is the camera's CH*n*+1. *(M2.1; test `a_clip_with_more_than_16_channels_lists_the_first_16_and_says_how_many`)*
+- A `frame` past the end is clamped to the last frame, and `position` shows the clamp. *(M1.5; transcript `open_at_a_frame_and_past_the_end`)*
+- Errors: `not_found` (no such file), `unreadable` (a folder, a file that is not media, a file whose length cannot be worked out), `no_video` (sound only). The clip open before stays open. *(M1.2; transcript `open_errors`)*
+- Opening replaces the clip; the previous clip's `closed` is not sent. A clip with no audio opens and plays silent, with no error. *(M2.5; test `a_clip_with_no_audio_plays_silence_and_ends_without_complaint`)*
+- A file whose frame rate varies (a phone's recording) opens with the average rate as `fps`; frame numbers then follow that rate. *(Seen on the stick, 23 December 2026.)*
+
+## 4. Playing
+
+- `play`, `pause`, `toggle`: `state` when it changes, then `position`, then `ok`. `play` when already playing is `ok` with nothing else. *(M1.5)*
+- `position` comes with every change while paused, and **at most ten times a second** while playing: `frame`, `seconds`, `tc` (null until timecode is built, M3.5), `rate` (0 paused, 1 playing). A host that wants every frame reads `frame` from `position`, not a count of events. *(M1.5; test `position_goes_out_at_most_ten_times_a_second_while_playing`)*
+- At the last frame: `position`, then `state` `ended`. `play` after the end starts again from frame 0. *(M1.5)*
+- The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
+- While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
+- Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
+
+## 5. Sound
+
+- Default: every channel, mixed to both sides, at the recorded level, not muted. The host decides what else is heard (PLAN §11, 20 December 2026). *(M2.4)*
+- `audio` sets any of `channels` (a list of flat channel numbers), `map` (`mix` or `lr`), `volume` (0 to 2), `mute`; a field left out keeps its value. **The choice is kept from one `open` to the next.** *(M2.4; test `audio_is_kept_from_one_open_to_the_next_and_checked_against_the_clip`)*
+- **`channels` is checked against the clip open now:** a number the clip does not have is `bad_value` and nothing changes. With no clip open, any channels may be chosen, for the clip to come. So a host that wants channels for the next clip sends `audio` after `opened`, not before `open`, unless it knows the clips alike. *(M2.4)*
+- `mix`: every chosen channel on both sides. `lr`: the chosen channels left, right, left… in **camera order** (by flat number), whatever order the list gives; one chosen channel plays on both sides. Each side's channels share one gain, 1/√n for n of them, so n together are no louder than one. *(M2.4; test `lr_goes_left_right_in_camera_order_whatever_order_is_asked`)*
+- Mute is silence while time passes; `Shift+M` in the window does the same as `audio` with `mute` set to the opposite of now. Volume scales the mix; 0 is silent.
+- A change of `audio` is heard within about a quarter of a second (the ring to the device holds 200 ms). *(M2.5)*
+- Pause stops sound at once (nothing stale plays on resume). *(M2.5; heard on the stick)*
+- With more than 16 channels the first 16 are played (section 3).
+
+## 6. The window
+
+- A native Wayland window, app id `magplay`, title "MagPlay", that opens at 640×360 and can be made as small as 160×90 (logical pixels). Position and staying on top are the compositor's: a host or an admin sets them with a compositor rule on the app id (sway: `for_window [app_id="magplay"] …`). *(M1.7, M1.10; PLAN §11)*
+- `window` with `fullscreen` fills the screen or leaves it; `size` is not built yet (M4.3: `bad_command`).
+- The picture keeps its shape at every window size, centred on black. *(M1.8)*
+- **The close button does nothing but a log line.** MagPlay ends only on `quit` or when the host closes its standard input; the host is not told of a close request (PLAN §11, 20 December 2026). *(M1.7)*
+- The channel meters (one bar a channel, right edge, in decibels) are drawn whenever a clip with audio is open, for every channel whether chosen or not, before volume and mute. They are part of the overlay once it exists (M3.6). *(M2.7)*
+
+## 7. Problems during playback
+
+- When decoding fails in the middle of a clip (a file that ends before its last frame, a broken stream), MagPlay sends `error` with code `decode_failed`, `id` null, and two fields more: `path` (the clip) and `frame` (where playback was). Once per failure. The picture stays on the last good frame; sound stops when its stream ends. The clip stays open; the host decides (Magvault fetches the proxy again, D56). *(M1.11; test `a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame`)*
+- A broken packet or frame inside a clip is skipped, logged and counted; playback goes on. *(M1.3)*
+
+## 8. Keys
+
+`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
+
+## 9. Ending
+
+- `quit`: `ok`, then exit 0. Lines after `quit` are not read.
+- The host closing MagPlay's standard input: MagPlay exits 0 after the current command. A host that dies takes MagPlay with it.
+- Exit 1: MagPlay could not start (`no_display`, `no_gpu`, a thread that would not start). Exit 2: an unknown switch. *(M1.6, M1.7)*
+
+## 10. The log
+
+MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magplay/logs/` (`~/.local/state/magplay/logs/`), kept 30 days, in Magvault's format: `<time>  <LEVEL>  <module>  <message>`. With `--debug`, some lines are a contract a test may read (coding rulebook §9): `frame N on screen` after a frame is presented (at most ten a second while playing, always the first after a clip opens), `key … : …` for each key MagPlay handles, `full screen On|Off`, `surface …` once the window can draw. A test that needs the first frame on screen waits for `frame N on screen`, as `tests/view/sway.sh` does. *(M1.1, M1.7 and after)*
+
+## 11. Headless mode
+
+`--headless`: no window, no sound device, no `no_device`. `hello` says `gl` and `software: true`. Everything else answers as with a window: a host's own tests run on any machine and get the same transcript. The contract transcripts in `tests/contract/` are made this way. *(M1.6, M2.5)*
+
+## 12. Not built yet
+
+A command of a later step answers `bad_command` with the message naming the step: `seek` (M3.1), `step` (M3.3), `rate` other than 0 and 1 (M3.4, M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. `position`'s `tc` is null until M3.5. Remembering the window size across runs is M4.4.
+
+## 13. A transcript
+
+```
+← {"event":"hello","protocol":"magplay/1","version":"0.1.0","backend":"vulkan","software":false}
+→ {"cmd":"open","path":"/srv/proxies/A001C003.mp4","frame":250,"id":1}
+← {"event":"opened","path":"/srv/proxies/A001C003.mp4","frames":7500,"fps":"25/1","duration_s":300.0,"width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"mono"},{"stream":1,"channel":0,"layout_name":"mono"}],"channels_total":2}
+← {"event":"state","state":"paused"}
+← {"event":"position","frame":250,"seconds":10.0,"tc":null,"rate":0}
+← {"event":"ok","id":1}
+→ {"cmd":"audio","channels":[0,1],"map":"lr","id":2}
+← {"event":"ok","id":2}
+→ {"cmd":"play","id":3}
+← {"event":"state","state":"playing"}
+← {"event":"position","frame":250,"seconds":10.0,"tc":null,"rate":1}
+← {"event":"ok","id":3}
+← {"event":"position","frame":253,"seconds":10.12,"tc":null,"rate":1}
+…
+→ {"cmd":"quit","id":9}
+← {"event":"ok","id":9}
+```
+
+The exact fields and numbers of each event are in `tests/contract/*.ref`, which the suite holds MagPlay to.

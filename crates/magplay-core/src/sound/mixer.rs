@@ -150,35 +150,52 @@ impl Mixer {
         self.position
     }
 
-    /// Takes a stream's samples. Samples before the mixer's position are dropped.
+    /// Takes a stream's samples. Samples before the mixer's position are dropped without a
+    /// word: a decoder started at a position gives a little from before it first. A gap
+    /// forward is silence; a step back with an overlap means what was held is stale.
     pub fn push(&mut self, chunk: &AudioChunk) {
+        let position = self.position;
         let Some(buffer) = usize::try_from(chunk.stream).ok().and_then(|s| self.streams.get_mut(s)) else {
             crate::log_warn!("samples for audio stream {} the clip does not have; dropped", chunk.stream);
             return;
         };
-        if chunk.start != buffer.end() {
-            crate::log_debug!(
-                "audio stream {} jumps from sample {} to {}; the gap is silence",
-                chunk.stream,
-                buffer.end(),
-                chunk.start
-            );
-            let gap = usize::try_from(chunk.start.saturating_sub(buffer.end())).unwrap_or(0);
-            for plane in &mut buffer.planes {
-                plane.extend(std::iter::repeat_n(0.0, gap));
-            }
-            if chunk.start < buffer.end() {
-                // Going back: what was held is stale.
+        let chunk_end = chunk.start.saturating_add(chunk.samples() as u64);
+        if chunk_end <= position {
+            return;
+        }
+        let end = buffer.end();
+        let from = if chunk.start < end {
+            if end > position {
+                crate::log_debug!(
+                    "audio stream {} steps back from sample {end} to {}; what was held is stale",
+                    chunk.stream,
+                    chunk.start
+                );
                 for plane in &mut buffer.planes {
                     plane.clear();
                 }
-                buffer.start = chunk.start;
+                buffer.start = chunk.start.max(position);
             }
-        }
+            // The part before where we are is not needed.
+            usize::try_from(buffer.start.saturating_sub(chunk.start)).unwrap_or(0)
+        } else {
+            if chunk.start > end {
+                crate::log_debug!(
+                    "audio stream {} jumps from sample {end} to {}; the gap is silence",
+                    chunk.stream,
+                    chunk.start
+                );
+                let gap = usize::try_from(chunk.start - end).unwrap_or(0);
+                for plane in &mut buffer.planes {
+                    plane.extend(std::iter::repeat_n(0.0, gap));
+                }
+            }
+            0
+        };
         for (plane, got) in buffer.planes.iter_mut().zip(&chunk.planes) {
-            plane.extend(got);
+            plane.extend(got.get(from..).unwrap_or(&[]));
         }
-        buffer.drop_before(self.position);
+        buffer.drop_before(position);
     }
 
     /// Marks a stream as having given its last chunk: silence from there on.

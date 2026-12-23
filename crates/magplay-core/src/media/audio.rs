@@ -105,6 +105,31 @@ impl AudioDecoder {
         })
     }
 
+    /// A decoder like [`Self::open`], started at `seconds` into the clip: the file is seeked
+    /// to the last point at or before it from which decoding can start, so the first chunk
+    /// comes from a little before `seconds` (the mixer drops what is before its position),
+    /// never from the file's start (the stick's finding 1 of 23 December 2026).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`]; a file that cannot be seeked is `unreadable`.
+    pub fn open_at(path: &Path, info: &MediaInfo, stream: u32, rate: u32, seconds: f64) -> Result<Self, Error> {
+        let mut decoder = Self::open(path, info, stream, rate)?;
+        if seconds <= 0.0 {
+            return Ok(decoder);
+        }
+        // Half a second before, in AV_TIME_BASE units: AAC needs a frame or two of run-up,
+        // and a packet's stamp may be a little after the samples it starts.
+        let target = ((seconds - 0.5).max(0.0) * f64::from(ff::ffi::AV_TIME_BASE)).round();
+        #[expect(clippy::cast_possible_truncation, reason = "a time in the clip, rounded, fits i64")]
+        let target = target as i64;
+        decoder.input.seek(target, ..target).map_err(|e| {
+            Error::new(ErrorCode::Unreadable, format!("cannot seek {} to {seconds} s: {e}", path.display()))
+        })?;
+        decoder.decoder.flush();
+        Ok(decoder)
+    }
+
     /// How many broken packets and frames were skipped so far.
     #[must_use]
     pub fn skipped(&self) -> u64 {

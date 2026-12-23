@@ -226,8 +226,8 @@ impl SoundThread {
         }
     }
 
-    /// Starts sound from `seconds` into the clip: every stream decoded afresh from its start
-    /// (seeking comes with M3.1), the mixer at that position, the sink running.
+    /// Starts sound from `seconds` into the clip: every stream decoded afresh from there,
+    /// the mixer at that position, the sink running.
     fn play(&mut self, seconds: f64) {
         let rate = self.sink.rate();
         let Some(clip) = &mut self.clip else { return };
@@ -239,7 +239,7 @@ impl SoundThread {
         );
         clip.mixer.meter_on(Arc::clone(&self.meters));
         for (stream, slot) in (0u32..).zip(&mut clip.decoders) {
-            *slot = match AudioDecoder::open(&clip.path, &clip.info, stream, rate) {
+            *slot = match AudioDecoder::open_at(&clip.path, &clip.info, stream, rate, seconds) {
                 Ok(decoder) => Some(decoder),
                 Err(e) => {
                     crate::log_warn!("audio stream {stream} is silent: {}", e.message());

@@ -104,3 +104,38 @@ fn the_stream_ends_once_and_its_samples_follow_on_without_gaps() {
     let expected = 48_000.0 * info.duration_s();
     assert!((total as f64 - expected).abs() < 48_000.0 * 0.1, "{total} samples for {expected}");
 }
+
+#[test]
+fn a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("sync.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let mut decoder = AudioDecoder::open_at(&path, &info, 0, 48_000, 40.0).expect("open at 40 s");
+    let first = decoder.next_chunk().expect("chunk").expect("samples");
+    let at = first.start as f64 / 48_000.0;
+    assert!((38.5..=40.0).contains(&at), "the first chunk starts at {at} s");
+    // The beep at 41 s is where it should be: the samples are the clip's, at their time.
+    let mut planes = first.planes;
+    let start = first.start;
+    while planes[0].len() < 48_000 * 3 {
+        let chunk = decoder.next_chunk().expect("chunk").expect("samples");
+        for (plane, got) in planes.iter_mut().zip(&chunk.planes) {
+            plane.extend_from_slice(got);
+        }
+    }
+    let beep_at = |tenths: u64| {
+        let from = usize::try_from(tenths * 4_800 - start).expect("after the start");
+        power_at(&planes[0][from..from + 2400], 48_000, 3000.0)
+    };
+    assert!(beep_at(410) > 100.0 * beep_at(405), "the beep at 41 s is there, and not at 40.5");
+    assert!(decoder.next_chunk().is_ok());
+}
+
+#[test]
+fn starting_at_0_or_before_is_the_start() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g1.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let mut decoder = AudioDecoder::open_at(&path, &info, 0, 48_000, -3.0).expect("open");
+    assert_eq!(decoder.next_chunk().expect("chunk").expect("samples").start, 0);
+}

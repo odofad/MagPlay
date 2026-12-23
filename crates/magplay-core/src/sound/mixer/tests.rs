@@ -199,3 +199,33 @@ fn the_meters_show_each_channels_peak_before_volume_and_mute() {
         assert!((peak - 0.1).abs() < 0.02, "channel {channel} peaks at {peak}");
     }
 }
+
+#[test]
+fn samples_from_before_the_position_are_dropped_and_the_rest_joins_on() {
+    // A decoder started at 1000 gives a chunk from 900: the 100 before are not wanted.
+    let mut mixer = Mixer::new(&[1], 1000, SoundChoice::default());
+    let planes = vec![(0..200).map(|i| i as f32 / 1000.0).collect::<Vec<f32>>()];
+    mixer.push(&AudioChunk { stream: 0, start: 900, planes });
+    assert_eq!(mixer.buffered(0), 100);
+    let mut out = vec![0.0f32; 4];
+    mixer.mix_into(&mut out);
+    let bits: Vec<u32> = out.iter().map(|v| v.to_bits()).collect();
+    assert_eq!(bits, [0.1, 0.1, 0.101, 0.101].map(f32::to_bits), "sample 1000 is the 100th");
+    // Wholly before: nothing.
+    mixer.push(&AudioChunk { stream: 0, start: 0, planes: vec![vec![9.0; 50]] });
+    assert_eq!(mixer.buffered(0), 98);
+}
+
+#[test]
+fn a_gap_forward_is_silence_and_a_step_back_replaces_what_was_held() {
+    let mut mixer = Mixer::new(&[1], 0, SoundChoice::default());
+    mixer.push(&AudioChunk { stream: 0, start: 0, planes: vec![vec![0.5; 10]] });
+    mixer.push(&AudioChunk { stream: 0, start: 15, planes: vec![vec![0.5; 5]] });
+    assert_eq!(mixer.buffered(0), 20, "ten, five of silence, five");
+    let mut out = [0.0f32; 40];
+    mixer.mix_into(&mut out[..30]);
+    assert!(out[20..30].iter().all(|&s| s == 0.0), "the gap");
+    // Back to 12 with an overlap: the five from 15 on go, the new ones stay.
+    mixer.push(&AudioChunk { stream: 0, start: 12, planes: vec![vec![0.25; 10]] });
+    assert_eq!(mixer.buffered(0), 7, "15 to 22 of the new chunk");
+}

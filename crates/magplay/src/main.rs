@@ -61,9 +61,10 @@ fn main() -> ExitCode {
     };
     match mode {
         Mode::Headless => {
-            // Nothing is drawn, so hello says software GL (M4.6 documents this mode).
+            // Nothing is drawn and nothing is heard, so hello says software GL and no sound
+            // device is opened (M4.6 documents this mode).
             let hello = run::hello(Backend::Gl, Drawing::Software);
-            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen);
+            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen, run::Sound::Silent);
             magplay_core::log_info!("magplay ended: {}", ended.why());
             ExitCode::SUCCESS
         }
@@ -80,7 +81,7 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
         let window = handle.clone();
         let player = std::thread::Builder::new().name("player".into()).spawn(move || {
             let hello = run::hello(ready.backend, ready.drawing);
-            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &handle);
+            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &handle, run::Sound::Device);
             magplay_core::log_info!("magplay ended: {}", ended.why());
             handle.close();
         });

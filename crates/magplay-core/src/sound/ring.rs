@@ -68,6 +68,12 @@ impl Producer {
         count
     }
 
+    /// How many samples the ring holds in all.
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.shared.slots.len()
+    }
+
     /// Samples written so far, ever.
     #[must_use]
     pub fn written(&self) -> u64 {

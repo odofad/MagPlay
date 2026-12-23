@@ -87,7 +87,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.2 ✓ | Audio decode: `swresample` to `f32` at the device rate, per stream, kept apart (never downmixed) | Headless: each channel's tone is found at its frequency | M |
 | M2.3 ✓ | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
 | M2.4 ✓ | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order; one channel on both sides; PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
-| M2.5 | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
+| M2.5 ✓ | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
 | M2.6 | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
 | M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
 | M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
@@ -126,7 +126,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on the stick). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on the stick | M |
 | M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename. Only a size the person chose is kept: under a tiling compositor the window's size is the compositor's, and is not saved (S0) | Round-trip test; a broken file gives defaults and a warning | S |
 | M4.5 | Errors and exit codes complete: every code in PLAN §4 reachable and in a transcript; exit codes written into PLAN §4 | Contract transcripts | M |
-| M4.6 | Headless mode for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
+| M4.6 | Headless mode (no window, and no sound device: `--headless` never sends `no_device`, so a host's transcript is the same on every machine; decided at M2.5) for hosts' tests: a documented switch, no window, null sound, the same events (built on M1.6's test switch) | Contract transcripts run in headless mode | S |
 | M4.7 | With the Magvault team: a Magvault test drives MagPlay end to end in headless mode | Magvault's test passing against a MagPlay build | M |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** reverse on real proxies; the Logging screen driving MagPlay with keys from both windows; the window placed by a compositor rule on its app id.

@@ -27,8 +27,15 @@ fn run_lines(lines: &[&str], end: Input) -> (Ended, Vec<Event>) {
     // Dropped, so the loop ends after the last input even when that is not `Closed`.
     drop(sender);
     let shared = Shared::default();
-    let ended =
-        run(&receiver, &mut Writer::to(Box::new(shared.clone())), hello(Backend::Vulkan, Drawing::Gpu), &NoScreen);
+    let ended = run_on(
+        &receiver,
+        &mut Writer::to(Box::new(shared.clone())),
+        hello(Backend::Vulkan, Drawing::Gpu),
+        &NoScreen,
+        Box::new(magplay_core::clock::ManualClock::new()),
+        None,
+        None,
+    );
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
     (ended, text.lines().map(|l| serde_json::from_str(l).expect("an event")).collect())
 }
@@ -96,7 +103,8 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state = Loop { player, feed: None, screen: &screen, muted: Muted::Off };
+    let mut state =
+        Loop { player, feed: None, screen: &screen, muted: Muted::Off, sound: None, choice: SoundChoice::default() };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // The decode thread brings frame 3 soon; nothing else moves, so it is shown once.
@@ -123,7 +131,15 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
     let screen = Noted::default();
     let shared = Shared::default();
     let clock = Box::new(magplay_core::clock::ManualClock::new());
-    run_on(&receiver, &mut Writer::to(Box::new(shared.clone())), hello(Backend::Gl, Drawing::Gpu), &screen, clock);
+    run_on(
+        &receiver,
+        &mut Writer::to(Box::new(shared.clone())),
+        hello(Backend::Gl, Drawing::Gpu),
+        &screen,
+        clock,
+        None,
+        None,
+    );
     assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On"]);
     // Toggle with no clip is an error with no id; nothing else is written but hello.
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
@@ -140,7 +156,8 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state = Loop { player, feed: None, screen: &screen, muted: Muted::Off };
+    let mut state =
+        Loop { player, feed: None, screen: &screen, muted: Muted::Off, sound: None, choice: SoundChoice::default() };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // In place of the decode thread: a source that cannot start.
@@ -172,6 +189,88 @@ fn the_window_hears_of_mute_when_it_changes() {
     sender.send(Input::Closed).expect("send");
     let screen = Noted::default();
     let clock = Box::new(magplay_core::clock::ManualClock::new());
-    run_on(&receiver, &mut Writer::to(Box::new(Shared::default())), hello(Backend::Gl, Drawing::Gpu), &screen, clock);
+    run_on(
+        &receiver,
+        &mut Writer::to(Box::new(Shared::default())),
+        hello(Backend::Gl, Drawing::Gpu),
+        &screen,
+        clock,
+        None,
+        None,
+    );
     assert_eq!(*screen.0.lock().expect("lock"), ["muted On", "muted Off"]);
+}
+
+#[test]
+fn no_device_is_said_once_after_hello_and_magplay_plays_silent() {
+    let no_device = Error::new(ErrorCode::NoDevice, "a test double: no sound output device; playing silent");
+    let (sender, receiver) = mpsc::channel();
+    sender.send(Input::Line(br#"{"cmd":"close","id":1}"#.to_vec())).expect("send");
+    sender.send(Input::Closed).expect("send");
+    let shared = Shared::default();
+    let clock = Box::new(magplay_core::clock::ManualClock::new());
+    let hello = hello(Backend::Gl, Drawing::Gpu);
+    run_on(
+        &receiver,
+        &mut Writer::to(Box::new(shared.clone())),
+        hello,
+        &NoScreen,
+        clock,
+        None,
+        Some(Event::error(None, &no_device)),
+    );
+    let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
+    let events: Vec<Event> = text.lines().map(|l| serde_json::from_str(l).expect("event")).collect();
+    assert!(
+        matches!(
+            &events[..],
+            [
+                Event::Hello(_),
+                Event::Error { id: None, code: ErrorCode::NoDevice, .. },
+                Event::Closed,
+                Event::Ok { .. }
+            ]
+        ),
+        "{events:?}"
+    );
+}
+
+#[test]
+fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
+    use magplay_core::sound::engine::SoundEngine;
+    use magplay_core::sound::NullAudioSink;
+    let (producer, consumer) = SoundEngine::ring_for(48_000);
+    let sink = NullAudioSink::new(consumer, 48_000);
+    let engine = SoundEngine::spawn(Box::new(sink.clone()), producer).expect("the sound thread");
+    let manifest = magplay_core::fixture::Manifest::load();
+    let path = manifest.path_of(manifest.clip("ch8.mp4"));
+    let open =
+        format!(r#"{{"cmd":"open","path":{},"frame":50,"play":true}}"#, serde_json::to_string(&path).expect("path"));
+    let screen = Noted::default();
+    let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
+    let mut state = Loop {
+        player,
+        feed: None,
+        screen: &screen,
+        muted: Muted::Off,
+        sound: Some(engine),
+        choice: SoundChoice::default(),
+    };
+    let (events, _) = state.input(Input::Line(open.into_bytes()));
+    state.follow(&events);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while sink.available() == 0 && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert!(sink.available() > 0, "the sound thread fills the ring once play starts");
+    let playhead = state.sound.as_ref().and_then(SoundEngine::playhead).expect("sound plays");
+    assert!((playhead.as_secs_f64() - 2.0).abs() < 1e-6, "from frame 50 at 25 fps: {playhead:?}");
+    let (events, _) = state.input(Input::Line(br#"{"cmd":"pause"}"#.to_vec()));
+    state.follow(&events);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let playing = |state: &Loop<'_>| state.sound.as_ref().and_then(SoundEngine::playhead).is_some();
+    while playing(&state) && std::time::Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    assert!(!playing(&state), "paused: no sound plays");
 }

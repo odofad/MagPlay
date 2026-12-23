@@ -32,6 +32,7 @@ static COUNTING: Counting = Counting;
 fn the_callbacks_path_does_not_allocate() {
     let (mut producer, consumer) = ring::ring(1024);
     let mut sink = NullAudioSink::new(consumer, 48_000);
+    sink.set_running(Running::Yes);
     let mut out = vec![0.0f32; 256];
     producer.push(&vec![0.5; 512]);
     let before = ALLOCATIONS.with(Cell::get);
@@ -51,6 +52,7 @@ fn the_null_sink_counts_frames_played_and_fills_the_rest_with_silence() {
     let (mut producer, consumer) = ring::ring(64);
     let mut sink = NullAudioSink::new(consumer, 44_100);
     assert_eq!(sink.rate(), 44_100);
+    sink.set_running(Running::Yes);
     producer.push(&[1.0, -1.0, 0.5, -0.5]);
     let mut out = [9.0f32; 6];
     sink.pull(&mut out);

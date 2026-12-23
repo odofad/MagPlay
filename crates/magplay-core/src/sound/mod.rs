@@ -6,10 +6,13 @@
 //! The real sink is `cpal`'s device (M2.5); `NullAudioSink` is for tests and for playing
 //! silent when there is no device (`no_device`, PLAN §4).
 
+pub mod device;
+pub mod engine;
 pub mod mixer;
 pub mod ring;
 
 use ring::Consumer;
+use std::sync::{Arc, Mutex};
 
 /// Whether sound is muted, for the key map and the window (no bare bools, rulebook §4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +33,15 @@ impl From<&mixer::SoundChoice> for Muted {
     }
 }
 
+/// Whether a sink plays the ring, or drains it to silence (while paused, or between clips).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Running {
+    /// The ring is played.
+    Yes,
+    /// The ring is drained; only silence goes out.
+    No,
+}
+
 /// Stereo out: two samples a frame, left then right.
 pub const OUT_CHANNELS: usize = 2;
 
@@ -41,33 +53,61 @@ pub trait AudioSink: Send {
     fn played(&self) -> u64;
     /// How many times the ring ran empty while playing.
     fn underruns(&self) -> u64;
+    /// Plays the ring, or drains it to silence.
+    fn set_running(&mut self, running: Running);
 }
 
-/// A sink that plays nothing: a test, or a clock, pulls frames from it.
+/// A sink that plays nothing: a test, or a clock, pulls frames from it. Clones share one
+/// sink, so a test can pull from the sink the sound thread owns. (A lock is fine here: this
+/// is never a device's callback.)
+#[derive(Clone)]
 pub struct NullAudioSink {
-    consumer: Consumer,
+    inner: Arc<Mutex<NullInner>>,
     rate: u32,
+}
+
+struct NullInner {
+    consumer: Consumer,
     underruns: u64,
     /// Frames handed out, silence included: the device plays on through an underrun.
     frames: u64,
+    running: Running,
 }
 
 impl NullAudioSink {
     /// A sink at `rate` reading from `consumer`.
     #[must_use]
     pub fn new(consumer: Consumer, rate: u32) -> Self {
-        Self { consumer, rate, underruns: 0, frames: 0 }
+        let inner = NullInner { consumer, underruns: 0, frames: 0, running: Running::No };
+        Self { inner: Arc::new(Mutex::new(inner)), rate }
     }
 
     /// Plays the next frames into `out` (interleaved stereo), as a device's callback would:
-    /// what the ring lacks is silence, and counts as one underrun.
-    pub fn pull(&mut self, out: &mut [f32]) {
-        let got = self.consumer.pop(out);
-        self.frames += (out.len() / OUT_CHANNELS) as u64;
+    /// what the ring lacks is silence, and counts as one underrun; while not running, the
+    /// ring is drained and only silence goes out.
+    pub fn pull(&self, out: &mut [f32]) {
+        let mut inner = self.lock();
+        let got = inner.consumer.pop(out);
+        if inner.running == Running::No {
+            out.fill(0.0);
+            return;
+        }
+        inner.frames += (out.len() / OUT_CHANNELS) as u64;
         if got < out.len() {
-            self.underruns += 1;
+            inner.underruns += 1;
             out[got..].fill(0.0);
         }
+    }
+
+    /// How many samples the ring holds for the next pull.
+    #[must_use]
+    pub fn available(&self) -> usize {
+        self.lock().consumer.available()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, NullInner> {
+        // A poisoned lock holds only counts; they are still right to read.
+        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -77,11 +117,15 @@ impl AudioSink for NullAudioSink {
     }
 
     fn played(&self) -> u64 {
-        self.frames
+        self.lock().frames
     }
 
     fn underruns(&self) -> u64 {
-        self.underruns
+        self.lock().underruns
+    }
+
+    fn set_running(&mut self, running: Running) {
+        self.lock().running = running;
     }
 }
 

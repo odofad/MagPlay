@@ -171,6 +171,12 @@ impl Mixer {
         }
     }
 
+    /// How many samples of `stream` are held beyond the mixer's position.
+    #[must_use]
+    pub fn buffered(&self, stream: usize) -> u64 {
+        self.streams.get(stream).map_or(0, |b| b.end().saturating_sub(self.position))
+    }
+
     /// How many frames can be mixed now: every heard stream has them, or has ended.
     #[must_use]
     pub fn ready(&self) -> usize {

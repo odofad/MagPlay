@@ -9,13 +9,16 @@
 
 use crate::protocol::{self, Input, Writer};
 use magplay_core::clock::{Clock, MonotonicClock};
-use magplay_core::command::event::{Backend, Drawing, Event, Hello};
+use magplay_core::command::event::{Backend, Drawing, Event, Hello, PlayState};
 use magplay_core::command::{Command, Request, Window};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
 use magplay_core::player::feed::FrameFeed;
 use magplay_core::player::Player;
+use magplay_core::sound::device::DeviceSink;
+use magplay_core::sound::engine::{self, Control, SoundEngine};
+use magplay_core::sound::mixer::SoundChoice;
 use magplay_core::sound::Muted;
 use magplay_view::window::FullScreen;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -88,24 +91,67 @@ pub fn hello(backend: Backend, drawing: Drawing) -> Hello {
     Hello::new(env!("CARGO_PKG_VERSION"), backend, drawing)
 }
 
-/// Sends `hello`, then runs the loop on `inputs`, writing to `out` and showing frames on
-/// `screen`, until `quit` or the host goes.
-pub fn run(inputs: &Receiver<Input>, out: &mut Writer, hello: Hello, screen: &dyn Screen) -> Ended {
-    run_on(inputs, out, hello, screen, Box::new(MonotonicClock::new()))
+/// Where sound goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sound {
+    /// The default output device; with none, the host hears `no_device` once and MagPlay
+    /// plays silent (PLAN §4).
+    Device,
+    /// Nowhere: headless, for hosts' tests, where a transcript must not depend on the
+    /// machine's sound.
+    Silent,
 }
 
-/// [`run`] on a given clock.
+/// Sends `hello`, then runs the loop on `inputs`, writing to `out` and showing frames on
+/// `screen`, with sound as `sound` says, until `quit` or the host goes.
+pub fn run(inputs: &Receiver<Input>, out: &mut Writer, hello: Hello, screen: &dyn Screen, sound: Sound) -> Ended {
+    let (engine, no_device) = match sound {
+        Sound::Silent => (None, None),
+        Sound::Device => match sound_engine() {
+            Ok(engine) => (Some(engine), None),
+            Err(error) => {
+                magplay_core::log_warn!("{}", error.message());
+                (None, Some(Event::error(None, &error)))
+            }
+        },
+    };
+    run_on(inputs, out, hello, screen, Box::new(MonotonicClock::new()), engine, no_device)
+}
+
+/// The sound thread on the default device.
+fn sound_engine() -> Result<SoundEngine, Error> {
+    let (sink, producer) = DeviceSink::open(SoundEngine::ring_for).map_err(|e| engine::no_device(&e))?;
+    SoundEngine::spawn(Box::new(sink), producer)
+        .map_err(|e| Error::new(ErrorCode::NoDevice, format!("cannot start the sound thread: {e}; playing silent")))
+}
+
+/// [`run`] on a given clock and sound engine (`None`: silent), with an event to send after
+/// `hello`.
 fn run_on(
     inputs: &Receiver<Input>,
     out: &mut Writer,
     hello: Hello,
     screen: &dyn Screen,
     clock: Box<dyn Clock>,
+    sound: Option<SoundEngine>,
+    after_hello: Option<Event>,
 ) -> Ended {
     if out.send(&Event::Hello(hello)).is_err() {
         return Ended::HostGone;
     }
-    let mut state = Loop { player: Player::new(clock), feed: None, screen, muted: Muted::Off };
+    if let Some(event) = after_hello {
+        if out.send(&event).is_err() {
+            return Ended::HostGone;
+        }
+    }
+    let mut state = Loop {
+        player: Player::new(clock),
+        feed: None,
+        screen,
+        muted: Muted::Off,
+        sound,
+        choice: SoundChoice::default(),
+    };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
             Ok(input) => state.input(input),
@@ -134,6 +180,10 @@ struct Loop<'a> {
     screen: &'a dyn Screen,
     /// What the window was last told.
     muted: Muted,
+    /// The sound thread, or `None` when playing silent.
+    sound: Option<SoundEngine>,
+    /// What the sound thread was last told is heard.
+    choice: SoundChoice,
 }
 
 impl Loop<'_> {
@@ -199,6 +249,10 @@ impl Loop<'_> {
             self.muted = muted;
             self.screen.set_muted(muted);
         }
+        if self.choice != *self.player.sound() {
+            self.choice = self.player.sound().clone();
+            self.sound(Control::Choice(self.choice.clone()));
+        }
         for event in events {
             match event {
                 Event::Opened(_) => {
@@ -206,10 +260,24 @@ impl Loop<'_> {
                         self.player.path().zip(self.player.media()).map(|(path, info)| {
                             (FrameFeed::decoding(path.to_path_buf(), info.clone()), info.video.colour)
                         });
+                    if let Some((path, info)) = self.player.path().zip(self.player.media()) {
+                        let open = Control::Open {
+                            path: path.to_path_buf(),
+                            info: Box::new(info.clone()),
+                            choice: self.choice.clone(),
+                        };
+                        self.sound(open);
+                    }
+                    if self.player.state() == PlayState::Playing {
+                        self.sound_from_the_frame_due();
+                    }
                 }
+                Event::State { state: PlayState::Playing } => self.sound_from_the_frame_due(),
+                Event::State { state: PlayState::Paused | PlayState::Ended } => self.sound(Control::Stop),
                 Event::Closed => {
                     self.feed = None;
                     self.screen.clear();
+                    self.sound(Control::Close);
                 }
                 _ => {}
             }
@@ -218,6 +286,20 @@ impl Loop<'_> {
             if let Some(frame) = feed.take_due(due) {
                 self.screen.show(frame, *colour);
             }
+        }
+    }
+
+    /// Tells the sound thread, if there is one.
+    fn sound(&self, control: Control) {
+        if let Some(engine) = &self.sound {
+            engine.send(control);
+        }
+    }
+
+    /// Sound from where the picture is.
+    fn sound_from_the_frame_due(&self) {
+        if let (Some(info), Some(frame)) = (self.player.media(), self.player.frame()) {
+            self.sound(Control::Play { seconds: info.video.timeline.seconds_of(frame) });
         }
     }
 

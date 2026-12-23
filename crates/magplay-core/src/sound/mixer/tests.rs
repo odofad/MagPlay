@@ -157,3 +157,16 @@ fn channels_the_clip_does_not_have_are_left_out_of_the_routes() {
     // Only channel 1 is there, so it is one channel alone: both sides.
     assert!(out.iter().all(|&s| (s - 0.5).abs() < 1e-6), "{out:?}");
 }
+
+#[test]
+fn set_choice_changes_what_the_next_frames_carry() {
+    let mut mixer = Mixer::new(&[1, 1], 0, SoundChoice::default());
+    mixer.push(&AudioChunk { stream: 0, start: 0, planes: vec![vec![0.5; 10]] });
+    mixer.push(&AudioChunk { stream: 1, start: 0, planes: vec![vec![-0.5; 10]] });
+    let mut out = vec![0.0f32; 4];
+    mixer.mix_into(&mut out);
+    assert!(out.iter().all(|&s| s.abs() < 1e-6), "both cancel: {out:?}");
+    mixer.set_choice(choice(&[1], ChannelMap::Mix));
+    mixer.mix_into(&mut out);
+    assert!(out.iter().all(|&s| (s + 0.5).abs() < 1e-6), "channel 1 alone: {out:?}");
+}

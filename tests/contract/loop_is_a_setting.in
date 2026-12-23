@@ -1,0 +1,6 @@
+{"cmd":"loop","on":true,"id":1}
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","frame":149,"id":2}
+{"cmd":"loop","on":"yes","id":3}
+{"cmd":"loop","id":4}
+{"cmd":"loop","on":false,"id":5}
+{"cmd":"quit","id":6}

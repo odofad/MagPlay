@@ -60,6 +60,15 @@ enum Master {
     Sound,
 }
 
+/// Whether the clip plays again from frame 0 after its last frame (`loop`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Looping {
+    /// The frame after the last is frame 0.
+    On,
+    /// After the last frame playback ends.
+    Off,
+}
+
 /// Playback state and its rules.
 pub struct Player {
     clock: Box<dyn Clock>,
@@ -77,6 +86,10 @@ pub struct Player {
     rate: Rate,
     /// Whether the overlay is drawn: kept from one clip to the next.
     overlay: Overlay,
+    /// Whether the clip loops: kept from one clip to the next.
+    looping: Looping,
+    /// Whether playback went round from the last frame to frame 0 since last asked.
+    wrapped: bool,
     clip: Option<Clip>,
     state: PlayState,
     frame: FrameNumber,
@@ -97,6 +110,8 @@ impl Player {
             sound: SoundChoice::default(),
             rate: Rate::Pause,
             overlay: Overlay::Shown,
+            looping: Looping::Off,
+            wrapped: false,
             clip: None,
             state: PlayState::Paused,
             frame: FrameNumber(0),
@@ -152,7 +167,8 @@ impl Player {
             Command::Rate { .. } => Err(not_built("M4.1")),
             Command::Seek(seek) => self.seek(seek),
             Command::Step { frames } => self.step(*frames),
-            Command::Loop { .. } => Err(not_built("M3.7")),
+            Command::Loop { on: true } => Ok(self.set_looping(Looping::On)),
+            Command::Loop { on: false } => Ok(self.set_looping(Looping::Off)),
             Command::Audio(audio) => self.audio(audio),
             Command::Overlay { on: true, title } => Ok(self.overlay(Overlay::Shown, title.as_deref())),
             Command::Overlay { on: false, title } => Ok(self.overlay(Overlay::Hidden, title.as_deref())),
@@ -169,6 +185,25 @@ impl Player {
             clip.title = Some(title.to_string());
         }
         Vec::new()
+    }
+
+    /// `loop`: whether the clip plays again from frame 0 after its last frame. Kept from
+    /// one clip to the next. Turned on after the end, the clip stays ended until `play`.
+    fn set_looping(&mut self, looping: Looping) -> Vec<Event> {
+        self.looping = looping;
+        Vec::new()
+    }
+
+    /// Whether the clip loops.
+    #[must_use]
+    pub fn looping(&self) -> Looping {
+        self.looping
+    }
+
+    /// Whether playback went round to frame 0 since this was last asked: sound starts
+    /// again from the picture then.
+    pub fn take_wrapped(&mut self) -> bool {
+        std::mem::take(&mut self.wrapped)
     }
 
     /// Whether the overlay is drawn.
@@ -250,6 +285,9 @@ impl Player {
             }
         };
         let last = clip.last();
+        if due > last && self.looping == Looping::On {
+            return self.wrap(due, now);
+        }
         if due > last {
             self.frame = last;
             self.anchor = None;
@@ -269,6 +307,22 @@ impl Player {
         } else {
             vec![self.position(now)]
         }
+    }
+
+    /// Round again: the frame after the last is frame 0, and the clock runs on with no gap,
+    /// so the anchor moves to where frame 0 was due. Sound starts again from there (the loop
+    /// restarts it, as after a seek); what it said before is stale.
+    fn wrap(&mut self, due: FrameNumber, now: Duration) -> Vec<Event> {
+        let Some(clip) = &self.clip else { return Vec::new() };
+        let timeline = clip.info.video.timeline;
+        let wrapped = FrameNumber(due.0 % clip.info.video.frames.max(1));
+        let since = Duration::from_secs_f64(timeline.seconds_of(wrapped) / f64::from(self.speed()));
+        self.anchor = Some(Anchor { frame: FrameNumber(0), at: now.saturating_sub(since) });
+        self.master = Master::Monotonic;
+        self.stale_sound = self.sound_start;
+        self.wrapped = true;
+        self.frame = wrapped;
+        vec![self.position(now)]
     }
 
     /// A `position` event for the frame shown, noting when it went out.

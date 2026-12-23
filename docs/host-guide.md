@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.6.
+Last brought up to date: 24 December 2026, after M3.7.
 
 ## 1. Starting MagPlay
 
@@ -38,6 +38,7 @@ Last brought up to date: 24 December 2026, after M3.6.
 - `play`, `pause`, `toggle`: `state` when it changes, then `position`, then `ok`. `play` when already playing is `ok` with nothing else. *(M1.5)*
 - `position` comes with every change while paused, and **at most ten times a second** while playing: `frame`, `seconds`, `tc` (the frame's timecode as a string, `;` before the frames when drop-frame, or null when the clip has none), `rate` (0 paused, 1 playing). A host that wants every frame reads `frame` from `position`, not a count of events. *(M1.5; test `position_goes_out_at_most_ten_times_a_second_while_playing`)*
 - At the last frame: `position`, then `state` `ended`. `play` after the end starts again from frame 0. *(M1.5)*
+- `loop` with `on` true makes the frame after the last frame 0, with no gap in the clock and no `state` event: playing goes on, `position` shows the frame going round, and sound starts again from the picture. It is a setting, kept from one clip to the next and across `close`; reply `ok` and nothing else. Turned on after the end, the clip stays ended until `play`; turned off mid-round, the round ends as usual. *(M3.7; transcript `loop_is_a_setting`; test `looping_the_frame_after_the_last_is_frame_0_with_no_gap_in_the_clock`)*
 - The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
 - Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
@@ -107,7 +108,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

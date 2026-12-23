@@ -140,7 +140,7 @@ fn errors_change_nothing() {
         play: Some(true),
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
-    assert_eq!(p.apply(&Command::Loop { on: true }).expect_err("not built").code(), ErrorCode::BadCommand);
+    assert_eq!(p.apply(&Command::Keys { own: Vec::new() }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!(p.apply(&Command::Rate { value: Rate::Back2 }).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
@@ -523,4 +523,55 @@ fn the_readout_follows_the_frame_the_title_and_the_overlay_switch() {
     let readout = p.readout().expect("a readout");
     assert_eq!((readout.tc, readout.title), (None, None));
     assert_eq!(p.overlay_shown(), Overlay::Shown);
+}
+
+#[test]
+fn looping_the_frame_after_the_last_is_frame_0_with_no_gap_in_the_clock() {
+    let (mut p, clock) = player();
+    assert_eq!(p.apply(&Command::Loop { on: true }).expect("loop"), [], "a setting: no events, kept for the clip");
+    assert_eq!(p.looping(), Looping::On);
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    // 150 frames at 25: 6 s. At 6.2 s the frame due is 155, which is frame 5 of the next round.
+    clock.advance(Duration::from_millis(6200));
+    let events = p.tick();
+    assert_eq!(events, [position(5, 0.2, Rate::Forward1)]);
+    assert_eq!(p.state(), PlayState::Playing);
+    assert!(p.take_wrapped(), "sound starts again from the picture");
+    assert!(!p.take_wrapped(), "once");
+    // The clock runs on: 0.8 s later it is frame 25.
+    clock.advance(Duration::from_millis(800));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(25)));
+    // Two rounds at once wrap too.
+    clock.advance(Duration::from_millis(12_000));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(25)));
+    // At 4× from frame 25: 2 s is 200 frames on, which is frame 75 of the next round.
+    p.apply(&rate(Rate::Forward4)).expect("4x");
+    clock.advance(Duration::from_millis(2000));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(75)));
+    assert!(p.take_wrapped());
+    // Off again: the next round ends.
+    p.apply(&Command::Loop { on: false }).expect("loop");
+    clock.advance(Duration::from_secs(10));
+    assert_eq!(kinds(&p.tick()), ["position", "ended"]);
+    assert!(!p.take_wrapped());
+}
+
+#[test]
+fn looping_turned_on_after_the_end_waits_for_play() {
+    let (mut p, clock) = player();
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    clock.advance(Duration::from_secs(10));
+    assert_eq!(kinds(&p.tick()), ["position", "ended"]);
+    p.apply(&Command::Loop { on: true }).expect("loop");
+    clock.advance(Duration::from_secs(1));
+    assert!(p.tick().is_empty());
+    assert_eq!(p.state(), PlayState::Ended);
+    let events = p.apply(&Command::Play).expect("plays");
+    assert_eq!(frames_in(&events), [0]);
+    clock.advance(Duration::from_millis(6040));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(1)), "round again");
 }

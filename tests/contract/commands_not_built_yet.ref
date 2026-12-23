@@ -6,6 +6,6 @@
 {"event": "ok", "id": 3}
 # log
 <time>  INFO   main      magplay <version> started
-<time>  WARN   run       a command failed: this command is not built yet (build plan M3.7)
+<time>  WARN   run       a command failed: this command is not built yet (build plan M4.1)
 <time>  WARN   run       a command failed: this command is not built yet (build plan M4.2)
 <time>  INFO   main      magplay ended: the host sent quit

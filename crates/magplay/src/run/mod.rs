@@ -193,6 +193,10 @@ fn run_on(
         };
         if ended.is_none() {
             events.extend(state.player.tick());
+            if state.player.take_wrapped() && state.sound_wanted() {
+                // The loop went round: sound from frame 0, as after a seek.
+                state.sound_from_the_frame_due();
+            }
         }
         state.follow(&events);
         events.extend(state.failures());

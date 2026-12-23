@@ -144,14 +144,11 @@ fn run_on(
             return Ended::HostGone;
         }
     }
-    let mut state = Loop {
-        player: Player::new(clock),
-        feed: None,
-        screen,
-        muted: Muted::Off,
-        sound,
-        choice: SoundChoice::default(),
-    };
+    let mut player = Player::new(clock);
+    if let Some(engine) = &sound {
+        player.set_sound_clock(Box::new(engine.clock()));
+    }
+    let mut state = Loop { player, feed: None, screen, muted: Muted::Off, sound, choice: SoundChoice::default() };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
             Ok(input) => state.input(input),

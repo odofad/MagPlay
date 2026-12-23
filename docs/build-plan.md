@@ -88,7 +88,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.3 ✓ | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
 | M2.4 ✓ | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order; one channel on both sides; PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
 | M2.5 ✓ | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
-| M2.6 | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
+| M2.6 ✓ | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
 | M2.7 | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
 | M2.8 | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 

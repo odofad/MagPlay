@@ -2,17 +2,51 @@
 //! since the clock started.
 //!
 //! Clocks are injected, so tests run on a [`ManualClock`] that moves only when the test
-//! moves it. The real clocks are [`MonotonicClock`] (here) and the audio clock (M2), never
-//! the wall clock: playback must not jump when the system's time is set.
+//! moves it. The real clocks are [`MonotonicClock`] (here) and the audio clock (a
+//! [`SoundClock`], the sound thread's), never the wall clock: playback must not jump when the
+//! system's time is set.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A source of elapsed time for playback.
 pub trait Clock: Send + Sync {
     /// Time passed since the clock started. Never goes back.
     fn now(&self) -> Duration;
+}
+
+/// The audio clock: where sound is in the clip, while it plays at 1×. The master clock then
+/// (PLAN §3), because the device's rate is the one the ear follows.
+pub trait SoundClock: Send {
+    /// Seconds into the clip that the device is playing now; `None` while no sound plays
+    /// (paused, muted, another rate, no device, or the sound thread not started yet).
+    fn playhead(&self) -> Option<Duration>;
+}
+
+/// A test double: the sound clock reads what the test sets. Clones share it.
+#[derive(Debug, Clone, Default)]
+pub struct ManualSoundClock {
+    playhead: Arc<Mutex<Option<Duration>>>,
+}
+
+impl ManualSoundClock {
+    /// A sound clock with no sound playing.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Sets where sound is, or `None` for no sound playing.
+    pub fn set(&self, playhead: Option<Duration>) {
+        *self.playhead.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = playhead;
+    }
+}
+
+impl SoundClock for ManualSoundClock {
+    fn playhead(&self) -> Option<Duration> {
+        *self.playhead.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 }
 
 /// The system's monotonic clock: real time that the wall clock cannot move.

@@ -11,13 +11,13 @@
 //! Seeking, stepping, other speeds, looping and sound come in later steps; until then those
 //! commands get an error naming their step.
 
-use crate::clock::Clock;
+use crate::clock::{Clock, SoundClock};
 use crate::command::event::{Event, Opened, PlayState, Position};
 use crate::command::{Audio, Command, Open, Rate};
 use crate::error::{Error, ErrorCode};
 use crate::media::{self, MediaInfo};
 use crate::sound::mixer::SoundChoice;
-use crate::time::FrameNumber;
+use crate::time::{FrameNumber, Timeline};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -44,9 +44,21 @@ struct Anchor {
     at: Duration,
 }
 
+/// Which clock the frame due follows (PLAN §3; build plan M2.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Master {
+    /// The monotonic clock, from the anchor.
+    Monotonic,
+    /// The audio clock: sound plays at 1×, not muted.
+    Sound,
+}
+
 /// Playback state and its rules.
 pub struct Player {
     clock: Box<dyn Clock>,
+    /// The audio clock, when there is sound.
+    sound_clock: Option<Box<dyn SoundClock>>,
+    master: Master,
     /// What is heard: kept from one `open` to the next (PLAN §11).
     sound: SoundChoice,
     clip: Option<Clip>,
@@ -62,6 +74,8 @@ impl Player {
     pub fn new(clock: Box<dyn Clock>) -> Self {
         Self {
             clock,
+            sound_clock: None,
+            master: Master::Monotonic,
             sound: SoundChoice::default(),
             clip: None,
             state: PlayState::Paused,
@@ -125,6 +139,11 @@ impl Player {
         }
     }
 
+    /// Gives the player the audio clock to follow while sound plays at 1×.
+    pub fn set_sound_clock(&mut self, clock: Box<dyn SoundClock>) {
+        self.sound_clock = Some(clock);
+    }
+
     /// What is heard.
     #[must_use]
     pub fn sound(&self) -> &SoundChoice {
@@ -150,15 +169,28 @@ impl Player {
         let (Some(clip), Some(anchor)) = (&self.clip, self.anchor) else { return Vec::new() };
         let now = self.clock.now();
         let timeline = clip.info.video.timeline;
-        let due = timeline
-            .pts_of(anchor.frame)
-            .and_then(|start| timeline.pts_after(start, now.saturating_sub(anchor.at)))
-            .and_then(|pts| timeline.frame_showing_at(pts))
-            .unwrap_or(anchor.frame);
+        let playhead = if self.sound.mute { None } else { self.sound_clock.as_ref().and_then(|c| c.playhead()) };
+        let due = match playhead {
+            Some(playhead) => {
+                self.master = Master::Sound;
+                // Never back: if sound started a little late, the picture waits for it.
+                frame_at(timeline, FrameNumber(0), playhead).unwrap_or(self.frame).max(self.frame)
+            }
+            None => {
+                if self.master == Master::Sound {
+                    // Hand-over to the monotonic clock: from the frame shown, now, with no jump.
+                    self.master = Master::Monotonic;
+                    self.anchor = Some(Anchor { frame: self.frame, at: now });
+                }
+                let anchor = self.anchor.unwrap_or(anchor);
+                frame_at(timeline, anchor.frame, now.saturating_sub(anchor.at)).unwrap_or(anchor.frame)
+            }
+        };
         let last = clip.last();
         if due > last {
             self.frame = last;
             self.anchor = None;
+            self.master = Master::Monotonic;
             self.state = PlayState::Ended;
             return vec![self.position(now), Event::State { state: PlayState::Ended }];
         }
@@ -229,6 +261,7 @@ impl Player {
             return Ok(events);
         }
         self.anchor = None;
+        self.master = Master::Monotonic;
         self.state = PlayState::Paused;
         events.retain(|e| !matches!(e, Event::Position(_)));
         events.push(Event::State { state: PlayState::Paused });
@@ -239,10 +272,17 @@ impl Player {
     fn close(&mut self) -> Vec<Event> {
         self.clip = None;
         self.anchor = None;
+        self.master = Master::Monotonic;
         self.state = PlayState::Paused;
         self.frame = FrameNumber(0);
         vec![Event::Closed]
     }
+}
+
+/// The frame showing `elapsed` after frame `from` started.
+fn frame_at(timeline: Timeline, from: FrameNumber, elapsed: Duration) -> Option<FrameNumber> {
+    let start = timeline.pts_of(from)?;
+    timeline.frame_showing_at(timeline.pts_after(start, elapsed)?)
 }
 
 fn no_clip() -> Error {

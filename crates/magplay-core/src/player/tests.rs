@@ -178,3 +178,63 @@ fn audio_is_kept_from_one_open_to_the_next_and_checked_against_the_clip() {
     assert!(player.sound().mute, "kept across open");
     assert_eq!(player.sound().channels, Some(vec![FlatChannel(3), FlatChannel(1)]));
 }
+
+/// The frames `position` events name, and the player's frame after.
+fn frames_in(events: &[Event]) -> Vec<u64> {
+    events.iter().filter_map(|e| if let Event::Position(p) = e { Some(p.frame.0) } else { None }).collect()
+}
+
+#[test]
+fn sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump() {
+    use crate::clock::ManualSoundClock;
+    let (mut p, mono) = player();
+    let sound = ManualSoundClock::new();
+    p.set_sound_clock(Box::new(sound.clone()));
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    // No sound yet (the thread is starting): the monotonic clock carries the picture.
+    mono.advance(Duration::from_secs(1));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(25)));
+    // Sound arrives a little behind: the picture waits, it never goes back.
+    sound.set(Some(Duration::from_millis(900)));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(25)), "no jump back to frame 22");
+    // Then sound is the master: the monotonic clock no longer moves the picture.
+    sound.set(Some(Duration::from_secs(2)));
+    mono.advance(Duration::from_secs(10));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(50)));
+    // Hand-over on mute: the monotonic clock takes over from frame 50, now, with no jump.
+    p.apply(&Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(true) })).expect("mute");
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(50)), "the hand-over itself moves nothing");
+    mono.advance(Duration::from_millis(480));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(62)), "12 frames in 480 ms from the hand-over");
+    // Unmuted: sound is the master again; it stayed on its own clock meanwhile.
+    sound.set(Some(Duration::from_millis(2600)));
+    p.apply(&Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(false) })).expect("unmute");
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(65)));
+    // Pause hands over too: the frame due comes from sound, then stays.
+    sound.set(Some(Duration::from_millis(3000)));
+    let events = p.apply(&Command::Pause).expect("pause");
+    assert_eq!(frames_in(&events), [75]);
+    sound.set(None);
+    mono.advance(Duration::from_secs(5));
+    assert!(p.tick().is_empty());
+    assert_eq!(p.frame(), Some(FrameNumber(75)));
+}
+
+#[test]
+fn the_end_comes_from_the_sound_clock_too() {
+    use crate::clock::ManualSoundClock;
+    let (mut p, _mono) = player();
+    let sound = ManualSoundClock::new();
+    p.set_sound_clock(Box::new(sound.clone()));
+    p.apply(&open("25-g25.mp4", None, Some(true))).expect("opens");
+    sound.set(Some(Duration::from_secs(7)));
+    let events = p.tick();
+    assert_eq!(kinds(&events), ["position", "ended"]);
+    assert_eq!(p.frame(), Some(FrameNumber(149)));
+}

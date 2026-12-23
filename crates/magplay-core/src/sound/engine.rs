@@ -6,6 +6,7 @@
 //! chunk of the stream that is furthest behind whenever the mixer waits for one. Underruns
 //! are counted in the callback and logged here, at most once a second.
 
+use crate::clock::SoundClock;
 use crate::error::Error;
 use crate::media::audio::AudioDecoder;
 use crate::media::MediaInfo;
@@ -122,6 +123,25 @@ impl SoundEngine {
     /// Where sound is now, in seconds into the clip, while it plays; `None` otherwise.
     #[must_use]
     pub fn playhead(&self) -> Option<Duration> {
+        self.clock().playhead()
+    }
+
+    /// The audio clock, for the player to follow (it reads the same counts).
+    #[must_use]
+    pub fn clock(&self) -> PlayheadClock {
+        PlayheadClock { playhead: Arc::clone(&self.playhead), rate: self.rate }
+    }
+}
+
+/// The audio clock: the sound thread's counts, read by the player thread.
+#[derive(Debug, Clone)]
+pub struct PlayheadClock {
+    playhead: Arc<Playhead>,
+    rate: u32,
+}
+
+impl SoundClock for PlayheadClock {
+    fn playhead(&self) -> Option<Duration> {
         let p = &self.playhead;
         if !p.playing.load(Ordering::Acquire) {
             return None;

@@ -1,0 +1,30 @@
+--- vulkan: {"event":"hello","protocol":"magplay/1","version":"0.0.0","backend":"vulkan","software":false}
+2026-12-23T17:48:32Z  INFO   window    drawing with Intel(R) UHD Graphics 630 (CFL GT2) (Vulkan, IntegratedGpu, Intel open-source Mesa driver Mesa 26.2.4-1ubuntu1~26.04.1) on Vulkan
+ok    vulkan: hello is the first line
+ok    vulkan: hello says vulkan
+ok    vulkan: software is false
+ok    vulkan: the window has the app id magplay
+ok    vulkan: the surface is Fifo
+ok    vulkan: quit is answered and ends MagPlay with 0
+--- gl: {"event":"hello","protocol":"magplay/1","version":"0.0.0","backend":"gl","software":false}
+2026-12-23T17:48:33Z  INFO   window    drawing with Mesa Intel(R) UHD Graphics 630 (CFL GT2) (Gl, IntegratedGpu,  4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1) on Gl
+ok    gl: hello is the first line
+ok    gl: hello says gl
+ok    gl: software is false
+ok    gl: the window has the app id magplay
+ok    gl: the surface is Fifo
+ok    gl: quit is answered and ends MagPlay with 0
+vulkan ok    colour-bt709.mp4: all 8 bars within 8 codes
+vulkan ok    colour-bt601.mp4: all 8 bars within 8 codes
+vulkan ok    colour-none.mp4: all 8 bars within 8 codes
+vulkan ok    colour-full.mp4: all 8 bars within 8 codes
+vulkan ok    hq-hevc10.mp4: all 8 bars within 8 codes
+gl     ok    colour-bt709.mp4: all 8 bars within 8 codes
+gl     ok    colour-bt601.mp4: all 8 bars within 8 codes
+gl     ok    colour-none.mp4: all 8 bars within 8 codes
+gl     ok    colour-full.mp4: all 8 bars within 8 codes
+gl     ok    hq-hevc10.mp4: all 8 bars within 8 codes
+player ok    colour-bt709.mp4: all 8 bars within 8 codes
+ok    player: the clip plays to its end in the window
+ok    player: quit ends MagPlay with 0
+sway.sh: all checks passed

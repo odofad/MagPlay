@@ -8,6 +8,8 @@ Keys are named without Shift unless Shift is written: `m` is the plain key, `Shi
 
 ## The keys (decided 18 December 2026)
 
+Built: `Space`, `f` and `Esc` (M1.9, checked on the stick on 23 December 2026). The rest come with their milestones.
+
 | Key | Command it sends | Value | Common in |
 |---|---|---|---|
 | `Space` | `toggle` | — | every player and editor |

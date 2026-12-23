@@ -243,6 +243,7 @@ The `cpal` callback runs on a real-time thread. A glitch there is heard.
 - Textures and buffers are made once per clip size and reused. A frame upload writes into existing textures.
 - Adapter order: a real GPU on Vulkan, then a real GPU on GL, then software rendering. MagPlay picks it itself; `wgpu`'s own choice takes software Vulkan over a real GPU on GL (PLAN §11). The backend in use is reported in `hello` (`backend`). No usable backend is `no_gpu`.
 - The present mode is set to `Fifo`, never left to `wgpu`'s default: on RADV that is `Mailbox`, which draws far more often than the screen refreshes (PLAN §11).
+- The surface format is chosen by MagPlay, not left to `wgpu`'s first offer: 8 bits a channel and not sRGB (`Bgra8Unorm` or `Rgba8Unorm`) when offered. Video is already gamma-encoded, so an sRGB surface would encode it twice; a float surface (Intel's Vulkan offers `Rgba16Float` first on a real screen) leaves the encoding to the compositor and takes twice the memory per frame (the stick's test of 23 December 2026, finding 2).
 - The window is a native Wayland window with the app id `magplay`, set in one place; the app id is a contract (compositor rules match on it). No Wayland session is `no_display`. MagPlay never asks for a position or to stay on top.
 - The picture keeps its aspect ratio (letterboxed) at every window size.
 - Overlay text is drawn so it stays readable at the smallest window size (testing guidelines §11).

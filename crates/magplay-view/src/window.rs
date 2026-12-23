@@ -244,10 +244,9 @@ impl Gpu {
         let mut config = surface
             .get_default_config(&chosen.adapter, size.width.max(1), size.height.max(1))
             .ok_or_else(|| Error::new(ErrorCode::NoGpu, "the adapter cannot draw to the window".to_string()))?;
-        // Video is already gamma-encoded: a non-sRGB surface passes the shader's values as
-        // they are. Fifo, never wgpu's default (coding rulebook §19).
-        let formats = surface.get_capabilities(&chosen.adapter).formats;
-        config.format = formats.iter().copied().find(|f| f.remove_srgb_suffix() == *f).unwrap_or(config.format);
+        config.format =
+            crate::adapter::surface_format(&surface.get_capabilities(&chosen.adapter).formats, config.format);
+        // Fifo, never wgpu's default (coding rulebook §19).
         config.present_mode = wgpu::PresentMode::Fifo;
         surface.configure(&device, &config);
         magplay_core::log_debug!(

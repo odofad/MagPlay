@@ -86,6 +86,26 @@ pub fn choose(instance: &wgpu::Instance, surface: &wgpu::Surface<'_>) -> Result<
         .ok_or_else(|| Error::new(ErrorCode::NoGpu, "no Vulkan or GL adapter can draw to the window".to_string()))
 }
 
+/// The surface format for the window, from those the adapter offers for it, first wins:
+/// 8-bit and not sRGB, then any not sRGB, then `offered_first` (wgpu's own choice).
+///
+/// Video is already gamma-encoded, so a non-sRGB surface passes the shader's values as they
+/// are. 8 bits a channel, because a float surface (which Vulkan offers first on a real
+/// screen) leaves it to the compositor to read the values as sRGB-encoded, and takes twice
+/// the memory per frame (coding rulebook §19; the stick's finding 2 of 23 December 2026).
+#[must_use]
+pub fn surface_format(offered: &[wgpu::TextureFormat], offered_first: wgpu::TextureFormat) -> wgpu::TextureFormat {
+    let not_srgb = |f: &&wgpu::TextureFormat| f.remove_srgb_suffix() == **f;
+    let eight_bit =
+        |f: &&wgpu::TextureFormat| matches!(f, wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Rgba8Unorm);
+    offered
+        .iter()
+        .find(|f| eight_bit(f) && not_srgb(f))
+        .or_else(|| offered.iter().find(not_srgb))
+        .copied()
+        .unwrap_or(offered_first)
+}
+
 /// Runs a `wgpu` future to its end on this thread. On Vulkan and GL they are ready at once;
 /// the loop only yields until they are.
 pub fn block_on<F: Future>(future: F) -> F::Output {
@@ -132,6 +152,17 @@ mod tests {
     #[test]
     fn other_backends_are_never_chosen() {
         assert_eq!(rank(wgpu::Backend::Noop, Drawing::Gpu), None);
+    }
+
+    #[test]
+    fn an_8_bit_surface_is_chosen_over_a_float_one_vulkan_offers_first() {
+        use wgpu::TextureFormat::{Bgra8Unorm, Bgra8UnormSrgb, Rgba16Float, Rgba8Unorm};
+        // Intel's anv on a real screen (the stick, 23 December 2026).
+        assert_eq!(surface_format(&[Rgba16Float, Bgra8Unorm, Bgra8UnormSrgb], Rgba16Float), Bgra8Unorm);
+        assert_eq!(surface_format(&[Bgra8UnormSrgb, Rgba8Unorm], Bgra8UnormSrgb), Rgba8Unorm);
+        // Only sRGB and float offered: not sRGB wins; only sRGB: wgpu's choice stands.
+        assert_eq!(surface_format(&[Bgra8UnormSrgb, Rgba16Float], Bgra8UnormSrgb), Rgba16Float);
+        assert_eq!(surface_format(&[Bgra8UnormSrgb], Bgra8UnormSrgb), Bgra8UnormSrgb);
     }
 
     #[test]

@@ -121,7 +121,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M4.1 | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
+| M4.1 ✓ | Reverse at −1 and −2 from the cache, decoding the previous GOP when it runs out; `j` | Headless: frames in falling order across GOP edges at GOP 1, 25 and 250; none behind the clock | L |
 | M4.2 | `key` events for every key MagPlay does not own; the `keys` command; MagPlay's key names and the Shift rule (PLAN §4), mapped from `winit`'s in one module | Contract transcripts; on the stick: Magvault's Logging keys reach the host | M |
 | M4.3 | `window`: `fullscreen` and `size`; the app id `magplay` is set; a `for_window [app_id="magplay"]` rule places it under sway (on the stick). Under GNOME: on the first Ubuntu Desktop test machine | Contract transcripts; on the stick | M |
 | M4.4 | The state file (`format: magplay-state/1`): the window's size, written by temporary file and rename. Only a size the person chose is kept: under a tiling compositor the window's size is the compositor's, and is not saved (S0) | Round-trip test; a broken file gives defaults and a warning | S |

@@ -163,3 +163,24 @@ fn opening_past_the_end_gives_the_last_frame() {
     assert_eq!(frame.number().0, info.video.frames - 1);
     assert!(decoder.next_frame().expect("ends").is_none());
 }
+
+#[test]
+fn a_decoder_opened_on_a_gop_through_n_gives_the_keyframe_at_or_before_n_through_n_then_ends() {
+    let manifest = Manifest::load();
+    for (name, gop) in [("25-g1.mp4", 1), ("25-g25.mp4", 25), ("25-g250.mp4", 250)] {
+        let path = manifest.path_of(manifest.clip(name));
+        let info = probe(&path).expect("probes");
+        let last = info.video.frames - 1;
+        for target in [0, 1, 24, 25, 26, 57, last] {
+            let mut decoder =
+                VideoDecoder::open_span(&path, &info, FrameNumber(target), Span::GopThrough).expect("opens");
+            let mut numbers = Vec::new();
+            while let Some(frame) = decoder.next_frame().expect("decodes") {
+                numbers.push(frame.number().0);
+            }
+            let keyframe = target / gop * gop;
+            assert_eq!(numbers, (keyframe..=target).collect::<Vec<_>>(), "{name}: the group through {target}");
+            assert!(decoder.next_frame().expect("still the end").is_none());
+        }
+    }
+}

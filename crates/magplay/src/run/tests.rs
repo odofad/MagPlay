@@ -207,7 +207,7 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
     state.follow(&events);
     // In place of the decode thread: a source that cannot start.
     let opener: Opener =
-        Box::new(|_| Err::<Box<dyn FrameSource>, _>(Error::new(ErrorCode::DecodeFailed, "a test double")));
+        Box::new(|_, _| Err::<Box<dyn FrameSource>, _>(Error::new(ErrorCode::DecodeFailed, "a test double")));
     let colour = state.feed.as_ref().expect("a feed").1;
     state.feed = Some((FrameFeed::new(opener), colour));
     state.follow(&[]);

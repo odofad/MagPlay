@@ -6,9 +6,13 @@
 //! the frame due and shows it as soon as it arrives; frames already late are passed over.
 //! When the frame due goes back, or jumps far ahead, decoding starts again from the keyframe
 //! before it (a seek, PLAN §3).
+//!
+//! Playing backwards (build plan M4.1), frames come out of the cache; when it runs out, the
+//! group of pictures the frame due is in is decoded whole into the cache, and the frames
+//! that went by meanwhile are passed over (PLAN §2: reverse may show fewer frames).
 
 use crate::error::{Error, ErrorCode};
-use crate::media::decode::{self, Decoded, VideoDecoder, VideoFrame};
+use crate::media::decode::{self, Decoded, Span, VideoDecoder, VideoFrame};
 use crate::media::MediaInfo;
 use crate::player::cache::{self, FrameCache};
 use crate::time::FrameNumber;
@@ -79,9 +83,18 @@ impl FrameSource for NoFrames {
     }
 }
 
-/// Starts a source whose first frame is the one given (the keyframe before is decoded and
-/// dropped on the way).
-pub type Opener = Box<dyn FnMut(FrameNumber) -> Result<Box<dyn FrameSource>, Error> + Send>;
+/// Starts a source for a span around the frame given: from it on (the keyframe before is
+/// decoded and dropped on the way), or its group of pictures through it.
+pub type Opener = Box<dyn FnMut(FrameNumber, Span) -> Result<Box<dyn FrameSource>, Error> + Send>;
+
+/// Which way the frame due moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction {
+    /// Frames come in order from the source.
+    Forward,
+    /// Frames come out of the cache, a group of pictures at a time.
+    Back,
+}
 
 /// Further ahead than this, a seek is cheaper than decoding through: about a Magvault
 /// proxy's keyframe interval (one second, 24 to 60 frames).
@@ -108,6 +121,10 @@ pub struct FrameFeed {
     started_at: Option<FrameNumber>,
     /// Frames seen, around the position: a step back inside it decodes nothing.
     cache: FrameCache,
+    direction: Direction,
+    /// Playing backwards: the group of pictures being decoded into the cache, through the
+    /// frame it was asked for.
+    group: Option<(FrameNumber, Box<dyn FrameSource>)>,
 }
 
 impl FrameFeed {
@@ -115,8 +132,8 @@ impl FrameFeed {
     #[must_use]
     pub fn decoding(path: PathBuf, info: MediaInfo) -> Self {
         let expected = info.video.frames;
-        let mut feed = Self::new(Box::new(move |from| {
-            Ok(Box::new(decode::spawn(path.clone(), &info, from, AHEAD)?) as Box<dyn FrameSource>)
+        let mut feed = Self::new(Box::new(move |from, span| {
+            Ok(Box::new(decode::spawn_span(path.clone(), &info, from, span, AHEAD)?) as Box<dyn FrameSource>)
         }));
         feed.expected = Some(expected);
         feed
@@ -136,7 +153,89 @@ impl FrameFeed {
             last_decoded: None,
             started_at: None,
             cache: FrameCache::new(cache::DEFAULT_BYTES),
+            direction: Direction::Forward,
+            group: None,
         }
+    }
+
+    /// Which way the frame due moves from now on. Turning back drops the source in hand
+    /// (its frames are in the cache); turning forward starts one at the next frame due.
+    pub fn set_direction(&mut self, direction: Direction) {
+        if direction == self.direction {
+            return;
+        }
+        self.direction = direction;
+        self.source = None;
+        self.held = None;
+        self.best = None;
+        self.last_decoded = None;
+        self.started_at = None;
+        self.group = None;
+    }
+
+    /// Playing backwards: the frame due out of the cache, or `None` while its group of
+    /// pictures is being decoded. A group is decoded whole, through the frame that asked
+    /// for it; the frames due meanwhile are passed over, and the next one asked for that the
+    /// group does not hold starts the group before.
+    fn take_due_back(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
+        if let Some(frame) = self.cache.get(due) {
+            self.shown = Some(due);
+            return Some(frame);
+        }
+        // A group being decoded through a frame at or after `due` may hold it: wait for
+        // it. One through an earlier frame cannot; nor can one that turns out to start
+        // after `due`, or to have ended without it: then the group through `due` is started,
+        // once.
+        let holds_due = self.group.as_ref().is_some_and(|(through, _)| *through >= due);
+        let mut started = !holds_due;
+        if started {
+            self.start_group(due);
+        }
+        loop {
+            let (_, source) = self.group.as_mut()?;
+            match source.poll() {
+                Polled::Frame(frame) => {
+                    let frame = Arc::new(frame);
+                    let number = frame.number();
+                    self.cache.insert(&frame, due);
+                    if number == due {
+                        // The group goes on being decoded on later calls only if asked.
+                        self.shown = Some(due);
+                        return Some(frame);
+                    }
+                    if number < due {
+                        continue;
+                    }
+                }
+                Polled::NotYet => return None,
+                Polled::Done => {}
+                Polled::Failed(e) => {
+                    crate::log_warn!("decoding stopped: {}", e.message());
+                    self.failure = Some(e);
+                    self.group = None;
+                    return None;
+                }
+            }
+            // The group does not hold `due`: the one through it does.
+            self.group = None;
+            if started {
+                return None;
+            }
+            started = true;
+            self.start_group(due);
+        }
+    }
+
+    /// Starts decoding the group of pictures through `through` into the cache.
+    fn start_group(&mut self, through: FrameNumber) {
+        self.group = match (self.open)(through, Span::GopThrough) {
+            Ok(source) => Some((through, source)),
+            Err(e) => {
+                crate::log_warn!("cannot start decoding the clip: {}", e.message());
+                self.failure = Some(e);
+                None
+            }
+        };
     }
 
     /// The frame to show for `due`, once: the frame due, or the newest before it when the one
@@ -144,6 +243,9 @@ impl FrameFeed {
     pub fn take_due(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
         if self.shown == Some(due) {
             return None;
+        }
+        if self.direction == Direction::Back {
+            return self.take_due_back(due);
         }
         if let Some(frame) = self.cached_frame(due) {
             return Some(frame);
@@ -263,7 +365,7 @@ impl FrameFeed {
         // Past the end there is only the last frame; what is said names it.
         let from = FrameNumber(self.expected.map_or(from.0, |n| from.0.min(n.saturating_sub(1))));
         self.started_at = Some(from);
-        self.source = match (self.open)(from) {
+        self.source = match (self.open)(from, Span::From) {
             Ok(source) => Some(source),
             Err(e) => {
                 // Said once. No frames come until the frame due goes back again, which asks

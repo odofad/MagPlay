@@ -14,7 +14,7 @@ use magplay_core::command::{Command, Rate, Request, Window};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
-use magplay_core::player::feed::FrameFeed;
+use magplay_core::player::feed::{Direction, FrameFeed};
 use magplay_core::player::readout::{Overlay, Readout};
 use magplay_core::player::Player;
 use magplay_core::sound::device::DeviceSink;
@@ -303,8 +303,13 @@ impl Loop<'_> {
         if rate != self.rate {
             self.screen.set_rate(rate);
             if self.rate == Rate::Forward1 && self.player.state() == PlayState::Playing {
-                // Above 1× there is no sound.
+                // Above 1×, and backwards, there is no sound.
                 self.sound(Control::Stop);
+            }
+            let direction =
+                if matches!(rate, Rate::Back1 | Rate::Back2) { Direction::Back } else { Direction::Forward };
+            if let Some((feed, _)) = self.feed.as_mut() {
+                feed.set_direction(direction);
             }
             self.rate = rate;
         }

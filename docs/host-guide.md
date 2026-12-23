@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.7.
+Last brought up to date: 24 December 2026, after M4.1.
 
 ## 1. Starting MagPlay
 
@@ -38,7 +38,7 @@ Last brought up to date: 24 December 2026, after M3.7.
 - `play`, `pause`, `toggle`: `state` when it changes, then `position`, then `ok`. `play` when already playing is `ok` with nothing else. *(M1.5)*
 - `position` comes with every change while paused, and **at most ten times a second** while playing: `frame`, `seconds`, `tc` (the frame's timecode as a string, `;` before the frames when drop-frame, or null when the clip has none), `rate` (0 paused, 1 playing). A host that wants every frame reads `frame` from `position`, not a count of events. *(M1.5; test `position_goes_out_at_most_ten_times_a_second_while_playing`)*
 - At the last frame: `position`, then `state` `ended`. `play` after the end starts again from frame 0. *(M1.5)*
-- `loop` with `on` true makes the frame after the last frame 0, with no gap in the clock and no `state` event: playing goes on, `position` shows the frame going round, and sound starts again from the picture. It is a setting, kept from one clip to the next and across `close`; reply `ok` and nothing else. Turned on after the end, the clip stays ended until `play`; turned off mid-round, the round ends as usual. *(M3.7; transcript `loop_is_a_setting`; test `looping_the_frame_after_the_last_is_frame_0_with_no_gap_in_the_clock`)*
+- `loop` with `on` true makes the frame after the last frame 0 (backwards, the frame before frame 0 the last), with no gap in the clock and no `state` event: playing goes on, `position` shows the frame going round, and sound starts again from the picture. It is a setting, kept from one clip to the next and across `close`; reply `ok` and nothing else. Turned on after the end, the clip stays ended until `play`; turned off mid-round, the round ends as usual. *(M3.7; transcript `loop_is_a_setting`; test `looping_the_frame_after_the_last_is_frame_0_with_no_gap_in_the_clock`)*
 - The frame due is worked out against the master clock: the sound device's clock while sound plays unmuted at 1×, the monotonic clock otherwise, and the hand-over between them never moves the picture back. *(M2.6; test `sound_is_the_master_clock_while_it_plays_and_hand_over_makes_no_jump`)*
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
 - Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
@@ -47,8 +47,8 @@ Last brought up to date: 24 December 2026, after M3.7.
 
 - `rate` 1, 2, 4 or 8 plays forward at that speed from where the picture is (after the end, from frame 0); 0 pauses; 1 is `play`. Reply: `state` `playing` if it was not, then `position`, whose `rate` names the speed, then `ok`. Already playing, a new rate counts from the frame due now with no `state` event. *(M3.4; transcript `shuttle_forward`)*
 - Above 1× frames are skipped so the picture keeps up with the clock, and there is no sound; back at 1×, sound starts again from the picture. At the end, `position` says `rate` 0, then `state` `ended`.
-- Reverse (−1, −2) is M4.1: `bad_command` until then.
-- The window's `l` plays forward and each further press doubles the speed to 8×; `k` pauses (and held, makes `j` / `l` step). *(M3.4)*
+- `rate` −1 or −2 plays backwards at that speed from where the picture is (at frame 0, from the last frame; after the end, from the last frame). No sound backwards. Frames come out of the cache; when it runs out, the group of pictures the frame is in is decoded whole, and the frames that went by meanwhile are skipped (a long GOP shows fewer frames at −2×, PLAN §2). Into frame 0: `position` with `rate` 0, then `state` `paused` (not `ended`: that is the clip's end); with `loop` on, round to the last frame instead. *(M4.1; transcript `shuttle_back`; PLAN §11, 24 December 2026)*
+- The window's `l` plays forward and each further press doubles the speed to 8×; `j` plays backwards, and pressed again goes to −2× and stays; `k` pauses (and held, makes `j` / `l` step). *(M3.4, M4.1)*
 
 ## 4a. Seeking
 
@@ -108,7 +108,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

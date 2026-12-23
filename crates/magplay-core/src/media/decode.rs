@@ -126,6 +126,19 @@ pub struct VideoDecoder {
     flushed: bool,
     /// Frames before this one are decoded and dropped: the run-up from a keyframe.
     first_wanted: FrameNumber,
+    /// After this frame the stream is at its end for the caller: a group of pictures
+    /// decoded whole for reverse play (build plan M4.1).
+    last_wanted: Option<FrameNumber>,
+}
+
+/// Which frames a decoder opened at a frame gives (build plan M3.1, M4.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Span {
+    /// The frame and every one after it: the run-up from the keyframe is dropped.
+    From,
+    /// The keyframe at or before the frame through the frame itself, then the end: the
+    /// group of pictures the frame is in, for playing backwards out of the cache.
+    GopThrough,
 }
 
 impl VideoDecoder {
@@ -153,6 +166,7 @@ impl VideoDecoder {
             skipped: 0,
             flushed: false,
             first_wanted: FrameNumber(0),
+            last_wanted: None,
         })
     }
 
@@ -164,8 +178,21 @@ impl VideoDecoder {
     ///
     /// As [`Self::open`]; a file that cannot be seeked is `unreadable`.
     pub fn open_at(path: &Path, info: &MediaInfo, frame: FrameNumber) -> Result<Self, Error> {
+        Self::open_span(path, info, frame, Span::From)
+    }
+
+    /// A decoder giving `span` around `frame`: from it on ([`Self::open_at`]), or its group
+    /// of pictures through it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open_at`].
+    pub fn open_span(path: &Path, info: &MediaInfo, frame: FrameNumber, span: Span) -> Result<Self, Error> {
         let mut decoder = Self::open(path, info)?;
         let frame = FrameNumber(frame.0.min(info.video.frames.saturating_sub(1)));
+        if span == Span::GopThrough {
+            decoder.last_wanted = Some(frame);
+        }
         if frame.0 == 0 {
             return Ok(decoder);
         }
@@ -176,7 +203,9 @@ impl VideoDecoder {
             Error::new(ErrorCode::Unreadable, format!("cannot seek {} to frame {}: {e}", path.display(), frame.0))
         })?;
         decoder.decoder.flush();
-        decoder.first_wanted = frame;
+        if span == Span::From {
+            decoder.first_wanted = frame;
+        }
         Ok(decoder)
     }
 
@@ -194,10 +223,18 @@ impl VideoDecoder {
     /// `decode_failed` for a picture MagPlay cannot show (not YUV 4:2:0, 8 or 10 bits).
     pub fn next_frame(&mut self) -> Result<Option<VideoFrame>, Error> {
         let mut picture = ff::frame::Video::empty();
+        if self.last_wanted.is_some_and(|last| last == FrameNumber(u64::MAX)) {
+            return Ok(None);
+        }
         loop {
             match self.decoder.receive_frame(&mut picture) {
                 Ok(()) => {
                     if let Some(frame) = self.frame_of(picture)? {
+                        if self.last_wanted.is_some_and(|last| frame.number() >= last) {
+                            // The group's last frame wanted: the end for the caller after it.
+                            self.last_wanted = Some(FrameNumber(u64::MAX));
+                            return Ok(Some(frame));
+                        }
                         if frame.number() >= self.first_wanted {
                             return Ok(Some(frame));
                         }
@@ -289,7 +326,22 @@ pub enum Decoded {
 ///
 /// `unreadable` if the decoder cannot be opened; the thread is not started then.
 pub fn spawn(path: PathBuf, info: &MediaInfo, from: FrameNumber, capacity: usize) -> Result<Receiver<Decoded>, Error> {
-    let decoder = VideoDecoder::open_at(&path, info, from)?;
+    spawn_span(path, info, from, Span::From, capacity)
+}
+
+/// As [`spawn`], for `span` around `from`.
+///
+/// # Errors
+///
+/// As [`spawn`].
+pub fn spawn_span(
+    path: PathBuf,
+    info: &MediaInfo,
+    from: FrameNumber,
+    span: Span,
+    capacity: usize,
+) -> Result<Receiver<Decoded>, Error> {
+    let decoder = VideoDecoder::open_span(&path, info, from, span)?;
     let (sender, receiver) = mpsc::sync_channel(capacity);
     std::thread::Builder::new()
         .name("decode".into())

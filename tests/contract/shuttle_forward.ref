@@ -16,10 +16,11 @@
 {"event": "position", "frame": 0, "seconds": 0.0, "tc": "10:00:00:00", "rate": 0}
 {"event": "ok", "id": 5}
 {"event": "error", "id": 6, "code": "bad_value", "message": "<message>"}
-{"event": "error", "id": 7, "code": "bad_command", "message": "<message>"}
+{"event": "state", "state": "playing"}
+{"event": "position", "frame": 149, "seconds": 5.96, "tc": "10:00:05:24", "rate": -1}
+{"event": "ok", "id": 7}
 {"event": "ok", "id": 8}
 # log
 <time>  INFO   main      magplay <version> started
 <time>  INFO   player    opened @FIXTURES@/25-g25.mp4 (150 frames at 25/1)
-<time>  WARN   run       a command failed: this command is not built yet (build plan M4.1)
 <time>  INFO   main      magplay ended: the host sent quit

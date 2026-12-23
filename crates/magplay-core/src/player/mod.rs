@@ -161,10 +161,9 @@ impl Player {
             Command::Toggle => self.play(),
             Command::Rate { value: Rate::Pause } => self.pause(),
             Command::Rate { value: Rate::Forward1 } => self.play(),
-            Command::Rate { value: rate @ (Rate::Forward2 | Rate::Forward4 | Rate::Forward8) } => self.shuttle(*rate),
+            Command::Rate { value: rate } => self.shuttle(*rate),
             Command::Close => Ok(self.close()),
             Command::Quit => Ok(Vec::new()),
-            Command::Rate { .. } => Err(not_built("M4.1")),
             Command::Seek(seek) => self.seek(seek),
             Command::Step { frames } => self.step(*frames),
             Command::Loop { on: true } => Ok(self.set_looping(Looping::On)),
@@ -256,6 +255,9 @@ impl Player {
     pub fn tick(&mut self) -> Vec<Event> {
         let (Some(clip), Some(anchor)) = (&self.clip, self.anchor) else { return Vec::new() };
         let now = self.clock.now();
+        if matches!(self.rate, Rate::Back1 | Rate::Back2) {
+            return self.tick_back(now, anchor);
+        }
         let timeline = clip.info.video.timeline;
         // Whatever sound says is noted, so a start of play seen before is known as stale later.
         let playhead = self.sound_clock.as_ref().and_then(|c| c.playhead());
@@ -297,6 +299,41 @@ impl Player {
             self.rate = Rate::Pause;
             return vec![position, Event::State { state: PlayState::Ended }];
         }
+        self.moved_to(due, now)
+    }
+
+    /// Playing backwards (build plan M4.1): the frame due is as many frames before the
+    /// anchor's as the clock has run, times the speed. At frame 0 playback pauses there
+    /// (PLAN §11, 24 December 2026), or goes round to the last frame when looping.
+    fn tick_back(&mut self, now: Duration, anchor: Anchor) -> Vec<Event> {
+        let Some(clip) = &self.clip else { return Vec::new() };
+        let timeline = clip.info.video.timeline;
+        let elapsed = now.saturating_sub(anchor.at) * u32::from(self.speed());
+        let gone = frame_at(timeline, FrameNumber(0), elapsed).map_or(0, |f| f.0);
+        if gone > anchor.frame.0 && self.looping == Looping::On {
+            let frames = clip.info.video.frames.max(1);
+            let last = clip.last();
+            let wrapped = FrameNumber(last.0.saturating_sub((gone - anchor.frame.0 - 1) % frames));
+            let since =
+                Duration::from_secs_f64(timeline.seconds_of(FrameNumber(last.0 - wrapped.0)) / f64::from(self.speed()));
+            self.anchor = Some(Anchor { frame: last, at: now.saturating_sub(since) });
+            self.wrapped = true;
+            self.frame = wrapped;
+            return vec![self.position(now)];
+        }
+        if gone > anchor.frame.0 {
+            self.frame = FrameNumber(0);
+            self.anchor = None;
+            self.state = PlayState::Paused;
+            let position = self.position(now);
+            self.rate = Rate::Pause;
+            return vec![position, Event::State { state: PlayState::Paused }];
+        }
+        self.moved_to(FrameNumber(anchor.frame.0 - gone), now)
+    }
+
+    /// The frame due is `due`: `position` when it changed, at most every `POSITION_EVERY`.
+    fn moved_to(&mut self, due: FrameNumber, now: Duration) -> Vec<Event> {
         if due == self.frame {
             return Vec::new();
         }
@@ -368,20 +405,32 @@ impl Player {
     }
 
     /// `rate` 1, 2, 4 or 8: plays forward at that speed, from here (after the end, from
-    /// frame 0); already playing, the new speed counts from the frame due now.
+    /// frame 0); −1 or −2: backwards, from here (at frame 0, from the last frame). Already
+    /// playing, the new speed counts from the frame due now.
     fn shuttle(&mut self, rate: Rate) -> Result<Vec<Event>, Error> {
         let Some(clip) = &self.clip else { return Err(no_clip()) };
+        let back = matches!(rate, Rate::Back1 | Rate::Back2);
+        let last = clip.last();
         let mut events = Vec::new();
         if self.state == PlayState::Playing {
             // From the frame due now: the new speed counts from here.
             events = self.tick();
             events.retain(|e| !matches!(e, Event::Position(_)));
-            if self.state == PlayState::Ended {
+            if self.state == PlayState::Ended && !back {
                 return Ok(events);
             }
+            if self.state != PlayState::Playing {
+                // The end going forward, or the start going backwards, this very tick: the
+                // host hears of neither, since play goes straight on the other way.
+                events.clear();
+                self.state = PlayState::Playing;
+            }
         } else {
-            if self.state == PlayState::Ended || self.frame >= clip.last() {
+            if !back && self.frame >= last {
                 self.frame = FrameNumber(0);
+            }
+            if back && self.frame == FrameNumber(0) {
+                self.frame = last;
             }
             self.state = PlayState::Playing;
             events.push(Event::State { state: PlayState::Playing });

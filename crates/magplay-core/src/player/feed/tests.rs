@@ -20,8 +20,9 @@ fn playing(name: &str) -> (Player, ManualClock, FrameFeed, u64, (u64, u64)) {
     let open =
         Open { path: path.to_string_lossy().into_owned(), title: None, start_tc: None, frame: None, play: Some(true) };
     player.apply(&Command::Open(open)).expect("open");
-    let opener: Opener =
-        Box::new(move |from| Ok(Box::new(VideoDecoder::open_at(&path, &info, from)?) as Box<dyn FrameSource>));
+    let opener: Opener = Box::new(move |from, span| {
+        Ok(Box::new(VideoDecoder::open_span(&path, &info, from, span)?) as Box<dyn FrameSource>)
+    });
     (player, clock, FrameFeed::new(opener), clip.frames(), (u64::from(rate.num()), u64::from(rate.den())))
 }
 
@@ -108,7 +109,7 @@ fn while_decoding_is_behind_nothing_earlier_than_the_frame_due_is_shown() {
     let manifest = Manifest::load();
     let path = manifest.path_of(manifest.clip("25-g25.mp4"));
     let info = media::probe(&path).expect("probe");
-    let opener: Opener = Box::new(move |_| {
+    let opener: Opener = Box::new(move |_, _| {
         Ok(Box::new(Slow { decoder: VideoDecoder::open(&path, &info)?, ready: false }) as Box<dyn FrameSource>)
     });
     let mut feed = FrameFeed::new(opener);
@@ -126,7 +127,7 @@ fn decoding_that_cannot_start_is_tried_once_per_start_not_on_every_call() {
     use std::sync::Arc;
     let tries = Arc::new(AtomicU32::new(0));
     let counted = Arc::clone(&tries);
-    let opener: Opener = Box::new(move |_| {
+    let opener: Opener = Box::new(move |_, _| {
         counted.fetch_add(1, Ordering::Relaxed);
         Err(Error::new(ErrorCode::DecodeFailed, "a test double: decoding never starts"))
     });
@@ -161,7 +162,7 @@ fn a_failure_mid_clip_is_passed_on_once_and_the_last_good_frame_stays() {
     let manifest = Manifest::load();
     let path = manifest.path_of(manifest.clip("25-g25.mp4"));
     let info = media::probe(&path).expect("probe");
-    let opener: Opener = Box::new(move |_| {
+    let opener: Opener = Box::new(move |_, _| {
         Ok(Box::new(FailsAfterTwo { decoder: VideoDecoder::open(&path, &info)?, given: 0 }) as Box<dyn FrameSource>)
     });
     let mut feed = FrameFeed::new(opener);
@@ -265,9 +266,9 @@ fn a_step_back_inside_the_cache_decodes_nothing_and_a_far_one_seeks() {
     let opens = Arc::new(AtomicU32::new(0));
     let decoded = Arc::new(AtomicU32::new(0));
     let (o, d) = (Arc::clone(&opens), Arc::clone(&decoded));
-    let opener: Opener = Box::new(move |from| {
+    let opener: Opener = Box::new(move |from, span| {
         o.fetch_add(1, Ordering::Relaxed);
-        Ok(Box::new(Counted { decoder: VideoDecoder::open_at(&path, &info, from)?, decoded: Arc::clone(&d) })
+        Ok(Box::new(Counted { decoder: VideoDecoder::open_span(&path, &info, from, span)?, decoded: Arc::clone(&d) })
             as Box<dyn FrameSource>)
     });
     let mut feed = FrameFeed::new(opener);
@@ -290,4 +291,94 @@ fn a_step_back_inside_the_cache_decodes_nothing_and_a_far_one_seeks() {
     assert_eq!(feed.take_due(FrameNumber(140)).map(|f| f.number().0), Some(140));
     assert_eq!(opens.load(Ordering::Relaxed), 2, "a seek");
     assert!(decoded.load(Ordering::Relaxed) - decoded_so_far < 40, "from the keyframe at 125, not from 61");
+}
+
+#[test]
+fn backwards_every_frame_comes_out_in_falling_order_across_gop_edges() {
+    use crate::command::Rate;
+    for name in ["25-g1.mp4", "25-g25.mp4", "25-g250.mp4"] {
+        let (mut player, clock, mut feed, frames, rate) = playing(name);
+        let mut now = 0;
+        // To the end, then back at -1x from the last frame.
+        move_to(&clock, &mut now, start_of(frames + 10, rate));
+        player.tick();
+        assert_eq!(feed.take_due(player.frame().expect("open")).map(|f| f.number().0), Some(frames - 1));
+        player.apply(&Command::Rate { value: Rate::Back1 }).expect("-1x");
+        feed.set_direction(Direction::Back);
+        let from = now;
+        assert!(feed.take_due(player.frame().expect("open")).is_none(), "{name}: the last frame is on screen already");
+        let mut shown = Vec::new();
+        for n in 1..frames {
+            move_to(&clock, &mut now, from + start_of(n, rate));
+            player.tick();
+            shown.push(feed.take_due(player.frame().expect("open")).map(|f| f.number().0));
+            // A refresh between frames shows nothing new.
+            move_to(&clock, &mut now, from + start_of(n, rate) + (start_of(n + 1, rate) - start_of(n, rate)) / 2);
+            player.tick();
+            let between = feed.take_due(player.frame().expect("open"));
+            assert!(
+                between.is_none(),
+                "{name}: between frames at {n}: due {:?}, got {:?}, shown {:?}",
+                player.frame(),
+                between.map(|f| f.number()),
+                shown.last()
+            );
+        }
+        let want: Vec<Option<u64>> = (0..frames - 1).rev().map(Some).collect();
+        assert_eq!(shown, want, "{name}");
+        // Forward again from frame 0: in order out of the cache and the decoder.
+        player.apply(&Command::Rate { value: Rate::Forward1 }).expect("1x");
+        feed.set_direction(Direction::Forward);
+        let from = now;
+        let mut forward = Vec::new();
+        for n in 0..30 {
+            move_to(&clock, &mut now, from + start_of(n, rate));
+            player.tick();
+            forward.extend(feed.take_due(player.frame().expect("open")).map(|f| f.number().0));
+        }
+        assert_eq!(forward, (1..30).collect::<Vec<_>>(), "{name}: forward after reverse (frame 0 is on screen)");
+    }
+}
+
+#[test]
+fn backwards_a_group_still_being_decoded_is_waited_for_and_frames_gone_by_are_passed_over() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let opens = Arc::new(AtomicU32::new(0));
+    let o = Arc::clone(&opens);
+    // Decoding on a thread, as in the player, so a group takes time.
+    let opener: Opener = Box::new(move |from, span| {
+        o.fetch_add(1, Ordering::Relaxed);
+        Ok(Box::new(decode::spawn_span(path.clone(), &info, from, span, AHEAD)?) as Box<dyn FrameSource>)
+    });
+    let mut feed = FrameFeed::new(opener);
+    feed.set_direction(Direction::Back);
+    // Frame 60 (keyframe 50): the group 50..=60 is decoded; 60 comes when decoded.
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let mut got = None;
+    while got.is_none() && std::time::Instant::now() < deadline {
+        got = feed.take_due(FrameNumber(60));
+        std::thread::yield_now();
+    }
+    assert_eq!(got.map(|f| f.number().0), Some(60));
+    assert_eq!(opens.load(Ordering::Relaxed), 1);
+    // 59 down to 50 are in the cache at once, in any order asked.
+    for n in (50..60).rev() {
+        assert_eq!(feed.take_due(FrameNumber(n)).map(|f| f.number().0), Some(n), "frame {n} from the cache");
+    }
+    assert_eq!(opens.load(Ordering::Relaxed), 1, "no new decoder inside the group");
+    // 49 is in the group before: a new decoder; meanwhile the frame due moves on to 45,
+    // and 46 to 49 are passed over.
+    assert!(feed.take_due(FrameNumber(49)).is_none(), "not decoded yet");
+    assert_eq!(opens.load(Ordering::Relaxed), 2);
+    let mut got = None;
+    while got.is_none() && std::time::Instant::now() < deadline {
+        got = feed.take_due(FrameNumber(45));
+        std::thread::yield_now();
+    }
+    assert_eq!(got.map(|f| f.number().0), Some(45));
+    assert_eq!(opens.load(Ordering::Relaxed), 2, "the same group holds 45");
+    assert_eq!(feed.take_due(FrameNumber(25)).map(|f| f.number().0), Some(25), "the group's keyframe is in the cache");
 }

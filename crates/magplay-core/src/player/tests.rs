@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::clock::ManualClock;
-use crate::command::Seek;
+use crate::command::{Seek, Window};
 use crate::fixture::Manifest;
 
 fn player() -> (Player, ManualClock) {
@@ -141,7 +141,8 @@ fn errors_change_nothing() {
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
     assert_eq!(p.apply(&Command::Keys { own: Vec::new() }).expect_err("not built").code(), ErrorCode::BadCommand);
-    assert_eq!(p.apply(&Command::Rate { value: Rate::Back2 }).expect_err("not built").code(), ErrorCode::BadCommand);
+    let window = Command::Window(Window { fullscreen: Some(true), size: None });
+    assert_eq!(p.apply(&window).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
 
@@ -574,4 +575,60 @@ fn looping_turned_on_after_the_end_waits_for_play() {
     clock.advance(Duration::from_millis(6040));
     p.tick();
     assert_eq!(p.frame(), Some(FrameNumber(1)), "round again");
+}
+
+#[test]
+fn reverse_plays_backwards_at_1x_and_2x_and_pauses_at_frame_0() {
+    let (mut p, clock) = player();
+    p.apply(&open("25-g25.mp4", Some(50), None)).expect("opens");
+    let events = p.apply(&rate(Rate::Back1)).expect("-1x");
+    assert_eq!(events, [state(PlayState::Playing), position(50, 2.0, Rate::Back1)]);
+    assert_eq!(p.rate(), Rate::Back1);
+    // A second later, 25 frames back.
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(frames_in(&p.tick()), [25]);
+    // -2x from here: two frames a tick of 40 ms.
+    let events = p.apply(&rate(Rate::Back2)).expect("-2x");
+    assert_eq!(kinds(&events), ["position"], "already playing: no state event");
+    clock.advance(Duration::from_millis(40));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(23)));
+    clock.advance(Duration::from_millis(40));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(21)));
+    // Through frame 0: paused there, rate 0.
+    clock.advance(Duration::from_secs(1));
+    let events = p.tick();
+    assert_eq!(events, [position(0, 0.0, Rate::Pause), state(PlayState::Paused)]);
+    assert_eq!((p.state(), p.rate()), (PlayState::Paused, Rate::Pause));
+    assert!(p.tick().is_empty());
+    // Reverse from frame 0: from the last frame, as play after the end is from frame 0.
+    let events = p.apply(&rate(Rate::Back1)).expect("-1x");
+    assert_eq!(frames_in(&events), [149]);
+    // Forward again from here.
+    let events = p.apply(&rate(Rate::Forward1)).expect("1x");
+    assert_eq!(kinds(&events), ["position"]);
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(kinds(&p.tick()), ["position", "ended"]);
+    // Reverse after the end: from the last frame, backwards.
+    let events = p.apply(&rate(Rate::Back1)).expect("-1x");
+    assert_eq!(frames_in(&events), [149]);
+    clock.advance(Duration::from_millis(400));
+    assert_eq!(frames_in(&p.tick()), [139]);
+}
+
+#[test]
+fn reverse_with_loop_goes_round_to_the_last_frame() {
+    let (mut p, clock) = player();
+    p.apply(&Command::Loop { on: true }).expect("loop");
+    p.apply(&open("25-g25.mp4", Some(10), None)).expect("opens");
+    p.apply(&rate(Rate::Back1)).expect("-1x");
+    // 10 frames back is frame 0; 15 more are frames 149 down to 135.
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(frames_in(&p.tick()), [135]);
+    assert_eq!(p.state(), PlayState::Playing);
+    assert!(p.take_wrapped());
+    clock.advance(Duration::from_millis(40));
+    p.tick();
+    assert_eq!(p.frame(), Some(FrameNumber(134)));
 }

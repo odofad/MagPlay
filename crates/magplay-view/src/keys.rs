@@ -55,8 +55,9 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
         Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "l" => step(1),
         Key::Character(c) if plain && now.k_held == Held::Yes && c.as_str() == "j" => step(-1),
         Key::Character(c) if plain && c.as_str() == "k" => Some(Command::Rate { value: Rate::Pause }),
-        // l: forward, and each further press doubles, to 8×.
+        // l: forward, and each further press doubles, to 8×; j: backwards, then -2× and stays.
         Key::Character(c) if plain && c.as_str() == "l" => Some(Command::Rate { value: faster_forward(now.rate) }),
+        Key::Character(c) if plain && c.as_str() == "j" => Some(Command::Rate { value: faster_back(now.rate) }),
         Key::Character(c) if plain && c.as_str() == "f" => Some(set_fullscreen(now.fullscreen == FullScreen::Off)),
         // Only while full screen: otherwise Esc is the host's (D8: back).
         Key::Named(NamedKey::Escape) if plain && now.fullscreen == FullScreen::On => Some(set_fullscreen(false)),
@@ -67,6 +68,15 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
             Some(Command::Overlay { on: now.overlay == Overlay::Hidden, title: None })
         }
         _ => None,
+    }
+}
+
+/// The rate after `j`: −1× from pause or forward; from −1× on, −2× (PLAN §11: the most in
+/// reverse).
+fn faster_back(now: Rate) -> Rate {
+    match now {
+        Rate::Back1 | Rate::Back2 => Rate::Back2,
+        Rate::Pause | Rate::Forward1 | Rate::Forward2 | Rate::Forward4 | Rate::Forward8 => Rate::Back1,
     }
 }
 
@@ -184,8 +194,20 @@ mod tests {
         assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Forward8)), rate(Rate::Forward8), "stays at 8");
         assert_eq!(command(&l, ModifiersState::empty(), at(Rate::Back2)), rate(Rate::Forward1), "from reverse: 1");
         assert_eq!(press(Key::Character("k".into()), FullScreen::Off), rate(Rate::Pause));
-        // j is reverse (M4.1): not yet.
-        assert_eq!(press(Key::Character("j".into()), FullScreen::Off), None);
+    }
+
+    #[test]
+    fn j_plays_backwards_then_at_2x_and_stays_there() {
+        let at = |rate| Now { rate, ..NOW };
+        let rate = |value| Some(Command::Rate { value });
+        let j = Key::Character("j".into());
+        assert_eq!(command(&j, ModifiersState::empty(), at(Rate::Pause)), rate(Rate::Back1));
+        assert_eq!(command(&j, ModifiersState::empty(), at(Rate::Forward4)), rate(Rate::Back1), "from forward: -1");
+        assert_eq!(command(&j, ModifiersState::empty(), at(Rate::Back1)), rate(Rate::Back2));
+        assert_eq!(command(&j, ModifiersState::empty(), at(Rate::Back2)), rate(Rate::Back2), "stays at -2");
+        // With k held, j steps instead.
+        let held = Now { k_held: Held::Yes, ..NOW };
+        assert_eq!(command(&j, ModifiersState::empty(), held), Some(Command::Step { frames: -1 }));
     }
 
     #[test]

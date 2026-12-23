@@ -50,6 +50,7 @@ if [ "$mode" != push ]; then
   part M1.6 "contract transcripts" tests/contract/run.sh
   part M0.9 "third-party list" tests/third-party.sh
   part M5.3 "manual page" tests/man.sh
+  part M5.4 "the protocol document" tests/protocol-doc.sh
 fi
 if [ "$mode" = full ]; then
   if command -v sway >/dev/null; then

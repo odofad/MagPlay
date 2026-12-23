@@ -9,5 +9,5 @@
 - No commits to `main` during an open hardware test (testing guidelines §10).
 - A new key goes into `docs/key-command-parity.md`, a new format into `docs/formats.md`, a new crate into coding rulebook §11, each in the same commit. Anything a host can see change (an event, a field, an order, an error, a switch, a key, what is built) updates `docs/host-guide.md` in the same commit, with its date line.
 - Test fixtures are made by script (PLAN §5). Never commit media files.
-- The protocol is a contract with other programs. Change it only by adding. Removing or changing the meaning of anything is `magplay/2`, and that is the owner's decision.
+- The protocol is a contract with other programs, written in `docs/protocol.md` with an example from a transcript for everything in it (`tests/protocol-doc.sh` checks them). Change it only by adding, with the doc and a transcript in the same commit. Removing or changing the meaning of anything is `magplay/2`, and that is the owner's decision.
 - Decisions go into `PLAN.md` with their date. Open points (PLAN §10) are the owner's to decide: ask, don't guess.

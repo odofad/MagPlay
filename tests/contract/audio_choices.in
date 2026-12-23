@@ -1,0 +1,10 @@
+{"cmd":"audio","channels":[2,3],"id":1}
+{"cmd":"open","path":"@FIXTURES@/mono4.mp4","id":2}
+{"cmd":"audio","channels":[0,1],"map":"lr","id":3}
+{"cmd":"audio","volume":0.5,"mute":true,"id":4}
+{"cmd":"audio","mute":false,"id":5}
+{"cmd":"audio","channels":[4],"id":6}
+{"cmd":"audio","volume":3,"id":7}
+{"cmd":"audio","map":"stereo","id":8}
+{"cmd":"audio","id":9}
+{"cmd":"quit","id":10}

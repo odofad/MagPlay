@@ -1,0 +1,22 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "ok", "id": 1}
+{"event": "opened", "path": "@FIXTURES@/mono4.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": null, "audio": [{"stream": 0, "channel": 0, "layout_name": "mono"}, {"stream": 1, "channel": 0, "layout_name": "mono"}, {"stream": 2, "channel": 0, "layout_name": "mono"}, {"stream": 3, "channel": 0, "layout_name": "mono"}], "channels_total": 4}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 0}
+{"event": "ok", "id": 2}
+{"event": "ok", "id": 3}
+{"event": "ok", "id": 4}
+{"event": "ok", "id": 5}
+{"event": "error", "id": 6, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 7, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 8, "code": "bad_value", "message": "<message>"}
+{"event": "ok", "id": 9}
+{"event": "ok", "id": 10}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  INFO   player    opened @FIXTURES@/mono4.mp4 (150 frames at 25/1)
+<time>  WARN   run       a command failed: channel 4 is not one of the clip's 4
+<time>  WARN   run       a command failed: volume 3 is outside 0 to 2
+<time>  INFO   main      magplay ended: the host sent quit

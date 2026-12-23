@@ -15,7 +15,7 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 - `build-plan.md` — the order MagPlay is built in: a spike, then each milestone's steps, tests and hardware checks
 - `host-guide.md` — how a host drives MagPlay and what it sees, as built: the behaviour around the protocol, step by step, with what is not built yet
 - `magvault-questions.md` — questions for the Magvault team, and which build steps wait on them
-- `protocol.md` — the protocol `magplay/1` for host authors (from M5; until then PLAN §4)
+- `protocol.md` — the protocol `magplay/1` for host authors: the commands, events, error and exit codes, each with an example from a contract transcript (M5.4; PLAN §4 points here)
 
 ## Subfolders (made when first used)
 
@@ -23,4 +23,4 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 - `tests/` — hardware test reports, captures in `tests/assets/`
 - `audits/` — code audits and reviews
 
-`PLAN.md` at the repo root remains the source of truth for behaviour, the protocol and decisions.
+`PLAN.md` at the repo root remains the source of truth for behaviour and decisions; the protocol's text is `protocol.md`, which PLAN §4 points to.

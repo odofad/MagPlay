@@ -104,40 +104,7 @@ The threads talk through channels, with no shared mutable state beyond them.
 
 JSON Lines: one object per line, UTF-8. The host writes commands to MagPlay's stdin, and MagPlay writes events to stdout. A command may carry an `id`; the reply event (`ok` or `error`) carries the same `id`. Unknown fields are ignored. Unknown commands get an `error` event. Within `magplay/1` nothing is removed or changes meaning; additions are allowed.
 
-**Commands**
-
-| Command | Fields | Does |
-|---|---|---|
-| `open` | `path`; optional `title`, `start_tc` (`HH:MM:SS:FF`, `;` for drop-frame), `frame` (start there), `play` (bool) | Opens a clip, replacing the current one |
-| `play`, `pause`, `toggle` | | |
-| `seek` | `frame`, or `seconds`, or `tc` | Goes there and shows that frame (paused or playing as before) |
-| `step` | `frames` (±N) | Steps, pausing first |
-| `rate` | `value`: −2, −1, 0, 1, 2, 4, 8 | Shuttle speed (0 = pause) |
-| `loop` | `on` (bool) | Loops the clip |
-| `audio` | optional `channels` (list of flat channel numbers heard), `map` (`"mix"`, or `"lr"`: the chosen channels left, right, left… in camera order, §11), `volume` (0–2), `mute` (bool) | Sound choices |
-| `overlay` | `on` (bool); optional `title` | |
-| `keys` | `own` (list of keys MagPlay handles itself; the rest go to the host) | |
-| `window` | optional `fullscreen` (bool), `size` (`WxH`, in the window's logical pixels) | Position and staying on top are the desktop's (section 2, item 8) |
-| `close` | | Closes the clip, keeps the window |
-| `quit` | | Exits |
-
-**Events**
-
-| Event | Fields | When |
-|---|---|---|
-| `hello` | `protocol` (`magplay/1`), `version`, `backend` (`vulkan` / `gl`), `software` (bool: true when the picture is drawn by the CPU, not a GPU) | First line, once |
-| `ok` / `error` | `id`; `error` also has `code` and `message`; `decode_failed` during playback also has `path` and `frame` (where playback was) | Reply to a command with an `id`; `error` also for problems without one (`id` null) |
-| `opened` | `path`, `frames`, `fps` (rational string), `duration_s`, `width`, `height`, `timecode` (start, or null), `audio`: a list of `{stream, channel, layout_name}`, at most 16; `channels_total`: every channel in the file, more than the list when over 16 | After `open` succeeds |
-| `position` | `frame`, `seconds`, `tc` (or null), `rate` | On every change while paused, and at most 10 times a second while playing |
-| `state` | `state`: `playing` / `paused` / `ended` | On change |
-| `key` | `key`: MagPlay's own name (below), `mods`: a list of `"shift"`, `"ctrl"`, `"alt"` | A key pressed in the window that MagPlay does not handle |
-| `closed` | | After `close` |
-
-Key names (decided 18 December 2026 with Magvault, its Q8; they map one-to-one onto crossterm's): a printable key is the character it produces (`"m"`, `"M"`, `"2"`, `"["`); a named key is `"Up"`, `"Down"`, `"Left"`, `"Right"`, `"PageUp"`, `"PageDown"`, `"Home"`, `"End"`, `"Enter"`, `"Esc"`, `"Tab"`, `"Backspace"`, `"Delete"`, `"Insert"`, `"Space"`, `"F1"`…`"F12"`. For a printable character, `"shift"` is in `mods` only when Shift changes nothing visible: `"M"` comes with `mods: []`, `Shift+Space` with `["shift"]`. MagPlay maps `winit`'s keys to these names in one place, so a `winit` upgrade cannot change them.
-
-Error codes (stable): `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device` (no audio device: plays silent), `no_gpu` (no usable backend: exits), `no_display` (no Wayland session to open a window in: exits).
-
-Exit codes (stable; written in at M4.5, 24 December 2026): **0** after `quit`, or when the host closes its side (standard input, or it stops reading standard output); **1** when MagPlay cannot start (`no_display`, `no_gpu`, a thread that will not start), said as one `error` with `id` null before it exits, with no `hello`; **2** for a switch it does not know, said in the log alone. Nothing else exits MagPlay: a bad line, a bad clip or a decode failure is an `error` and it carries on.
+**The protocol itself is `docs/protocol.md`** (moved there at M5.4, 24 December 2026): the commands (`open`, `play`, `pause`, `toggle`, `seek`, `step`, `rate`, `loop`, `audio`, `overlay`, `keys`, `window`, `close`, `quit`), the events (`hello`, `ok`, `error`, `opened`, `position`, `state`, `key`, `closed`), the key names (decided 18 December 2026 with Magvault, its Q8), the error codes (`not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `bad_value`, `no_device`, `no_gpu`, `no_display`) and the exit codes (0, 1, 2; written in at M4.5, 24 December 2026), each with an example taken from a contract transcript and checked against it by `tests/protocol-doc.sh`. A change to the protocol changes that document and a transcript in the same commit; `magplay/2` is the owner's decision.
 
 ## 5. Testing
 

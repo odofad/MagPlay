@@ -1,0 +1,8 @@
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","id":1}
+{"cmd":"toggle","id":2}
+{"cmd":"toggle","id":3}
+{"cmd":"play","id":4}
+{"cmd":"play","id":5}
+{"cmd":"pause","id":6}
+{"cmd":"pause","id":7}
+{"cmd":"quit","id":8}

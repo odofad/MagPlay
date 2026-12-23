@@ -142,7 +142,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M5.1 | `debian/`: source package with vendored crates; `debian/copyright` in Debian's machine-readable format, made from `share/third-party.txt`, with the GPLv3+ terms of the binary in its `Comment:` (PLAN §11, licence review §3); `NOTICE` installed in `/usr/share/doc/magplay/`; built with 26.04's Rust 1.93 offline; build-depends on `clang`, `pkg-config`, `libasound2-dev` and FFmpeg's `-dev` packages; depends on FFmpeg's libraries, the Vulkan loader, ALSA (`pipewire-alsa`), `fonts-dejavu-core` (S0.6) | `sbuild` or `pbuilder` with no network, as Launchpad | L |
 | M5.2 | Before the first public upload: a lawyer's answers to the licence review's questions L1 and L3 to L6, recorded in `PLAN.md`. Then: Into Magvault's PPA (from its Phase 9), with version numbers in line with Magvault's | The package builds on Launchpad | M |
 | M5.3 ✓ | Manual page `magplay(1)`: switches, files, the log, exit codes, the app id, and an example sway rule for hosts that place it | `man ./magplay.1` reads correctly | S |
-| M5.4 | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
+| M5.4 ✓ | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
 | M5.5 | Clean install on Ubuntu 26.04 (a fresh install on the roaming stick, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
 
 **Done when:** installs on a clean Ubuntu 26.04 and plays a Magvault proxy (PLAN §7).

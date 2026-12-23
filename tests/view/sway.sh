@@ -101,6 +101,9 @@ for backend in vulkan gl; do
     python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt "$clip" || fails=$((fails + 1))
   done
 done
+# Tiled so far: the compositor's sizes are not remembered (M4.4).
+state="$work/state/magplay/state.txt"
+check "state: no size remembered from tiled windows" "[ ! -e '$state' ]"
 # The player and the window together, as a host drives them. Floating from here on, so the
 # window's size is its own (M4.3) and not the tiling's.
 swaymsg 'for_window [app_id="magplay"] floating enable' >/dev/null
@@ -129,7 +132,9 @@ check "overlay: the corner is darker with the overlay ($with_overlay) than witho
 printf '%-7s' "player"
 python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
 echo '{"cmd":"overlay","on":true,"id":11}' >&3
-# The size the host asks for is the window's (floating): sway reports the inner size.
+# The size the host asks for is the window's (floating): sway reports the inner size. A
+# size in the window's first two seconds would count as a tiling compositor's (M4.4).
+sleep 2  # §7 allowed: the window must have been open two seconds for a size to be its own
 echo '{"cmd":"window","size":"480x270","id":12}' >&3
 inner=""
 for _ in $(seq 100); do
@@ -146,6 +151,22 @@ exec 3>&-
 status=0; wait "$pid" || status=$?
 check "player: quit ends MagPlay with 0" "[ $status -eq 0 ]"
 [ "$fails" -eq 0 ] || { echo "--- stdout"; cat "$work/host.out"; echo "--- stderr"; grep -v '^MESA' "$work/host.err"; }
+# The floating window's size is remembered (M4.4), and the next run opens at it.
+check "state: the file holds the size the window had" "grep -qx 'size: 480x270' '$state'"
+mkfifo "$work/again"
+timeout 60 target/debug/magplay --debug <"$work/again" >"$work/again.out" 2>"$work/again.err" &
+pid=$!
+exec 3>"$work/again"
+inner=""
+for _ in $(seq 100); do
+  inner=$(swaymsg -t get_tree | python3 -I tests/view/inner_size.py || true)
+  [ "$inner" = "480x270" ] && break
+  sleep 0.1  # §7 allowed: polling for the window to open
+done
+check "state: the next run opens at the remembered size ($inner)" "[ '$inner' = '480x270' ]"
+echo '{"cmd":"quit","id":1}' >&3
+exec 3>&-
+wait "$pid" || true
 
 [ "$fails" -eq 0 ] || { echo "sway.sh: $fails checks failed" >&2; exit 1; }
 echo "sway.sh: all checks passed"

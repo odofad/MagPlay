@@ -11,6 +11,7 @@ use crate::keys::{Held, Pressed};
 use crate::meters::MeterDrawer;
 use crate::overlay::OverlayDrawer;
 use crate::picture::PictureDrawer;
+use crate::state::{self, WindowState};
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::command::key::Key as KeyName;
 use magplay_core::command::{Rate, WindowSize};
@@ -22,6 +23,7 @@ use magplay_core::sound::meters::Meters;
 use magplay_core::sound::Muted;
 use magplay_core::time::FrameNumber;
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -35,9 +37,28 @@ use winit::window::{Fullscreen, Window, WindowId};
 /// The Wayland app id. A contract: compositor rules match on it (PLAN §11). Set here only.
 pub const APP_ID: &str = "magplay";
 
-/// The window's size when it opens, in logical pixels, until the state file (M4.4) and the
-/// smallest size (M1.10) are built.
+/// The window's size when it opens for the first time, in logical pixels; after that, the
+/// state file's (M4.4).
 pub const START_SIZE: LogicalSize<u32> = LogicalSize::new(640, 360);
+
+/// Whose the window's size is (build plan M4.4; PLAN §11, 19 December 2026: only a size
+/// the person chose is remembered, never one a tiling compositor gave). `winit` does not
+/// say whether the compositor tiles, so the window's first second tells: `winit` first
+/// echoes the size asked for, then a tiling compositor answers at once with its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SizeOwner {
+    /// Not known until a size other than the one asked for comes, or the first second passes.
+    Unknown,
+    /// The compositor let the window open at the size asked for: later sizes are the
+    /// person's (or the host's) and are remembered.
+    Ours,
+    /// The compositor gave another size as the window opened: it tiles, and its sizes are
+    /// not remembered this run.
+    Compositors,
+}
+
+/// How long after opening a size other than the one asked for means a tiling compositor.
+const TILING_TELLS_WITHIN: Duration = Duration::from_secs(2);
 
 /// How often at most the `frame N on screen` debug line is written while playing.
 const ON_SCREEN_EVERY: Duration = Duration::from_millis(100);
@@ -171,13 +192,21 @@ type OnKey = Box<dyn Fn(Pressed)>;
 ///
 /// `no_display` when there is no Wayland session; `no_gpu` when no adapter can draw to the
 /// window. Both before `on_ready` is called.
-pub fn run(on_ready: impl FnOnce(Ready, Handle) + 'static, on_key: impl Fn(Pressed) + 'static) -> Result<(), Error> {
+pub fn run(
+    state_path: Option<PathBuf>,
+    on_ready: impl FnOnce(Ready, Handle) + 'static,
+    on_key: impl Fn(Pressed) + 'static,
+) -> Result<(), Error> {
     // winit's text names its own source files, which differ by machine: it goes to the debug
     // lines, and the error says what is wrong in MagPlay's words.
     let no_display = |e: &dyn std::fmt::Display| {
         magplay_core::log_debug!("winit: {e}");
         Error::new(ErrorCode::NoDisplay, "no Wayland session to open a window in".to_string())
     };
+    let remembered = remembered(state_path.as_deref());
+    let asked = remembered
+        .size
+        .map_or(START_SIZE, |s| LogicalSize::new(s.width.max(MIN_SIZE.width), s.height.max(MIN_SIZE.height)));
     let event_loop = EventLoop::<Request>::with_user_event().build().map_err(|e| no_display(&e))?;
     let proxy = event_loop.create_proxy();
     let mut app = App {
@@ -193,9 +222,41 @@ pub fn run(on_ready: impl FnOnce(Ready, Handle) + 'static, on_key: impl Fn(Press
         rate: Rate::Pause,
         overlay: Overlay::Shown,
         own: crate::keys::OWN.into_iter().collect(),
+        asked,
+        opened: Instant::now(),
+        size_owner: SizeOwner::Unknown,
+        chosen: remembered.size,
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
+    if app.chosen != remembered.size {
+        remember(state_path.as_deref(), WindowState { size: app.chosen });
+    }
     app.failed.map_or(Ok(()), Err)
+}
+
+/// What the state file remembers; the defaults, with a warning, when it is broken, and
+/// quietly when there is none (rulebook §19).
+fn remembered(path: Option<&Path>) -> WindowState {
+    let Some(path) = path else {
+        magplay_core::log_warn!("no state folder (no XDG_STATE_HOME or HOME): the window's size is not remembered");
+        return WindowState::default();
+    };
+    match state::read(path) {
+        Ok(state) => state,
+        Err(e) => {
+            magplay_core::log_warn!("the state file {} is not used: {e}", path.display());
+            WindowState::default()
+        }
+    }
+}
+
+/// Writes the state file, saying so in the log if it cannot.
+fn remember(path: Option<&Path>, state: WindowState) {
+    let Some(path) = path else { return };
+    match state::write(path, state) {
+        Ok(()) => magplay_core::log_debug!("state file written: {}", path.display()),
+        Err(e) => magplay_core::log_warn!("cannot write the state file {}: {e}", path.display()),
+    }
 }
 
 struct App {
@@ -212,14 +273,60 @@ struct App {
     overlay: Overlay,
     /// The keys MagPlay keeps (`keys::OWN` unless the host says otherwise).
     own: HashSet<KeyName>,
+    /// The size asked for when the window opened, and when that was.
+    asked: LogicalSize<u32>,
+    opened: Instant,
+    size_owner: SizeOwner,
+    /// The size to remember: the last one that was ours, not full screen or maximized.
+    chosen: Option<WindowSize>,
+}
+
+impl App {
+    /// A resize from the compositor: the first says whose the size is; later ones that are
+    /// ours are remembered.
+    fn resized(&mut self, logical: LogicalSize<u32>, full: FullScreen, maximized: Maximized) {
+        if self.size_owner == SizeOwner::Unknown {
+            let close = |a: u32, b: u32| a.abs_diff(b) <= 1;
+            let as_asked = close(logical.width, self.asked.width) && close(logical.height, self.asked.height);
+            if as_asked {
+                // winit's echo of the size asked for, or a compositor agreeing: not yet told.
+                return;
+            }
+            self.size_owner = if self.opened.elapsed() < TILING_TELLS_WITHIN {
+                magplay_core::log_debug!(
+                    "the window's size is the compositor's ({}x{} for {}x{} asked): not remembered",
+                    logical.width,
+                    logical.height,
+                    self.asked.width,
+                    self.asked.height
+                );
+                SizeOwner::Compositors
+            } else {
+                SizeOwner::Ours
+            };
+        }
+        if self.size_owner == SizeOwner::Ours && full == FullScreen::Off && maximized == Maximized::No {
+            self.chosen = Some(WindowSize { width: logical.width.max(1), height: logical.height.max(1) });
+        }
+    }
+}
+
+/// Whether the window is maximized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Maximized {
+    /// Filling the work area: the compositor's size.
+    Yes,
+    /// Its own size.
+    No,
 }
 
 impl ApplicationHandler<Request> for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         let Some(on_ready) = self.on_ready.take() else { return };
-        match Gpu::new(event_loop) {
+        match Gpu::new(event_loop, self.asked) {
             Ok((gpu, ready)) => {
                 magplay_core::log_info!("drawing with {} on {:?}", ready.adapter, ready.backend);
+                self.opened = Instant::now();
                 gpu.window.request_redraw();
                 self.gpu = Some(gpu);
                 on_ready(ready, Handle { proxy: self.proxy.clone() });
@@ -275,11 +382,15 @@ impl ApplicationHandler<Request> for App {
             Request::Size(size) => {
                 let wanted = LogicalSize::new(size.width.max(MIN_SIZE.width), size.height.max(MIN_SIZE.height));
                 magplay_core::log_debug!("window size asked {}x{}", wanted.width, wanted.height);
-                if let Some(gpu) = &self.gpu {
-                    // The compositor answers with a resize event, or keeps its own size.
-                    if let Some(now) = gpu.window.request_inner_size(wanted) {
-                        magplay_core::log_debug!("window size given at once: {}x{}", now.width, now.height);
-                    }
+                // The compositor answers with a resize event, or at once (then there is no
+                // event), or keeps its own size.
+                let at_once = self.gpu.as_ref().and_then(|gpu| {
+                    let now = gpu.window.request_inner_size(wanted)?;
+                    Some((now.to_logical(gpu.window.scale_factor()), gpu.standing()))
+                });
+                if let Some((logical, (full, maximized))) = at_once {
+                    magplay_core::log_debug!("window size given at once: {}x{}", logical.width, logical.height);
+                    self.resized(logical, full, maximized);
                 }
             }
         }
@@ -291,6 +402,9 @@ impl ApplicationHandler<Request> for App {
             WindowEvent::Resized(size) => {
                 gpu.resize(size.width, size.height);
                 gpu.window.request_redraw();
+                let (full, maximized) = gpu.standing();
+                let logical: LogicalSize<u32> = size.to_logical(gpu.window.scale_factor());
+                self.resized(logical, full, maximized);
             }
             WindowEvent::RedrawRequested => gpu.draw(),
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
@@ -338,11 +452,18 @@ struct Gpu {
 }
 
 impl Gpu {
-    fn new(event_loop: &ActiveEventLoop) -> Result<(Self, Ready), Error> {
+    /// Whether the window is full screen, and whether maximized.
+    fn standing(&self) -> (FullScreen, Maximized) {
+        let full = if self.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
+        let maximized = if self.window.is_maximized() { Maximized::Yes } else { Maximized::No };
+        (full, maximized)
+    }
+
+    fn new(event_loop: &ActiveEventLoop, size: LogicalSize<u32>) -> Result<(Self, Ready), Error> {
         let attributes = Window::default_attributes()
             .with_title("MagPlay")
             .with_name(APP_ID, "")
-            .with_inner_size(START_SIZE)
+            .with_inner_size(size)
             .with_min_inner_size(MIN_SIZE);
         let window = Arc::new(
             event_loop

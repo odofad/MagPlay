@@ -56,15 +56,21 @@ pub enum DebugLines {
     Off,
 }
 
-/// The folder for the daily files: `$XDG_STATE_HOME/magplay/logs`, else
-/// `$HOME/.local/state/magplay/logs`; `None` if neither is set.
+/// MagPlay's own folder for what it keeps (PLAN §2, item 11): `$XDG_STATE_HOME/magplay`,
+/// else `$HOME/.local/state/magplay`; `None` if neither is set.
 #[must_use]
-pub fn default_folder() -> Option<PathBuf> {
+pub fn state_home() -> Option<PathBuf> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local/state")))?;
-    Some(state.join("magplay/logs"))
+    Some(state.join("magplay"))
+}
+
+/// The folder for the daily files: `logs` under [`state_home`].
+#[must_use]
+pub fn default_folder() -> Option<PathBuf> {
+    state_home().map(|home| home.join("logs"))
 }
 
 /// Seconds since 1970 in UTC, now. The log's clock only; never playback's (rulebook §16).

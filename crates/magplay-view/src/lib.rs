@@ -10,4 +10,5 @@ pub mod keys;
 pub mod meters;
 pub mod overlay;
 pub mod picture;
+pub mod state;
 pub mod window;

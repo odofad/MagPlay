@@ -42,7 +42,9 @@ fn main() -> ExitCode {
             return ExitCode::from(1);
         }
     };
+    // No state file: a tool's window does not remember a size.
     let shown = magplay_view::window::run(
+        None,
         move |ready, handle| {
             magplay_core::log_info!("showing {frame:?} on {:?}, {:?}", ready.backend, ready.drawing);
             handle.show(std::sync::Arc::new(frame), colour);

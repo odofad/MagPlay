@@ -102,7 +102,7 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             magplay_core::log_debug!("a key came after the player had ended");
         }
     };
-    let started = magplay_view::window::run(on_ready, on_key);
+    let started = magplay_view::window::run(magplay_view::state::default_path(), on_ready, on_key);
     match started {
         Ok(()) if no_player.load(Ordering::Relaxed) => ExitCode::from(1),
         Ok(()) => ExitCode::SUCCESS,

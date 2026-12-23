@@ -14,8 +14,8 @@ and code words are not looked for inside strings.
 Some measures can be answered in place, with a comment that gives the reason:
 `§14 allowed: <why>` (a string that only looks like a protocol word), `§7 allowed: <why>`
 (a sleep inside a poll, or one that polling cannot replace) and `§4 allowed: <why>` (a
-decision by another party's words), on the same or the previous line; `§22 allowed: <why>`
-(a function of 61 to 100 lines) in the comments and attributes just above the function.
+decision by another party's words), on the same line or in the comment just above it;
+`§22 allowed: <why>` (a function of 61 to 100 lines) in the comments and attributes just above the function.
 """
 import bisect
 import os
@@ -155,14 +155,14 @@ def in_tests(s, offset):
 
 
 def noted(lines, n, mark):
-    """Whether line n, or the one before it, carries the mark."""
-    return mark in lines[n] or (n > 0 and mark in lines[n - 1])
+    """Whether line n, or the comment block just above it, carries the mark."""
+    return mark in lines[n] or any(mark in line for line in comments_above(lines, n))
 
 
 def comments_above(lines, n):
-    """The comment and attribute lines just above line n, nearest first."""
+    """The comment and attribute lines just above line n, nearest first (`#` is a shell comment)."""
     out = []
-    while n > 0 and lines[n - 1].strip().startswith(("//", "#[", "#![")):
+    while n > 0 and lines[n - 1].strip().startswith(("//", "#")):
         n -= 1
         out.append(lines[n])
     return out
@@ -332,7 +332,7 @@ def read_errors_as_defaults(tree):
 
 # Our own words, for people, compared to decide something (§4). Errors' words are counted
 # by error_text_matches. Another party's words may be decided by, with `§4 allowed:`.
-TEXT_DECISION = (r"\b(why|said|title|status|note|summary|label|answer|reason)\b[\w.()&]*?"
+TEXT_DECISION = (r"\b(why|said|title|status|note|summary|label|answer|reason|name)\b[\w.()&]*?"
                  r"(\.(starts_with|ends_with|contains|strip_prefix|strip_suffix)\(|\s*[!=]=\s*\")")
 
 

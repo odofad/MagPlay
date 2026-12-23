@@ -51,7 +51,8 @@ BREACHES = {
                                 (CORE + "a.rs", "fn f() {\n    let s = read_line(&mut r)\n        .ok();\n}\n"),
                                 (BIN + "a.rs", "fn f() {\n    for l in stdin.lines().flatten() {}\n}\n")],
     "text_decisions": [(VIEW + "a.rs", "fn f() {\n    if title.starts_with(\"x\") {}\n}\n"),
-                       (CORE + "a.rs", "fn f() {\n    if self.status == \"x\" {}\n}\n")],
+                       (CORE + "a.rs", "fn f() {\n    if self.status == \"x\" {}\n}\n"),
+                       (CORE + "a.rs", "fn f() {\n    if adapter.name.contains(\"x\") {}\n}\n")],
     "unexplained_suppressions": [(CORE + "a.rs", "#[allow(dead_code)]\nfn f() {}\n"),
                                  (CORE + "a.rs", "#[expect(\n    dead_code\n)]\nfn f() {}\n")],
 }
@@ -81,6 +82,7 @@ CLEAN = [
     (CORE + "a.rs", "/// Doc.\n// §22 allowed: one table of commands reads best whole\n#[must_use]\npub fn long() {\n" + lines(70) + "}\n"),
     (CORE + "a.rs", "fn f() {\n    // The state file is optional: no file is the defaults.\n    let s = fs::read_to_string(p).unwrap_or_default();\n"
                     "    let t = File::open(p).unwrap_or_else(|e| panic!(\"{e}\"));\n    let n = fs::read(p)?.len();\n}\n"),
+    (CORE + "a.rs", "fn f() {\n    // §4 allowed: the driver's own name,\n    // in two lines\n    if name.contains(\"x\") {}\n}\n"),
     (CORE + "a.rs", "fn f() {\n    // §4 allowed: the driver's own name\n    if title.contains(\"x\") {}\n    if titles.len() == 1 {}\n}\n"),
     (CORE + "a.rs", "const A: u8 = 1;\n" * 100 + TEST),
     ("tests/a.sh", "# §7 allowed: the pause of a poll\nsleep 0.1\n"),

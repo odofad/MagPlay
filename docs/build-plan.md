@@ -89,11 +89,11 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M2.4 ✓ | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order; one channel on both sides; PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |
 | M2.5 ✓ | The `cpal` device; underruns counted and logged outside the callback; `no_device` plays silent on the monotonic clock | On the stick; headless for `no_device` | M |
 | M2.6 ✓ | The audio clock as master while sound plays at 1×; hand-over to the monotonic clock on mute, pause and other rates, with no jump in `position` | Headless with both clocks: no jump at a hand-over | M |
-| M2.7 ✓ (stick pending) | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
+| M2.7 ✓ | Meters: per channel, computed in the callback, passed out without locks; drawn in the view | Headless: levels match the fixture's tones; on the stick: screenshots of the 8-channel meters | M |
 | M2.8 ✓ | The sync test: flash frames and beeps within one frame over a minute (PLAN §5) | Full suite | M |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** sound through PipeWire, an 8-channel clip and a 4-mono-stream clip, each channel alone, `lr`, mute; the flash and beep by eye and ear; a real proxy with camera sound.
-**Done when:** the flash and beep test passes (PLAN §7). **Headless done, 23 December 2026;** the hardware test waits for the stick: `docs/prompts/m2-stick-check.md`.
+**Done when:** the flash and beep test passes (PLAN §7). **Done, 23 December 2026:** `docs/tests/2026-12-m2-stick.md` (Dell OptiPlex 3060, PipeWire 1.6.2, by ear on headphones). Its finding 1 (sound decoded again from the file's start on every resume and on `open` at a frame) is for M2.2 and M2.6 to fix; finding 2 (21 to 24 % of a core with sound) goes to M3.8.
 **Magvault can:** hear the clip, choose the channels (Q11), and show the meters.
 
 ---

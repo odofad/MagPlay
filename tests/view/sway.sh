@@ -10,7 +10,9 @@
 #   tests/view/sway.sh              needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
 #   DRAWING=gpu tests/view/sway.sh  on a machine with a real GPU: hello must say software false
 #
-# The compositor draws in software either way; MagPlay draws on the GPU it chooses.
+# With DRAWING=gpu, sway itself draws on the GPU (its render node, /dev/dri/renderD128 unless
+# RENDER_NODE says otherwise): a sway drawing in software offers clients no GPU buffers, so
+# MagPlay could not draw on the GPU and would rightly fall back to software.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v sway >/dev/null || { echo "sway.sh: sway is not installed" >&2; exit 1; }
@@ -21,7 +23,13 @@ trap 'kill "$sway_pid" 2>/dev/null || true; rm -rf "$work"' EXIT
 mkdir -m 700 "$work/run"
 export XDG_RUNTIME_DIR="$work/run" XDG_STATE_HOME="$work/state"
 unset WAYLAND_DISPLAY DISPLAY SWAYSOCK
-WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >"$work/sway.log" 2>&1 &
+drawing="${DRAWING:-software}"
+case "$drawing" in
+  software) software=true; renderer=(WLR_RENDERER=pixman) ;;
+  gpu) software=false; renderer=(WLR_RENDERER=gles2 "WLR_RENDER_DRM_DEVICE=${RENDER_NODE:-/dev/dri/renderD128}") ;;
+  *) echo "sway.sh: DRAWING is software or gpu" >&2; exit 2 ;;
+esac
+env WLR_BACKENDS=headless "${renderer[@]}" WLR_LIBINPUT_NO_DEVICES=1 sway -c /dev/null >"$work/sway.log" 2>&1 &
 sway_pid=$!
 shopt -s nullglob
 sock="" ipc=""
@@ -34,8 +42,6 @@ done
 [ -n "$sock" ] && [ -n "$ipc" ] || { cat "$work/sway.log"; echo "sway.sh: sway did not start" >&2; exit 1; }
 export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 
-drawing="${DRAWING:-software}"
-case "$drawing" in software) software=true ;; gpu) software=false ;; *) echo "sway.sh: DRAWING is software or gpu" >&2; exit 2 ;; esac
 fails=0
 check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
 

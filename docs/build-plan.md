@@ -74,7 +74,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M1.11 ✓ | A decode failure during playback: `error` `decode_failed`, `id` null, with `path` and `frame`, once per failure; the last good frame stays; a decode thread that ends without a word is a failure too (PLAN §11, Magvault's H5) | Headless: a source that breaks after two frames; a source that cannot start; the loop sends it once | S |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** each rate's fixture and a real Magvault 320p proxy, Vulkan and GL, under sway; smoothness by eye, first frame time and CPU while playing. Report in `docs/tests/`.
-**Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7).
+**Done when:** a fixture plays smoothly and `position` counts frames correctly (PLAN §7). **Done, 23 December 2026:** `docs/tests/2026-12-m1-stick.md` (Dell OptiPlex 3060, Intel UHD 630, Vulkan and GL); its findings 1 to 3 fixed the same day, finding 4 (GL at 59.94 fps took 24 % of a core, Vulkan 8 %) goes to M3.8.
 **Magvault can:** start `magplay`, `open` the selected clip's proxy, play, pause and show it beside the Logging screen, with no sound yet.
 
 ---
@@ -109,7 +109,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M3.5 | Timecode: from the file's tag, else `start_tc`, else none; drop-frame at 29.97 and 59.94; `tc` in `position`; `seek` by `tc` | Unit tests at every boundary (coding rulebook §16); the fixture with a tag and the one without | M |
 | M3.6 | The overlay: timecode, frame and count, time, speed, title, meters; `Shift+O`; the `overlay` command; text drawn as chosen in S0.6 | On the stick: screenshots at the smallest size and full screen; a title with accented letters | L |
 | M3.7 | `loop` | Headless: the frame after the last is frame 0 | S |
-| M3.8 | Measure the targets (PLAN §2) in a release build on the roaming stick, on a host with a real GPU (named in the report); fix what misses. Repeated on the ThinkPad (alpha) and the 705 G4 (beta) | The numbers in the test report | M |
+| M3.8 | Measure the targets (PLAN §2) in a release build on the roaming stick, on a host with a real GPU (named in the report); fix what misses. First look (M1's test, 23 December 2026): Vulkan 8 to 14 % of a core, GL 12 % at 25 fps and 24 % at 59.94 fps, over the 15 % target; GL's texture uploads are the first suspect. Repeated on the ThinkPad (alpha) and the 705 G4 (beta) | The numbers in the test report | M |
 
 **Hardware test (current stage: the roaming stick now, host recorded):** seek and step on real proxies, shuttle at each speed, the overlay at both sizes, the timing table.
 **Done when:** the seek and step tests pass at every GOP, and the targets are met (PLAN §7).

@@ -1,24 +1,37 @@
 //! The keys MagPlay handles itself, and the command each sends (`docs/key-command-parity.md`).
 //!
 //! The one key map: a key becomes a `Command`, which goes the same way as a protocol line
-//! (coding rulebook §13). Built so far (M1.9): `Space`, `f` and `Esc`. The rest of the table
-//! comes with its commands; keys MagPlay does not handle go to the host in M4.2.
+//! (coding rulebook §13). A key whose command takes a value works it out from the state the
+//! window is told of (full screen, mute). Keys MagPlay does not handle go to the host in M4.2.
 
 use crate::window::FullScreen;
-use magplay_core::command::{Command, Window};
+use magplay_core::command::{Audio, Command, Window};
+use magplay_core::sound::Muted;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
-/// The command for a key pressed with `mods`, while the window is or is not full screen;
-/// `None` for a key MagPlay does not handle.
+/// The state a key's value is worked out from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Now {
+    /// Whether the window fills the screen.
+    pub fullscreen: FullScreen,
+    /// Whether sound is muted.
+    pub muted: Muted,
+}
+
+/// The command for a key pressed with `mods`, given the state `now`; `None` for a key
+/// MagPlay does not handle.
 #[must_use]
-pub fn command(key: &Key, mods: ModifiersState, fullscreen: FullScreen) -> Option<Command> {
+pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
     let plain = !(mods.control_key() || mods.alt_key() || mods.super_key());
     let set_fullscreen = |on| Command::Window(Window { fullscreen: Some(on), size: None });
+    let set_mute = |on| Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(on) });
     match key {
         Key::Named(NamedKey::Space) if plain && !mods.shift_key() => Some(Command::Toggle),
-        Key::Character(c) if plain && c.as_str() == "f" => Some(set_fullscreen(fullscreen == FullScreen::Off)),
+        Key::Character(c) if plain && c.as_str() == "f" => Some(set_fullscreen(now.fullscreen == FullScreen::Off)),
         // Only while full screen: otherwise Esc is the host's (D8: back).
-        Key::Named(NamedKey::Escape) if plain && fullscreen == FullScreen::On => Some(set_fullscreen(false)),
+        Key::Named(NamedKey::Escape) if plain && now.fullscreen == FullScreen::On => Some(set_fullscreen(false)),
+        // Shift+M gives "M"; plain m is the host's (Logging: mark).
+        Key::Character(c) if plain && c.as_str() == "M" => Some(set_mute(now.muted == Muted::Off)),
         _ => None,
     }
 }
@@ -28,7 +41,11 @@ mod tests {
     use super::*;
 
     fn press(key: Key, fullscreen: FullScreen) -> Option<Command> {
-        command(&key, ModifiersState::empty(), fullscreen)
+        command(&key, ModifiersState::empty(), Now { fullscreen, muted: Muted::Off })
+    }
+
+    fn press_muted(key: Key, muted: Muted) -> Option<Command> {
+        command(&key, ModifiersState::empty(), Now { fullscreen: FullScreen::Off, muted })
     }
 
     fn fill(on: bool) -> Option<Command> {
@@ -53,11 +70,33 @@ mod tests {
     }
 
     #[test]
+    fn shift_m_sets_mute_to_the_opposite_of_now_and_plain_m_is_the_hosts() {
+        let mute = |on| Some(Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(on) }));
+        assert_eq!(press_muted(Key::Character("M".into()), Muted::Off), mute(true));
+        assert_eq!(press_muted(Key::Character("M".into()), Muted::On), mute(false));
+        assert_eq!(press_muted(Key::Character("m".into()), Muted::Off), None);
+    }
+
+    #[test]
     fn shift_f_and_ctrl_space_are_not_these_keys() {
         // Shift+F gives "F", which is not "f"; Ctrl+Space and Shift+Space are the host's.
         assert_eq!(press(Key::Character("F".into()), FullScreen::Off), None);
-        assert_eq!(command(&Key::Named(NamedKey::Space), ModifiersState::CONTROL, FullScreen::Off), None);
-        assert_eq!(command(&Key::Named(NamedKey::Space), ModifiersState::SHIFT, FullScreen::Off), None);
+        assert_eq!(
+            command(
+                &Key::Named(NamedKey::Space),
+                ModifiersState::CONTROL,
+                Now { fullscreen: FullScreen::Off, muted: Muted::Off }
+            ),
+            None
+        );
+        assert_eq!(
+            command(
+                &Key::Named(NamedKey::Space),
+                ModifiersState::SHIFT,
+                Now { fullscreen: FullScreen::Off, muted: Muted::Off }
+            ),
+            None
+        );
     }
 
     #[test]

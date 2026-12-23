@@ -6,9 +6,29 @@
 //! The real sink is `cpal`'s device (M2.5); `NullAudioSink` is for tests and for playing
 //! silent when there is no device (`no_device`, PLAN §4).
 
+pub mod mixer;
 pub mod ring;
 
 use ring::Consumer;
+
+/// Whether sound is muted, for the key map and the window (no bare bools, rulebook §4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Muted {
+    /// Silent.
+    On,
+    /// Heard.
+    Off,
+}
+
+impl From<&mixer::SoundChoice> for Muted {
+    fn from(choice: &mixer::SoundChoice) -> Self {
+        if choice.mute {
+            Self::On
+        } else {
+            Self::Off
+        }
+    }
+}
 
 /// Stereo out: two samples a frame, left then right.
 pub const OUT_CHANNELS: usize = 2;

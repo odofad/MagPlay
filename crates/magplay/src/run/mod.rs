@@ -16,6 +16,7 @@ use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
 use magplay_core::player::feed::FrameFeed;
 use magplay_core::player::Player;
+use magplay_core::sound::Muted;
 use magplay_view::window::FullScreen;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
@@ -31,6 +32,8 @@ pub trait Screen {
     fn clear(&self);
     /// Fills the screen, or stops filling it.
     fn set_fullscreen(&self, full: FullScreen);
+    /// Tells the window whether sound is muted, for its keys.
+    fn set_muted(&self, muted: Muted);
 }
 
 /// No window: frames are dropped (the test switch, PLAN §5).
@@ -41,6 +44,7 @@ impl Screen for NoScreen {
     fn show(&self, _frame: VideoFrame, _colour: Colour) {}
     fn clear(&self) {}
     fn set_fullscreen(&self, _full: FullScreen) {}
+    fn set_muted(&self, _muted: Muted) {}
 }
 
 impl Screen for magplay_view::window::Handle {
@@ -52,6 +56,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_fullscreen(&self, full: FullScreen) {
         magplay_view::window::Handle::set_fullscreen(self, full);
+    }
+    fn set_muted(&self, muted: Muted) {
+        magplay_view::window::Handle::set_muted(self, muted);
     }
 }
 
@@ -98,7 +105,7 @@ fn run_on(
     if out.send(&Event::Hello(hello)).is_err() {
         return Ended::HostGone;
     }
-    let mut state = Loop { player: Player::new(clock), feed: None, screen };
+    let mut state = Loop { player: Player::new(clock), feed: None, screen, muted: Muted::Off };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
             Ok(input) => state.input(input),
@@ -125,6 +132,8 @@ struct Loop<'a> {
     player: Player,
     feed: Option<(FrameFeed, Colour)>,
     screen: &'a dyn Screen,
+    /// What the window was last told.
+    muted: Muted,
 }
 
 impl Loop<'_> {
@@ -182,9 +191,14 @@ impl Loop<'_> {
         Ok(Vec::new())
     }
 
-    /// Follows the player: a new clip gets a feed, a closed one clears the screen, and the
-    /// frame due goes to the screen once.
+    /// Follows the player: a new clip gets a feed, a closed one clears the screen, the
+    /// frame due goes to the screen once, and the window hears of a change of mute.
     fn follow(&mut self, events: &[Event]) {
+        let muted = Muted::from(self.player.sound());
+        if self.muted != muted {
+            self.muted = muted;
+            self.screen.set_muted(muted);
+        }
         for event in events {
             match event {
                 Event::Opened(_) => {

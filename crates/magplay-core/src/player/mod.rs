@@ -13,9 +13,10 @@
 
 use crate::clock::Clock;
 use crate::command::event::{Event, Opened, PlayState, Position};
-use crate::command::{Command, Open, Rate};
+use crate::command::{Audio, Command, Open, Rate};
 use crate::error::{Error, ErrorCode};
 use crate::media::{self, MediaInfo};
+use crate::sound::mixer::SoundChoice;
 use crate::time::FrameNumber;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -46,6 +47,8 @@ struct Anchor {
 /// Playback state and its rules.
 pub struct Player {
     clock: Box<dyn Clock>,
+    /// What is heard: kept from one `open` to the next (PLAN §11).
+    sound: SoundChoice,
     clip: Option<Clip>,
     state: PlayState,
     frame: FrameNumber,
@@ -57,7 +60,15 @@ impl Player {
     /// A player with no clip, timing playback by `clock`.
     #[must_use]
     pub fn new(clock: Box<dyn Clock>) -> Self {
-        Self { clock, clip: None, state: PlayState::Paused, frame: FrameNumber(0), anchor: None, last_position: None }
+        Self {
+            clock,
+            sound: SoundChoice::default(),
+            clip: None,
+            state: PlayState::Paused,
+            frame: FrameNumber(0),
+            anchor: None,
+            last_position: None,
+        }
     }
 
     /// The frame to show now; `None` with no clip open.
@@ -107,11 +118,31 @@ impl Player {
             Command::Seek(_) => Err(not_built("M3.1")),
             Command::Step { .. } => Err(not_built("M3.3")),
             Command::Loop { .. } => Err(not_built("M3.7")),
-            Command::Audio(_) => Err(not_built("M2.4")),
+            Command::Audio(audio) => self.audio(audio),
             Command::Overlay { .. } => Err(not_built("M3.6")),
             Command::Keys { .. } => Err(not_built("M4.2")),
             Command::Window(_) => Err(not_built("M4.3")),
         }
+    }
+
+    /// What is heard.
+    #[must_use]
+    pub fn sound(&self) -> &SoundChoice {
+        &self.sound
+    }
+
+    /// `audio`: changes what is heard. A channel the open clip does not have is `bad_value`;
+    /// with no clip open any channel may be chosen, for the clip to come.
+    fn audio(&mut self, audio: &Audio) -> Result<Vec<Event>, Error> {
+        if let (Some(channels), Some(clip)) = (&audio.channels, &self.clip) {
+            let count = clip.info.channels().len();
+            if let Some(bad) = channels.iter().find(|c| usize::try_from(c.0).map_or(true, |c| c >= count)) {
+                let message = format!("channel {} is not one of the clip's {count}", bad.0);
+                return Err(Error::new(ErrorCode::BadValue, message));
+            }
+        }
+        self.sound = self.sound.with(audio);
+        Ok(Vec::new())
     }
 
     /// Reads the clock and gives the events of what changed: a new frame due, the end.

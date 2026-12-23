@@ -13,6 +13,7 @@ use magplay_core::command::Command;
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
+use magplay_core::sound::Muted;
 use magplay_core::time::FrameNumber;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -79,6 +80,11 @@ impl Handle {
         self.send(Request::Clear);
     }
 
+    /// Tells the window whether sound is muted, for `Shift+M`.
+    pub fn set_muted(&self, muted: Muted) {
+        self.send(Request::Muted(muted));
+    }
+
     /// Fills the screen with the window, or stops filling it.
     pub fn set_fullscreen(&self, full: FullScreen) {
         self.send(Request::Fullscreen(full));
@@ -105,6 +111,7 @@ enum Request {
     Show(Box<VideoFrame>, Colour),
     Clear,
     Fullscreen(FullScreen),
+    Muted(Muted),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
@@ -136,6 +143,7 @@ pub fn run(
         gpu: None,
         failed: None,
         mods: ModifiersState::empty(),
+        muted: Muted::Off,
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
@@ -148,6 +156,7 @@ struct App {
     gpu: Option<Gpu>,
     failed: Option<Error>,
     mods: ModifiersState,
+    muted: Muted,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -182,6 +191,7 @@ impl ApplicationHandler<Request> for App {
                     gpu.window.request_redraw();
                 }
             }
+            Request::Muted(muted) => self.muted = muted,
             Request::Fullscreen(full) => {
                 magplay_core::log_debug!("full screen {full:?}");
                 if let Some(gpu) = &self.gpu {
@@ -202,7 +212,8 @@ impl ApplicationHandler<Request> for App {
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed && !event.repeat => {
                 let fullscreen = if gpu.window.fullscreen().is_some() { FullScreen::On } else { FullScreen::Off };
-                if let Some(command) = crate::keys::command(&event.logical_key, self.mods, fullscreen) {
+                let now = crate::keys::Now { fullscreen, muted: self.muted };
+                if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
                     magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
                     (self.on_command)(command);
                 }

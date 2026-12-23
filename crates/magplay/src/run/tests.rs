@@ -84,6 +84,9 @@ impl Screen for Noted {
     fn set_fullscreen(&self, full: FullScreen) {
         self.0.lock().expect("lock").push(format!("fullscreen {full:?}"));
     }
+    fn set_muted(&self, muted: Muted) {
+        self.0.lock().expect("lock").push(format!("muted {muted:?}"));
+    }
 }
 
 #[test]
@@ -93,7 +96,7 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state = Loop { player, feed: None, screen: &screen };
+    let mut state = Loop { player, feed: None, screen: &screen, muted: Muted::Off };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // The decode thread brings frame 3 soon; nothing else moves, so it is shown once.
@@ -137,7 +140,7 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
     let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
     let screen = Noted::default();
     let player = Player::new(Box::new(magplay_core::clock::ManualClock::new()));
-    let mut state = Loop { player, feed: None, screen: &screen };
+    let mut state = Loop { player, feed: None, screen: &screen, muted: Muted::Off };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
     // In place of the decode thread: a source that cannot start.
@@ -156,4 +159,19 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
     };
     assert_eq!(failed, path.to_string_lossy());
     assert_eq!(frame.0, 3);
+}
+
+#[test]
+fn the_window_hears_of_mute_when_it_changes() {
+    use magplay_core::command::Audio;
+    let mute = |on| Input::Own(Command::Audio(Audio { channels: None, map: None, volume: None, mute: Some(on) }));
+    let (sender, receiver) = mpsc::channel();
+    sender.send(mute(true)).expect("send");
+    sender.send(mute(true)).expect("send");
+    sender.send(mute(false)).expect("send");
+    sender.send(Input::Closed).expect("send");
+    let screen = Noted::default();
+    let clock = Box::new(magplay_core::clock::ManualClock::new());
+    run_on(&receiver, &mut Writer::to(Box::new(Shared::default())), hello(Backend::Gl, Drawing::Gpu), &screen, clock);
+    assert_eq!(*screen.0.lock().expect("lock"), ["muted On", "muted Off"]);
 }

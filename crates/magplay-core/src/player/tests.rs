@@ -151,3 +151,30 @@ fn close_leaves_no_clip() {
     assert_eq!(p.apply(&Command::Close).expect("closes"), [Event::Closed]);
     assert_eq!((p.frame(), p.media().is_none()), (None, true));
 }
+
+#[test]
+fn audio_is_kept_from_one_open_to_the_next_and_checked_against_the_clip() {
+    use crate::command::{Audio, ChannelMap, FlatChannel};
+    let (mut player, _clock) = player();
+    let choose = |channels: &[u32], mute| {
+        Command::Audio(Audio {
+            channels: Some(channels.iter().map(|&c| FlatChannel(c)).collect()),
+            map: Some(ChannelMap::Lr),
+            volume: None,
+            mute,
+        })
+    };
+    // No clip: any channel may be chosen, for the clip to come.
+    player.apply(&choose(&[0, 7], None)).expect("kept for later");
+    assert_eq!(player.sound().channels, Some(vec![FlatChannel(0), FlatChannel(7)]));
+    player.apply(&open("mono4.mp4", None, None)).expect("opens");
+    let e = player.apply(&choose(&[0, 4], None)).expect_err("mono4 has channels 0 to 3");
+    assert_eq!(e.code(), ErrorCode::BadValue);
+    assert_eq!(player.sound().channels, Some(vec![FlatChannel(0), FlatChannel(7)]), "an error changes nothing");
+    player.apply(&choose(&[3, 1], Some(true))).expect("in range");
+    assert!(player.sound().mute);
+    assert_eq!(player.sound().map, ChannelMap::Lr);
+    player.apply(&open("25-g1.mp4", None, None)).expect("opens");
+    assert!(player.sound().mute, "kept across open");
+    assert_eq!(player.sound().channels, Some(vec![FlatChannel(3), FlatChannel(1)]));
+}

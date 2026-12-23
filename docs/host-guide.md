@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M4.2.
+Last brought up to date: 24 December 2026, after M4.3.
 
 ## 1. Starting MagPlay
 
@@ -77,7 +77,7 @@ Last brought up to date: 24 December 2026, after M4.2.
 ## 6. The window
 
 - A native Wayland window, app id `magplay`, title "MagPlay", that opens at 640×360 and can be made as small as 160×90 (logical pixels). Position and staying on top are the compositor's: a host or an admin sets them with a compositor rule on the app id (sway: `for_window [app_id="magplay"] …`). *(M1.7, M1.10; PLAN §11)*
-- `window` with `fullscreen` fills the screen or leaves it; `size` is not built yet (M4.3: `bad_command`).
+- `window` with `fullscreen` fills the screen or leaves it; `size` (`WxH`, logical pixels) asks the compositor for that inner size. A floating window takes it; a tiled one keeps the compositor's size, with no error, since the window's size is the compositor's then. Below 160×90 is `bad_value` and nothing changes. Both fields together: full screen first. Reply: `ok`. Headless, `window` only answers `ok`. *(M4.3; transcript `window_size`; `tests/view/sway.sh`)*
 - The picture keeps its shape at every window size, centred on black. *(M1.8)*
 - **The close button does nothing but a log line.** MagPlay ends only on `quit` or when the host closes its standard input; the host is not told of a close request (PLAN §11, 20 December 2026). *(M1.7)*
 - The channel meters (one bar a channel, right edge, in decibels) are drawn whenever a clip with audio is open and the overlay is shown, for every channel whether chosen or not, before volume and mute. *(M2.7, M3.6)*
@@ -111,7 +111,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
+Every command of `magplay/1` is built. `rate` 0 is `pause` and `rate` 1 is `play`. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

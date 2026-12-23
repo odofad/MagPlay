@@ -6,6 +6,7 @@
 # bars, read back from a screenshot. Then the player joined to the window (M1.9): a clip
 # opened by protocol shows its frame, plays to its end, and quits. Then the overlay (M3.6):
 # drawn, the window's top-left corner is darker than the bar under it; hidden, it is the bar.
+# Then `window` `size` (M4.3): a floating window takes the size asked for.
 # Run on the stick for the real GPUs.
 #
 #   tests/view/sway.sh              needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
@@ -100,7 +101,9 @@ for backend in vulkan gl; do
     python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt "$clip" || fails=$((fails + 1))
   done
 done
-# The player and the window together, as a host drives them.
+# The player and the window together, as a host drives them. Floating from here on, so the
+# window's size is its own (M4.3) and not the tiling's.
+swaymsg 'for_window [app_id="magplay"] floating enable' >/dev/null
 mkfifo "$work/host"
 timeout 60 target/debug/magplay --debug <"$work/host" >"$work/host.out" 2>"$work/host.err" &
 pid=$!
@@ -126,6 +129,15 @@ check "overlay: the corner is darker with the overlay ($with_overlay) than witho
 printf '%-7s' "player"
 python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
 echo '{"cmd":"overlay","on":true,"id":11}' >&3
+# The size the host asks for is the window's (floating): sway reports the inner size.
+echo '{"cmd":"window","size":"480x270","id":12}' >&3
+inner=""
+for _ in $(seq 100); do
+  inner=$(swaymsg -t get_tree | python3 -I tests/view/inner_size.py)
+  [ "$inner" = "480x270" ] && break
+  sleep 0.1  # §7 allowed: polling for the compositor's resize
+done
+check "window: size 480x270 asked for is the window's inner size ($inner)" "[ '$inner' = '480x270' ]"
 echo '{"cmd":"play","id":2}' >&3
 for _ in $(seq 150); do grep -q '"state":"ended"' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the end
 check "player: the clip plays to its end in the window" "grep -q '\"state\":\"ended\"' '$work/host.out'"

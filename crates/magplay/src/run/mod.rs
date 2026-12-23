@@ -11,7 +11,7 @@ use crate::protocol::{self, Input, Writer};
 use magplay_core::clock::{Clock, MonotonicClock};
 use magplay_core::command::event::{Backend, Drawing, Event, Hello, PlayState};
 use magplay_core::command::key::Key;
-use magplay_core::command::{Command, Rate, Request, Window};
+use magplay_core::command::{Command, Rate, Request, Window, WindowSize};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
@@ -49,6 +49,8 @@ pub trait Screen {
     fn set_rate(&self, rate: Rate);
     /// The keys MagPlay keeps; every other goes to the host (`keys`).
     fn set_own_keys(&self, keys: Vec<Key>);
+    /// Asks for a window of `size`.
+    fn set_size(&self, size: WindowSize);
     /// Whether the overlay is drawn, and what it reads (`None` with no clip, or hidden).
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>);
 }
@@ -66,6 +68,7 @@ impl Screen for NoScreen {
     fn set_frames_in_a_second(&self, _frames: u32) {}
     fn set_rate(&self, _rate: Rate) {}
     fn set_own_keys(&self, _keys: Vec<Key>) {}
+    fn set_size(&self, _size: WindowSize) {}
     fn show_overlay(&self, _shown: Overlay, _readout: Option<Readout>) {}
 }
 
@@ -93,6 +96,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_own_keys(&self, keys: Vec<Key>) {
         magplay_view::window::Handle::set_own_keys(self, keys);
+    }
+    fn set_size(&self, size: WindowSize) {
+        magplay_view::window::Handle::set_size(self, size);
     }
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
         magplay_view::window::Handle::show_overlay(self, shown, readout);
@@ -285,16 +291,24 @@ impl Loop<'_> {
         }
     }
 
-    /// `window`: the screen's, not the player's.
+    /// `window`: the screen's, not the player's. A size below the smallest window is
+    /// `bad_value` (PLAN §11: 160×90), and nothing changes.
     fn window(&self, window: &Window) -> Result<Vec<Event>, Error> {
-        if window.size.is_some() {
-            return Err(Error::new(
-                ErrorCode::BadCommand,
-                "window size is not built yet (build plan M4.3)".to_string(),
-            ));
+        if let Some(size) = window.size {
+            let min = magplay_view::window::MIN_SIZE;
+            if size.width < min.width || size.height < min.height {
+                let why = format!(
+                    "the window can be no smaller than {}x{}, not {}x{}",
+                    min.width, min.height, size.width, size.height
+                );
+                return Err(Error::new(ErrorCode::BadValue, why));
+            }
         }
         if let Some(on) = window.fullscreen {
             self.screen.set_fullscreen(if on { FullScreen::On } else { FullScreen::Off });
+        }
+        if let Some(size) = window.size {
+            self.screen.set_size(size);
         }
         Ok(Vec::new())
     }

@@ -1,0 +1,14 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "ok", "id": 1}
+{"event": "ok", "id": 2}
+{"event": "error", "id": 3, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 4, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
+{"event": "ok", "id": 6}
+{"event": "ok", "id": 7}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  WARN   run       a command failed: the window can be no smaller than 160x90, not 100x50
+<time>  INFO   main      magplay ended: the host sent quit

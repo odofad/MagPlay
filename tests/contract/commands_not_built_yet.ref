@@ -1,8 +1,0 @@
-# exit 0
-# stdout
-{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
-{"event": "error", "id": 1, "code": "bad_value", "message": "<message>"}
-{"event": "ok", "id": 2}
-# log
-<time>  INFO   main      magplay <version> started
-<time>  INFO   main      magplay ended: the host sent quit

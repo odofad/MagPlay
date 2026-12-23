@@ -1,0 +1,7 @@
+{"cmd":"window","size":"800x450","id":1}
+{"cmd":"window","fullscreen":true,"size":"1280x720","id":2}
+{"cmd":"window","size":"100x50","id":3}
+{"cmd":"window","size":"800","id":4}
+{"cmd":"window","size":"0x0","id":5}
+{"cmd":"window","id":6}
+{"cmd":"quit","id":7}

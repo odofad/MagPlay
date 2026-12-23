@@ -110,6 +110,9 @@ impl Screen for Noted {
     fn set_own_keys(&self, keys: Vec<Key>) {
         self.0.lock().expect("lock").push(format!("own {}", keys.len()));
     }
+    fn set_size(&self, size: WindowSize) {
+        self.0.lock().expect("lock").push(format!("size {}x{}", size.width, size.height));
+    }
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
         let readout = readout.map_or("none".to_string(), |r| format!("frame {} {:?}", r.frame.0, r.state));
         self.0.lock().expect("lock").push(format!("overlay {shown:?} {readout}"));
@@ -167,6 +170,8 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
     let window = |on| Command::Window(Window { fullscreen: Some(on), size: None });
     let (sender, receiver) = mpsc::channel();
     sender.send(Input::Own(window(true))).expect("send");
+    let sized = Window { fullscreen: None, size: Some(WindowSize { width: 800, height: 450 }) };
+    sender.send(Input::Own(Command::Window(sized))).expect("send");
     sender.send(Input::Own(Command::Toggle)).expect("send");
     // The host's keys: a key event each, no ok. keys from the host: the window is told.
     sender.send(Input::Key { key: Key::Char('b'), mods: vec![] }).expect("send");
@@ -185,7 +190,7 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
         None,
         None,
     );
-    assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On", "own 2"]);
+    assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On", "size 800x450", "own 2"]);
     // Toggle with no clip is an error with no id; then the keys, then ok 7, then a key.
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
     let events: Vec<Event> = text.lines().map(|l| serde_json::from_str(l).expect("event")).collect();

@@ -13,7 +13,7 @@ use crate::overlay::OverlayDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::command::key::Key as KeyName;
-use magplay_core::command::Rate;
+use magplay_core::command::{Rate, WindowSize};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
@@ -124,6 +124,12 @@ impl Handle {
         self.send(Request::Fullscreen(full));
     }
 
+    /// Asks the compositor for a window of `size` logical pixels (a tiling compositor
+    /// keeps its own); no smaller than [`MIN_SIZE`].
+    pub fn set_size(&self, size: WindowSize) {
+        self.send(Request::Size(size));
+    }
+
     fn send(&self, request: Request) {
         if self.proxy.send_event(request).is_err() {
             magplay_core::log_debug!("the window's loop had ended already");
@@ -145,6 +151,7 @@ enum Request {
     Show(Arc<VideoFrame>, Colour),
     Clear,
     Fullscreen(FullScreen),
+    Size(WindowSize),
     Muted(Muted),
     Meters(Option<Arc<Meters>>),
     Overlay(Overlay, Option<Box<Readout>>),
@@ -263,6 +270,16 @@ impl ApplicationHandler<Request> for App {
                 magplay_core::log_debug!("full screen {full:?}");
                 if let Some(gpu) = &self.gpu {
                     gpu.window.set_fullscreen((full == FullScreen::On).then_some(Fullscreen::Borderless(None)));
+                }
+            }
+            Request::Size(size) => {
+                let wanted = LogicalSize::new(size.width.max(MIN_SIZE.width), size.height.max(MIN_SIZE.height));
+                magplay_core::log_debug!("window size asked {}x{}", wanted.width, wanted.height);
+                if let Some(gpu) = &self.gpu {
+                    // The compositor answers with a resize event, or keeps its own size.
+                    if let Some(now) = gpu.window.request_inner_size(wanted) {
+                        magplay_core::log_debug!("window size given at once: {}x{}", now.width, now.height);
+                    }
                 }
             }
         }

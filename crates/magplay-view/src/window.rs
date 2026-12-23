@@ -9,12 +9,14 @@
 use crate::adapter::{self, block_on};
 use crate::keys::Held;
 use crate::meters::MeterDrawer;
+use crate::overlay::OverlayDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::command::{Command, Rate};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
+use magplay_core::player::readout::{Overlay, Readout};
 use magplay_core::sound::meters::Meters;
 use magplay_core::sound::Muted;
 use magplay_core::time::FrameNumber;
@@ -88,6 +90,12 @@ impl Handle {
         self.send(Request::Meters(meters));
     }
 
+    /// Whether the overlay is drawn, and what it reads; `None` with no clip open. Hidden,
+    /// the meters are not drawn either.
+    pub fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
+        self.send(Request::Overlay(shown, readout.map(Box::new)));
+    }
+
     /// Tells the window one second of the open clip's frames, rounded, for `Shift+←` and
     /// `Shift+→`; 0 with no clip.
     pub fn set_frames_in_a_second(&self, frames: u32) {
@@ -132,6 +140,7 @@ enum Request {
     Fullscreen(FullScreen),
     Muted(Muted),
     Meters(Option<Arc<Meters>>),
+    Overlay(Overlay, Option<Box<Readout>>),
     FramesInASecond(u32),
     Rate(Rate),
 }
@@ -169,6 +178,7 @@ pub fn run(
         k_held: Held::No,
         frames_in_a_second: 0,
         rate: Rate::Pause,
+        overlay: Overlay::Shown,
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
@@ -185,6 +195,7 @@ struct App {
     k_held: Held,
     frames_in_a_second: u32,
     rate: Rate,
+    overlay: Overlay,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -228,6 +239,16 @@ impl ApplicationHandler<Request> for App {
                     gpu.window.request_redraw();
                 }
             }
+            Request::Overlay(shown, readout) => {
+                let was = (self.overlay, self.gpu.as_mut().map(|gpu| gpu.overlay.show(readout.as_deref())));
+                self.overlay = shown;
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.overlay_shown = shown;
+                    if was != (shown, Some(false)) {
+                        gpu.window.request_redraw();
+                    }
+                }
+            }
             Request::Fullscreen(full) => {
                 magplay_core::log_debug!("full screen {full:?}");
                 if let Some(gpu) = &self.gpu {
@@ -259,6 +280,7 @@ impl ApplicationHandler<Request> for App {
                         k_held: self.k_held,
                         frames_in_a_second: self.frames_in_a_second,
                         rate: self.rate,
+                        overlay: self.overlay,
                     };
                     if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
                         magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
@@ -282,6 +304,8 @@ struct Gpu {
     config: wgpu::SurfaceConfiguration,
     picture: PictureDrawer,
     meters: MeterDrawer,
+    overlay: OverlayDrawer,
+    overlay_shown: Overlay,
     /// The last `frame N on screen` line: its frame and when.
     last_said: Option<(FrameNumber, Instant)>,
 }
@@ -328,7 +352,20 @@ impl Gpu {
         let ready = Ready { backend: chosen.backend, drawing: chosen.drawing, adapter: chosen.name };
         let picture = PictureDrawer::new(&device, config.format);
         let meters = MeterDrawer::new(&device, config.format);
-        Ok((Self { window, surface, device, queue, config, picture, meters, last_said: None }, ready))
+        let overlay = OverlayDrawer::new(&device, config.format);
+        let gpu = Self {
+            window,
+            surface,
+            device,
+            queue,
+            config,
+            picture,
+            meters,
+            overlay,
+            overlay_shown: Overlay::Shown,
+            last_said: None,
+        };
+        Ok((gpu, ready))
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -340,7 +377,8 @@ impl Gpu {
         self.surface.configure(&self.device, &self.config);
     }
 
-    /// Draws the window: the last frame shown, letterboxed on black.
+    /// Draws the window: the last frame shown, letterboxed on black, and the overlay over it
+    /// when shown.
     fn draw(&mut self) {
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -365,14 +403,18 @@ impl Gpu {
             })],
             ..Default::default()
         });
-        self.picture.draw(&mut pass, (self.config.width, self.config.height));
-        self.meters.draw(&self.queue, &mut pass, (self.config.width, self.config.height));
+        let target = (self.config.width, self.config.height);
+        self.picture.draw(&mut pass, target);
+        if self.overlay_shown == Overlay::Shown {
+            self.meters.draw(&self.queue, &mut pass, target);
+            self.overlay.draw(&self.device, &self.queue, &mut pass, target);
+        }
         drop(pass);
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(texture);
         self.said_on_screen();
-        if self.meters.is_moving() {
+        if self.overlay_shown == Overlay::Shown && self.meters.is_moving() {
             // The bars fall on their own: keep drawing until they have.
             self.window.request_redraw();
         }

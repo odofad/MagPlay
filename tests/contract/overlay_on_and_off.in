@@ -1,0 +1,6 @@
+{"cmd":"overlay","on":false,"id":1}
+{"cmd":"open","path":"@FIXTURES@/25-g25.mp4","title":"Ñandú Été","frame":30,"id":2}
+{"cmd":"overlay","on":true,"title":"Renamed","id":3}
+{"cmd":"overlay","on":"yes","id":4}
+{"cmd":"overlay","id":5}
+{"cmd":"quit","id":6}

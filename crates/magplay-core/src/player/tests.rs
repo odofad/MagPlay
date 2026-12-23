@@ -486,3 +486,41 @@ fn seek_by_timecode() {
     p.apply(&open("colour-bt709.mp4", None, None)).expect("opens");
     assert_eq!(p.apply(&seek_tc("00:00:01:00")).expect_err("no timecode").code(), ErrorCode::BadValue);
 }
+
+#[test]
+fn the_readout_follows_the_frame_the_title_and_the_overlay_switch() {
+    let (mut p, _) = player();
+    assert_eq!(p.readout(), None, "no clip");
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4")).to_string_lossy().into_owned();
+    let titled = Command::Open(Open {
+        path,
+        title: Some("Ñandú Été".into()),
+        start_tc: None,
+        frame: Some(FrameNumber(30)),
+        play: None,
+    });
+    p.apply(&titled).expect("opens");
+    let readout = p.readout().expect("a readout");
+    assert_eq!(readout.tc.as_deref(), Some("10:00:01:05"));
+    assert_eq!((readout.frame, readout.frames, readout.seconds), (FrameNumber(30), 150, 1.2));
+    assert_eq!((readout.state, readout.rate), (PlayState::Paused, Rate::Pause));
+    assert_eq!(readout.title.as_deref(), Some("Ñandú Été"));
+    // Playing at 4×: the rate shows.
+    p.apply(&rate(Rate::Forward4)).expect("4x");
+    let readout = p.readout().expect("a readout");
+    assert_eq!((readout.state, readout.rate), (PlayState::Playing, Rate::Forward4));
+    // overlay renames, and hides.
+    p.apply(&Command::Overlay { on: true, title: Some("Renamed".into()) }).expect("overlay");
+    assert_eq!(p.readout().expect("a readout").title.as_deref(), Some("Renamed"));
+    assert_eq!(p.apply(&Command::Overlay { on: false, title: None }).expect("overlay"), []);
+    assert_eq!(p.readout(), None, "hidden");
+    assert_eq!(p.overlay_shown(), Overlay::Hidden);
+    // Hidden stays hidden across clips; the title is the new clip's.
+    p.apply(&open("colour-bt709.mp4", None, None)).expect("opens");
+    assert_eq!(p.readout(), None);
+    p.apply(&Command::Overlay { on: true, title: None }).expect("overlay");
+    let readout = p.readout().expect("a readout");
+    assert_eq!((readout.tc, readout.title), (None, None));
+    assert_eq!(p.overlay_shown(), Overlay::Shown);
+}

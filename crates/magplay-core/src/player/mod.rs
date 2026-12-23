@@ -16,6 +16,7 @@ use crate::command::event::{Event, Opened, PlayState, Position};
 use crate::command::{Audio, Command, Open, Rate, Seek, SeekTo};
 use crate::error::{Error, ErrorCode};
 use crate::media::{self, MediaInfo};
+use crate::player::readout::{Overlay, Readout};
 use crate::sound::mixer::SoundChoice;
 use crate::time::timecode::{ClipTimecode, Timecode};
 use crate::time::{FrameNumber, Timeline};
@@ -32,6 +33,8 @@ struct Clip {
     /// Frame 0's timecode and the count it runs in: the file's tag, else the host's
     /// `start_tc`, else none (PLAN §2).
     timecode: Option<ClipTimecode>,
+    /// The host's title, from `open` or `overlay`.
+    title: Option<String>,
 }
 
 impl Clip {
@@ -72,6 +75,8 @@ pub struct Player {
     sound: SoundChoice,
     /// The shuttle rate while playing (`Pause` otherwise).
     rate: Rate,
+    /// Whether the overlay is drawn: kept from one clip to the next.
+    overlay: Overlay,
     clip: Option<Clip>,
     state: PlayState,
     frame: FrameNumber,
@@ -91,6 +96,7 @@ impl Player {
             sound_start: None,
             sound: SoundChoice::default(),
             rate: Rate::Pause,
+            overlay: Overlay::Shown,
             clip: None,
             state: PlayState::Paused,
             frame: FrameNumber(0),
@@ -148,10 +154,42 @@ impl Player {
             Command::Step { frames } => self.step(*frames),
             Command::Loop { .. } => Err(not_built("M3.7")),
             Command::Audio(audio) => self.audio(audio),
-            Command::Overlay { .. } => Err(not_built("M3.6")),
+            Command::Overlay { on: true, title } => Ok(self.overlay(Overlay::Shown, title.as_deref())),
+            Command::Overlay { on: false, title } => Ok(self.overlay(Overlay::Hidden, title.as_deref())),
             Command::Keys { .. } => Err(not_built("M4.2")),
             Command::Window(_) => Err(not_built("M4.3")),
         }
+    }
+
+    /// `overlay`: shows or hides it, and with `title`, renames the open clip. A title with no
+    /// clip open is kept for none: the next `open` brings its own.
+    fn overlay(&mut self, shown: Overlay, title: Option<&str>) -> Vec<Event> {
+        self.overlay = shown;
+        if let (Some(clip), Some(title)) = (self.clip.as_mut(), title) {
+            clip.title = Some(title.to_string());
+        }
+        Vec::new()
+    }
+
+    /// Whether the overlay is drawn.
+    #[must_use]
+    pub fn overlay_shown(&self) -> Overlay {
+        self.overlay
+    }
+
+    /// What the overlay shows: `None` when it is hidden or no clip is open.
+    #[must_use]
+    pub fn readout(&self) -> Option<Readout> {
+        let clip = self.clip.as_ref().filter(|_| self.overlay == Overlay::Shown)?;
+        Some(Readout {
+            tc: clip.timecode.map(|t| t.of_frame(self.frame.0).to_string()),
+            frame: self.frame,
+            frames: clip.info.video.frames,
+            seconds: clip.info.video.timeline.seconds_of(self.frame),
+            state: self.state,
+            rate: self.rate(),
+            title: clip.title.clone(),
+        })
     }
 
     /// Gives the player the audio clock to follow while sound plays at 1×.
@@ -247,7 +285,7 @@ impl Player {
         let info = media::probe(&path)?;
         let opened: Opened = info.opened(&open.path);
         let timecode = clip_timecode(&info, open.start_tc.as_deref(), &open.path)?;
-        let clip = Clip { path, info, timecode };
+        let clip = Clip { path, info, timecode, title: open.title.clone() };
         // Rulebook §16: a frame past the last is clamped, and the clamp shows in `position`.
         self.frame = open.frame.unwrap_or(FrameNumber(0)).min(clip.last());
         self.clip = Some(clip);
@@ -438,6 +476,7 @@ fn not_built(step: &str) -> Error {
 
 pub mod cache;
 pub mod feed;
+pub mod readout;
 
 #[cfg(test)]
 mod tests;

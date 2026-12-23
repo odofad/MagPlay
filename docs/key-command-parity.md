@@ -8,7 +8,7 @@ Keys are named without Shift unless Shift is written: `m` is the plain key, `Shi
 
 ## The keys (decided 18 December 2026)
 
-Built: `Space`, `f` and `Esc` (M1.9, checked on the stick on 23 December 2026); `Shift+M` (M2.4, checked on the stick); `←` `→`, `Shift+←` `Shift+→`, `k` held with `j` / `l` (M3.3, headless so far); `k`, `l` (M3.4, headless so far). The rest come with their milestones.
+Built: `Space`, `f` and `Esc` (M1.9, checked on the stick on 23 December 2026); `Shift+M` (M2.4, checked on the stick); `←` `→`, `Shift+←` `Shift+→`, `k` held with `j` / `l` (M3.3, headless so far); `k`, `l` (M3.4, headless so far); `Shift+O` (M3.6, headless so far). The rest come with their milestones.
 
 | Key | Command it sends | Value | Common in |
 |---|---|---|---|

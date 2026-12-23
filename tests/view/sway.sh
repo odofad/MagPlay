@@ -4,8 +4,9 @@
 # compositor rule see (build plan M1.7): hello first, with backend and software; the window's
 # app id `magplay`; quit ends MagPlay with 0. Then the picture (M1.8): each colour fixture's
 # bars, read back from a screenshot. Then the player joined to the window (M1.9): a clip
-# opened by protocol shows its frame, plays to its end, and quits. Run on the stick for the
-# real GPUs.
+# opened by protocol shows its frame, plays to its end, and quits. Then the overlay (M3.6):
+# drawn, the window's top-left corner is darker than the bar under it; hidden, it is the bar.
+# Run on the stick for the real GPUs.
 #
 #   tests/view/sway.sh              needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
 #   DRAWING=gpu tests/view/sway.sh  on a machine with a real GPU: hello must say software false
@@ -110,8 +111,21 @@ for _ in $(seq 100); do on_screen 1 "$work/host.err" && break; sleep 0.1; done  
 check "player: frame 1 of the clip opened is on screen" "on_screen 1 '$work/host.err'"
 swaymsg -t get_tree >"$work/tree.json"
 grim -t ppm "$work/shot.ppm"
+# The overlay is on from the start: its block darkens the corner over the first bar; off,
+# the bar shows, and the bars are checked without it.
+with_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm")
+echo '{"cmd":"overlay","on":false,"id":10}' >&3
+without_overlay=$with_overlay
+for _ in $(seq 100); do
+  grim -t ppm "$work/shot.ppm"
+  without_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm")
+  [ $((without_overlay - with_overlay)) -ge 30 ] && break
+  sleep 0.1  # §7 allowed: polling for the redraw without the overlay
+done
+check "overlay: the corner is darker with the overlay ($with_overlay) than without ($without_overlay)" "[ $((without_overlay - with_overlay)) -ge 30 ]"
 printf '%-7s' "player"
 python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
+echo '{"cmd":"overlay","on":true,"id":11}' >&3
 echo '{"cmd":"play","id":2}' >&3
 for _ in $(seq 150); do grep -q '"state":"ended"' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the end
 check "player: the clip plays to its end in the window" "grep -q '\"state\":\"ended\"' '$work/host.out'"

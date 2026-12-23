@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M3.5.
+Last brought up to date: 24 December 2026, after M3.6.
 
 ## 1. Starting MagPlay
 
@@ -25,7 +25,7 @@ Last brought up to date: 24 December 2026, after M3.5.
 
 ## 3. Opening a clip
 
-- `open` with `path` (absolute, or relative to MagPlay's working directory), optionally `frame` to start there and `play: true` to start playing. `title` is read and kept but not shown until the overlay is built (M3.6). `start_tc` (`HH:MM:SS:FF`, or `;FF` for drop-frame) is frame 0's timecode **when the file has no timecode tag**; a file's tag always wins. A `start_tc` that is not a timecode, or does not exist at the clip's rate (drop-frame is only at 29.97 and 59.94; frame 25 at 25 fps; a dropped label such as `00:01:00;00`), answers `bad_value` and the clip before stays open. A tag the file carries that will not do is logged and passed over, and the clip has no timecode. *(M3.5; test `timecode_comes_from_the_tag_else_start_tc_else_none`; transcript `seek_by_timecode`)*
+- `open` with `path` (absolute, or relative to MagPlay's working directory), optionally `frame` to start there and `play: true` to start playing. `title` is the overlay's title line for this clip (none without it; `overlay` can change it). `start_tc` (`HH:MM:SS:FF`, or `;FF` for drop-frame) is frame 0's timecode **when the file has no timecode tag**; a file's tag always wins. A `start_tc` that is not a timecode, or does not exist at the clip's rate (drop-frame is only at 29.97 and 59.94; frame 25 at 25 fps; a dropped label such as `00:01:00;00`), answers `bad_value` and the clip before stays open. A tag the file carries that will not do is logged and passed over, and the clip has no timecode. *(M3.5; test `timecode_comes_from_the_tag_else_start_tc_else_none`; transcript `seek_by_timecode`)*
 - Replies: `opened`, then `state` (`paused`, or `playing` with `play: true`), then `position`, then `ok`. The first frame reaches the screen a little after `ok` (section 10 says how to wait for it in a test). *(M1.5, M1.9)*
 - `opened` lists `path`, `frames`, `fps` (a rational string such as `30000/1001`), `duration_s`, `width`, `height`, `timecode` (the file's start timecode or null), and `audio`: every channel of every audio stream, in flat order (stream 0's channels, then stream 1's…), each `{stream, channel, layout_name}`. **At most 16 are listed and played**; `channels_total` says how many the file has, so a host can show "16 of 24". A Magvault proxy since its D54 lists one `mono` entry per source channel: flat channel *n* is the camera's CH*n*+1. *(M2.1; test `a_clip_with_more_than_16_channels_lists_the_first_16_and_says_how_many`)*
 - A `frame` past the end is clamped to the last frame, and `position` shows the clamp. *(M1.5; transcript `open_at_a_frame_and_past_the_end`)*
@@ -79,7 +79,8 @@ Last brought up to date: 24 December 2026, after M3.5.
 - `window` with `fullscreen` fills the screen or leaves it; `size` is not built yet (M4.3: `bad_command`).
 - The picture keeps its shape at every window size, centred on black. *(M1.8)*
 - **The close button does nothing but a log line.** MagPlay ends only on `quit` or when the host closes its standard input; the host is not told of a close request (PLAN §11, 20 December 2026). *(M1.7)*
-- The channel meters (one bar a channel, right edge, in decibels) are drawn whenever a clip with audio is open, for every channel whether chosen or not, before volume and mute. They are part of the overlay once it exists (M3.6). *(M2.7)*
+- The channel meters (one bar a channel, right edge, in decibels) are drawn whenever a clip with audio is open and the overlay is shown, for every channel whether chosen or not, before volume and mute. *(M2.7, M3.6)*
+- **The overlay** is drawn from the start, over the picture's top-left corner: the frame's timecode (when the clip has one), `frame N / count`, the time as `H:MM:SS.ff`, the speed (`paused`, `1×` to `8×`, `end`), and the title when there is one; the meters are its right edge. Text is white on a translucent dark block, DejaVu Sans Mono at a sixteenth of the window's height (9 px at the smallest window, 32 at a 1080 screen); with `fonts-dejavu-core` missing the text is left out, with a warning in the log, and the meters stay. `overlay` with `on` false hides it all (meters included), `on` true shows it again; `title` renames the open clip (a title sent with no clip open is dropped: the next `open` brings its own). Reply: `ok`; nothing else changes, so `position` keeps coming. Hidden or shown is kept from one clip to the next and across `close`. The window's `Shift+O` turns it the other way. *(M3.6; transcript `overlay_on_and_off`; `tests/view/sway.sh`)*
 
 ## 7. Problems during playback
 
@@ -106,7 +107,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `overlay` (M3.6), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `rate` −1 and −2 (M4.1), `loop` (M3.7), `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

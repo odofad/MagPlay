@@ -6,6 +6,7 @@
 
 use crate::window::FullScreen;
 use magplay_core::command::{Audio, Command, Rate, Window};
+use magplay_core::player::readout::Overlay;
 use magplay_core::sound::Muted;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
 
@@ -22,6 +23,8 @@ pub struct Now {
     pub frames_in_a_second: u32,
     /// The shuttle rate now.
     pub rate: Rate,
+    /// Whether the overlay is drawn.
+    pub overlay: Overlay,
 }
 
 /// Whether a key is held down.
@@ -59,6 +62,10 @@ pub fn command(key: &Key, mods: ModifiersState, now: Now) -> Option<Command> {
         Key::Named(NamedKey::Escape) if plain && now.fullscreen == FullScreen::On => Some(set_fullscreen(false)),
         // Shift+M gives "M"; plain m is the host's (Logging: mark).
         Key::Character(c) if plain && c.as_str() == "M" => Some(set_mute(now.muted == Muted::Off)),
+        // Shift+O gives "O"; plain o is the host's (Logging: voice-over).
+        Key::Character(c) if plain && c.as_str() == "O" => {
+            Some(Command::Overlay { on: now.overlay == Overlay::Hidden, title: None })
+        }
         _ => None,
     }
 }
@@ -83,6 +90,7 @@ mod tests {
         k_held: Held::No,
         frames_in_a_second: 25,
         rate: Rate::Pause,
+        overlay: Overlay::Shown,
     };
 
     fn press(key: Key, fullscreen: FullScreen) -> Option<Command> {
@@ -120,6 +128,15 @@ mod tests {
         assert_eq!(press_muted(Key::Character("M".into()), Muted::Off), mute(true));
         assert_eq!(press_muted(Key::Character("M".into()), Muted::On), mute(false));
         assert_eq!(press_muted(Key::Character("m".into()), Muted::Off), None);
+    }
+
+    #[test]
+    fn shift_o_sets_the_overlay_to_the_opposite_of_now_and_plain_o_is_the_hosts() {
+        let overlay = |on| Some(Command::Overlay { on, title: None });
+        let o = Key::Character("O".into());
+        assert_eq!(command(&o, ModifiersState::empty(), Now { overlay: Overlay::Shown, ..NOW }), overlay(false));
+        assert_eq!(command(&o, ModifiersState::empty(), Now { overlay: Overlay::Hidden, ..NOW }), overlay(true));
+        assert_eq!(press(Key::Character("o".into()), FullScreen::Off), None);
     }
 
     #[test]

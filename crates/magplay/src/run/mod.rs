@@ -15,6 +15,7 @@ use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
 use magplay_core::player::feed::FrameFeed;
+use magplay_core::player::readout::{Overlay, Readout};
 use magplay_core::player::Player;
 use magplay_core::sound::device::DeviceSink;
 use magplay_core::sound::engine::{self, Control, SoundEngine};
@@ -45,6 +46,8 @@ pub trait Screen {
     fn set_frames_in_a_second(&self, frames: u32);
     /// The shuttle rate now, for the window's `j` `k` `l`.
     fn set_rate(&self, rate: Rate);
+    /// Whether the overlay is drawn, and what it reads (`None` with no clip, or hidden).
+    fn show_overlay(&self, shown: Overlay, readout: Option<Readout>);
 }
 
 /// No window: frames are dropped (the test switch, PLAN §5).
@@ -59,6 +62,7 @@ impl Screen for NoScreen {
     fn show_meters(&self, _meters: Option<Arc<Meters>>) {}
     fn set_frames_in_a_second(&self, _frames: u32) {}
     fn set_rate(&self, _rate: Rate) {}
+    fn show_overlay(&self, _shown: Overlay, _readout: Option<Readout>) {}
 }
 
 impl Screen for magplay_view::window::Handle {
@@ -82,6 +86,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_rate(&self, rate: Rate) {
         magplay_view::window::Handle::set_rate(self, rate);
+    }
+    fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
+        magplay_view::window::Handle::show_overlay(self, shown, readout);
     }
 }
 
@@ -176,6 +183,7 @@ fn run_on(
         sound,
         choice: SoundChoice::default(),
         rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
     };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
@@ -211,6 +219,8 @@ struct Loop<'a> {
     choice: SoundChoice,
     /// The rate the window was last told.
     rate: Rate,
+    /// The overlay the window was last told.
+    overlay: (Overlay, Option<Readout>),
 }
 
 impl Loop<'_> {
@@ -312,6 +322,11 @@ impl Loop<'_> {
             if let Some(frame) = feed.take_due(due) {
                 self.screen.show(frame, *colour);
             }
+        }
+        let overlay = (self.player.overlay_shown(), self.player.readout());
+        if overlay != self.overlay {
+            self.screen.show_overlay(overlay.0, overlay.1.clone());
+            self.overlay = overlay;
         }
     }
 

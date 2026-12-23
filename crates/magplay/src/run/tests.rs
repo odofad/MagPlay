@@ -106,6 +106,10 @@ impl Screen for Noted {
     fn set_rate(&self, rate: Rate) {
         self.0.lock().expect("lock").push(format!("rate {rate:?}"));
     }
+    fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
+        let readout = readout.map_or("none".to_string(), |r| format!("frame {} {:?}", r.frame.0, r.state));
+        self.0.lock().expect("lock").push(format!("overlay {shown:?} {readout}"));
+    }
 }
 
 #[test]
@@ -123,6 +127,7 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
         sound: None,
         choice: SoundChoice::default(),
         rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -140,7 +145,16 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
     state.follow(&events);
     assert_eq!(
         *screen.0.lock().expect("lock"),
-        ["second 25", "meters none", "show 3", "clear", "meters none", "second 0"]
+        [
+            "second 25",
+            "meters none",
+            "overlay Shown frame 3 Paused",
+            "show 3",
+            "clear",
+            "meters none",
+            "second 0",
+            "overlay Shown none"
+        ]
     );
 }
 
@@ -187,6 +201,7 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
         sound: None,
         choice: SoundChoice::default(),
         rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -286,6 +301,7 @@ fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
         sound: Some(engine),
         choice: SoundChoice::default(),
         rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -326,6 +342,7 @@ fn above_1x_sound_stops_and_the_window_hears_the_rate() {
         sound: Some(engine),
         choice: SoundChoice::default(),
         rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
     };
     let playing = |state: &Loop<'_>| state.sound.as_ref().and_then(SoundEngine::playhead).is_some();
     let wait_until = |state: &Loop<'_>, want: bool| {

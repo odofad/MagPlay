@@ -7,5 +7,6 @@ pub mod adapter;
 pub mod colour;
 pub mod keys;
 pub mod meters;
+pub mod overlay;
 pub mod picture;
 pub mod window;

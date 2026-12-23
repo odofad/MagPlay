@@ -13,6 +13,7 @@ mod run;
 
 use magplay_core::command::event::{Backend, Drawing, Event};
 use magplay_core::log::{self, DebugLines};
+use magplay_view::keys::Pressed;
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
@@ -92,12 +93,16 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             window.close();
         }
     };
-    let on_command = move |command| {
-        if own.send(protocol::Input::Own(command)).is_err() {
+    let on_key = move |pressed| {
+        let input = match pressed {
+            Pressed::Command(command) => protocol::Input::Own(command),
+            Pressed::Host { key, mods } => protocol::Input::Key { key, mods },
+        };
+        if own.send(input).is_err() {
             magplay_core::log_debug!("a key came after the player had ended");
         }
     };
-    let started = magplay_view::window::run(on_ready, on_command);
+    let started = magplay_view::window::run(on_ready, on_key);
     match started {
         Ok(()) if no_player.load(Ordering::Relaxed) => ExitCode::from(1),
         Ok(()) => ExitCode::SUCCESS,

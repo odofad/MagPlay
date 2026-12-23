@@ -6,6 +6,7 @@
 //! a `bad_command` error, with the line's `id` when one can be read, and reading goes on.
 
 use magplay_core::command::event::Event;
+use magplay_core::command::key::{Key, Modifier};
 use magplay_core::command::{Command, Id, Request, COMMAND_NAMES};
 use magplay_core::error::{Error, ErrorCode};
 use serde::Deserialize;
@@ -26,6 +27,13 @@ pub enum Input {
     Closed,
     /// A command from a key in MagPlay's own window (the key map in `magplay-view`).
     Own(Command),
+    /// A key pressed in the window that is the host's: sent on as a `key` event.
+    Key {
+        /// The key, by the protocol's name.
+        key: Key,
+        /// The modifiers held.
+        mods: Vec<Modifier>,
+    },
 }
 
 /// Reads lines from `reader` on a thread named `host-lines`, sending each to the receiver.

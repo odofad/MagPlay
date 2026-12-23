@@ -2,13 +2,62 @@
 //!
 //! The one key map: a key becomes a `Command`, which goes the same way as a protocol line
 //! (coding rulebook §13). A key whose command takes a value works it out from the state the
-//! window is told of (full screen, mute). Keys MagPlay does not handle go to the host in M4.2.
+//! window is told of (full screen, mute). Every other key, and a key of MagPlay's the host
+//! has turned off with `keys`, goes to the host as a `key` event (build plan M4.2), named
+//! as `keynames.rs` says.
 
+use crate::keynames;
 use crate::window::FullScreen;
+use magplay_core::command::key::{self, Modifier, NamedKey as Named};
 use magplay_core::command::{Audio, Command, Rate, Window};
 use magplay_core::player::readout::Overlay;
 use magplay_core::sound::Muted;
+use std::collections::HashSet;
 use winit::keyboard::{Key, ModifiersState, NamedKey};
+
+/// The keys MagPlay keeps for itself unless the host's `keys` says otherwise: every key of
+/// `docs/key-command-parity.md`, named without Shift (`M` is `Shift+M`; `Right` is both
+/// arrows). A key turned off goes to the host like any other.
+pub const OWN: [key::Key; 10] = [
+    key::Key::Named(Named::Space),
+    key::Key::Named(Named::Left),
+    key::Key::Named(Named::Right),
+    key::Key::Named(Named::Esc),
+    key::Key::Char('j'),
+    key::Key::Char('k'),
+    key::Key::Char('l'),
+    key::Key::Char('f'),
+    key::Key::Char('M'),
+    key::Key::Char('O'),
+];
+
+/// What a key press comes to.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pressed {
+    /// One of MagPlay's own: its command.
+    Command(Command),
+    /// The host's: a `key` event.
+    Host {
+        /// The key, by the protocol's name.
+        key: key::Key,
+        /// The modifiers held, by the Shift rule (PLAN §4).
+        mods: Vec<Modifier>,
+    },
+}
+
+/// What pressing `key` with `mods` comes to, given the state `now` and the keys MagPlay
+/// keeps (`own`): its command, or the host's `key` event. `None` for a key the protocol has
+/// no name for.
+#[must_use]
+pub fn pressed(key: &Key, mods: ModifiersState, now: Now, own: &HashSet<key::Key>) -> Option<Pressed> {
+    let named = keynames::key_of(key)?;
+    if own.contains(&named) {
+        if let Some(command) = command(key, mods, now) {
+            return Some(Pressed::Command(command));
+        }
+    }
+    Some(Pressed::Host { key: named, mods: keynames::mods_of(mods, named) })
+}
 
 /// The state a key's value is worked out from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -216,5 +265,47 @@ mod tests {
         for key in ["m", "o", "i", "1", "n", "["] {
             assert_eq!(press(Key::Character(key.into()), FullScreen::Off), None, "{key}");
         }
+    }
+
+    #[test]
+    fn a_key_not_magplays_or_turned_off_goes_to_the_host_and_an_own_one_is_a_command() {
+        let own: HashSet<key::Key> = OWN.into_iter().collect();
+        let host = |k, m| Some(Pressed::Host { key: k, mods: m });
+        // Magvault's Logging keys go to the host; Shift+Space too (Space is own, but not with Shift).
+        assert_eq!(
+            pressed(&Key::Character("b".into()), ModifiersState::empty(), NOW, &own),
+            host(key::Key::Char('b'), vec![])
+        );
+        assert_eq!(
+            pressed(&Key::Character("2".into()), ModifiersState::empty(), NOW, &own),
+            host(key::Key::Char('2'), vec![])
+        );
+        assert_eq!(
+            pressed(&Key::Named(NamedKey::Space), ModifiersState::SHIFT, NOW, &own),
+            host(key::Key::Named(Named::Space), vec![Modifier::Shift])
+        );
+        // Esc while not full screen is the host's; full screen, MagPlay's.
+        assert_eq!(
+            pressed(&Key::Named(NamedKey::Escape), ModifiersState::empty(), NOW, &own),
+            host(key::Key::Named(Named::Esc), vec![])
+        );
+        let full = Now { fullscreen: FullScreen::On, ..NOW };
+        assert_eq!(
+            pressed(&Key::Named(NamedKey::Escape), ModifiersState::empty(), full, &own),
+            Some(Pressed::Command(fill(false).expect("a command")))
+        );
+        // Own keys are commands.
+        assert_eq!(
+            pressed(&Key::Named(NamedKey::Space), ModifiersState::empty(), NOW, &own),
+            Some(Pressed::Command(Command::Toggle))
+        );
+        // Turned off, Space goes to the host; a modifier alone is nothing.
+        let mut fewer = own.clone();
+        fewer.remove(&key::Key::Named(Named::Space));
+        assert_eq!(
+            pressed(&Key::Named(NamedKey::Space), ModifiersState::empty(), NOW, &fewer),
+            host(key::Key::Named(Named::Space), vec![])
+        );
+        assert_eq!(pressed(&Key::Named(NamedKey::Shift), ModifiersState::SHIFT, NOW, &own), None);
     }
 }

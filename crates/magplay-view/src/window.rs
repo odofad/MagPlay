@@ -7,12 +7,13 @@
 //! to the window is `no_gpu`. MagPlay never asks for a position or to stay on top.
 
 use crate::adapter::{self, block_on};
-use crate::keys::Held;
+use crate::keys::{Held, Pressed};
 use crate::meters::MeterDrawer;
 use crate::overlay::OverlayDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
-use magplay_core::command::{Command, Rate};
+use magplay_core::command::key::Key as KeyName;
+use magplay_core::command::Rate;
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
@@ -20,6 +21,7 @@ use magplay_core::player::readout::{Overlay, Readout};
 use magplay_core::sound::meters::Meters;
 use magplay_core::sound::Muted;
 use magplay_core::time::FrameNumber;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
@@ -107,6 +109,11 @@ impl Handle {
         self.send(Request::Rate(rate));
     }
 
+    /// The keys MagPlay keeps; every other goes to the host (`keys`).
+    pub fn set_own_keys(&self, keys: Vec<KeyName>) {
+        self.send(Request::OwnKeys(keys));
+    }
+
     /// Tells the window whether sound is muted, for `Shift+M`.
     pub fn set_muted(&self, muted: Muted) {
         self.send(Request::Muted(muted));
@@ -141,24 +148,23 @@ enum Request {
     Muted(Muted),
     Meters(Option<Arc<Meters>>),
     Overlay(Overlay, Option<Box<Readout>>),
+    OwnKeys(Vec<KeyName>),
     FramesInASecond(u32),
     Rate(Rate),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
-type OnCommand = Box<dyn Fn(Command)>;
+type OnKey = Box<dyn Fn(Pressed)>;
 
-/// Opens the window and runs its loop on this thread until [`Handle::close`]. A key MagPlay
-/// handles itself becomes a command for `on_command` (the key map, `keys.rs`).
+/// Opens the window and runs its loop on this thread until [`Handle::close`]. A key pressed
+/// in the window goes to `on_key`: MagPlay's own as its command, the rest for the host (the
+/// key map, `keys.rs`).
 ///
 /// # Errors
 ///
 /// `no_display` when there is no Wayland session; `no_gpu` when no adapter can draw to the
 /// window. Both before `on_ready` is called.
-pub fn run(
-    on_ready: impl FnOnce(Ready, Handle) + 'static,
-    on_command: impl Fn(Command) + 'static,
-) -> Result<(), Error> {
+pub fn run(on_ready: impl FnOnce(Ready, Handle) + 'static, on_key: impl Fn(Pressed) + 'static) -> Result<(), Error> {
     // winit's text names its own source files, which differ by machine: it goes to the debug
     // lines, and the error says what is wrong in MagPlay's words.
     let no_display = |e: &dyn std::fmt::Display| {
@@ -169,7 +175,7 @@ pub fn run(
     let proxy = event_loop.create_proxy();
     let mut app = App {
         on_ready: Some(Box::new(on_ready)),
-        on_command: Box::new(on_command),
+        on_key: Box::new(on_key),
         proxy,
         gpu: None,
         failed: None,
@@ -179,6 +185,7 @@ pub fn run(
         frames_in_a_second: 0,
         rate: Rate::Pause,
         overlay: Overlay::Shown,
+        own: crate::keys::OWN.into_iter().collect(),
     };
     event_loop.run_app(&mut app).map_err(|e| no_display(&e))?;
     app.failed.map_or(Ok(()), Err)
@@ -186,7 +193,7 @@ pub fn run(
 
 struct App {
     on_ready: Option<OnReady>,
-    on_command: OnCommand,
+    on_key: OnKey,
     proxy: EventLoopProxy<Request>,
     gpu: Option<Gpu>,
     failed: Option<Error>,
@@ -196,6 +203,8 @@ struct App {
     frames_in_a_second: u32,
     rate: Rate,
     overlay: Overlay,
+    /// The keys MagPlay keeps (`keys::OWN` unless the host says otherwise).
+    own: HashSet<KeyName>,
 }
 
 impl ApplicationHandler<Request> for App {
@@ -231,6 +240,7 @@ impl ApplicationHandler<Request> for App {
                 }
             }
             Request::Muted(muted) => self.muted = muted,
+            Request::OwnKeys(keys) => self.own = keys.into_iter().collect(),
             Request::FramesInASecond(frames) => self.frames_in_a_second = frames,
             Request::Rate(rate) => self.rate = rate,
             Request::Meters(meters) => {
@@ -282,9 +292,9 @@ impl ApplicationHandler<Request> for App {
                         rate: self.rate,
                         overlay: self.overlay,
                     };
-                    if let Some(command) = crate::keys::command(&event.logical_key, self.mods, now) {
-                        magplay_core::log_debug!("key {:?} with {:?}: {command:?}", event.logical_key, self.mods);
-                        (self.on_command)(command);
+                    if let Some(pressed) = crate::keys::pressed(&event.logical_key, self.mods, now, &self.own) {
+                        magplay_core::log_debug!("key {:?} with {:?}: {pressed:?}", event.logical_key, self.mods);
+                        (self.on_key)(pressed);
                     }
                 }
             }

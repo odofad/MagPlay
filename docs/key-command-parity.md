@@ -2,13 +2,13 @@
 
 Coding rulebook §13: a key pressed in MagPlay's window becomes the same `Command` the protocol sends, and runs the same code. This is MagPlay's version of Magvault's `docs/tui-cli-parity.md`. Every key in PLAN §2.10 is here. A new key is added here, with its command, in the same commit.
 
-A key whose command takes a value works the value out from the current state (for example, `Shift+M` sends `mute` set to the opposite of now). The host can turn any key off with `keys`; a key that is off is sent to the host as a `key` event instead. Every key MagPlay does not own is sent to the host.
+A key whose command takes a value works the value out from the current state (for example, `Shift+M` sends `mute` set to the opposite of now). The host can turn any key off with `keys` (`own` lists the keys MagPlay keeps, named without Shift: `M`, `Right`, `Space`…; `keys::OWN` is the default list); a key that is off is sent to the host as a `key` event instead. Every key MagPlay does not own is sent to the host, named as `magplay-view/src/keynames.rs` says (M4.2).
 
 Keys are named without Shift unless Shift is written: `m` is the plain key, `Shift+M` is with Shift.
 
 ## The keys (decided 18 December 2026)
 
-Built: `Space`, `f` and `Esc` (M1.9, checked on the stick on 23 December 2026); `Shift+M` (M2.4, checked on the stick); `←` `→`, `Shift+←` `Shift+→`, `k` held with `j` / `l` (M3.3, headless so far); `k`, `l` (M3.4, headless so far); `Shift+O` (M3.6, headless so far); `j` (M4.1, headless so far). The rest come with their milestones.
+Built: `Space`, `f` and `Esc` (M1.9, checked on the stick on 23 December 2026); `Shift+M` (M2.4, checked on the stick); `←` `→`, `Shift+←` `Shift+→`, `k` held with `j` / `l` (M3.3, headless so far); `k`, `l` (M3.4, headless so far); `Shift+O` (M3.6, headless so far); `j` (M4.1, headless so far); `key` events and `keys` (M4.2, headless so far). All of PLAN §2.10 is built.
 
 | Key | Command it sends | Value | Common in |
 |---|---|---|---|

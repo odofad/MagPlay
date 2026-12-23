@@ -140,7 +140,6 @@ fn errors_change_nothing() {
         play: Some(true),
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
-    assert_eq!(p.apply(&Command::Keys { own: Vec::new() }).expect_err("not built").code(), ErrorCode::BadCommand);
     let window = Command::Window(Window { fullscreen: Some(true), size: None });
     assert_eq!(p.apply(&window).expect_err("not built").code(), ErrorCode::BadCommand);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");

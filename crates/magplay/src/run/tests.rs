@@ -1,4 +1,5 @@
 use super::*;
+use magplay_core::command::key::{Modifier, NamedKey};
 use magplay_core::command::Id;
 use std::io::Write;
 use std::sync::mpsc::{self, Sender};
@@ -106,6 +107,9 @@ impl Screen for Noted {
     fn set_rate(&self, rate: Rate) {
         self.0.lock().expect("lock").push(format!("rate {rate:?}"));
     }
+    fn set_own_keys(&self, keys: Vec<Key>) {
+        self.0.lock().expect("lock").push(format!("own {}", keys.len()));
+    }
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
         let readout = readout.map_or("none".to_string(), |r| format!("frame {} {:?}", r.frame.0, r.state));
         self.0.lock().expect("lock").push(format!("overlay {shown:?} {readout}"));
@@ -164,6 +168,10 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
     let (sender, receiver) = mpsc::channel();
     sender.send(Input::Own(window(true))).expect("send");
     sender.send(Input::Own(Command::Toggle)).expect("send");
+    // The host's keys: a key event each, no ok. keys from the host: the window is told.
+    sender.send(Input::Key { key: Key::Char('b'), mods: vec![] }).expect("send");
+    sender.send(Input::Line(br#"{"cmd":"keys","own":["Space","f"],"id":7}"#.to_vec())).expect("send");
+    sender.send(Input::Key { key: Key::Named(NamedKey::Space), mods: vec![Modifier::Shift] }).expect("send");
     sender.send(Input::Closed).expect("send");
     let screen = Noted::default();
     let shared = Shared::default();
@@ -177,11 +185,19 @@ fn keys_go_the_same_way_as_lines_with_no_ok() {
         None,
         None,
     );
-    assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On"]);
-    // Toggle with no clip is an error with no id; nothing else is written but hello.
+    assert_eq!(*screen.0.lock().expect("lock"), ["fullscreen On", "own 2"]);
+    // Toggle with no clip is an error with no id; then the keys, then ok 7, then a key.
     let text = String::from_utf8(shared.0.lock().expect("lock").clone()).expect("utf-8");
     let events: Vec<Event> = text.lines().map(|l| serde_json::from_str(l).expect("event")).collect();
-    assert!(matches!(&events[1..], [Event::Error { id: None, .. }]));
+    assert!(matches!(&events[1], Event::Error { id: None, .. }));
+    assert_eq!(
+        events[2..],
+        [
+            Event::Key { key: Key::Char('b'), mods: vec![] },
+            Event::Ok { id: Id::Number(7) },
+            Event::Key { key: Key::Named(NamedKey::Space), mods: vec![Modifier::Shift] },
+        ]
+    );
 }
 
 #[test]

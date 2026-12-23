@@ -1,0 +1,5 @@
+{"cmd":"keys","own":["Space","f","Right","Left"],"id":1}
+{"cmd":"keys","own":[],"id":2}
+{"cmd":"keys","own":["NoSuchKey"],"id":3}
+{"cmd":"keys","id":4}
+{"cmd":"quit","id":5}

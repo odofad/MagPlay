@@ -5,6 +5,7 @@
 
 pub mod adapter;
 pub mod colour;
+pub mod keynames;
 pub mod keys;
 pub mod meters;
 pub mod overlay;

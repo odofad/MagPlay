@@ -171,7 +171,8 @@ impl Player {
             Command::Audio(audio) => self.audio(audio),
             Command::Overlay { on: true, title } => Ok(self.overlay(Overlay::Shown, title.as_deref())),
             Command::Overlay { on: false, title } => Ok(self.overlay(Overlay::Hidden, title.as_deref())),
-            Command::Keys { .. } => Err(not_built("M4.2")),
+            // The loop's: the window keeps the list. Here, nothing to do.
+            Command::Keys { .. } => Ok(Vec::new()),
             Command::Window(_) => Err(not_built("M4.3")),
         }
     }

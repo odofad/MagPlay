@@ -10,6 +10,7 @@
 use crate::protocol::{self, Input, Writer};
 use magplay_core::clock::{Clock, MonotonicClock};
 use magplay_core::command::event::{Backend, Drawing, Event, Hello, PlayState};
+use magplay_core::command::key::Key;
 use magplay_core::command::{Command, Rate, Request, Window};
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
@@ -46,6 +47,8 @@ pub trait Screen {
     fn set_frames_in_a_second(&self, frames: u32);
     /// The shuttle rate now, for the window's `j` `k` `l`.
     fn set_rate(&self, rate: Rate);
+    /// The keys MagPlay keeps; every other goes to the host (`keys`).
+    fn set_own_keys(&self, keys: Vec<Key>);
     /// Whether the overlay is drawn, and what it reads (`None` with no clip, or hidden).
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>);
 }
@@ -62,6 +65,7 @@ impl Screen for NoScreen {
     fn show_meters(&self, _meters: Option<Arc<Meters>>) {}
     fn set_frames_in_a_second(&self, _frames: u32) {}
     fn set_rate(&self, _rate: Rate) {}
+    fn set_own_keys(&self, _keys: Vec<Key>) {}
     fn show_overlay(&self, _shown: Overlay, _readout: Option<Readout>) {}
 }
 
@@ -86,6 +90,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_rate(&self, rate: Rate) {
         magplay_view::window::Handle::set_rate(self, rate);
+    }
+    fn set_own_keys(&self, keys: Vec<Key>) {
+        magplay_view::window::Handle::set_own_keys(self, keys);
     }
     fn show_overlay(&self, shown: Overlay, readout: Option<Readout>) {
         magplay_view::window::Handle::show_overlay(self, shown, readout);
@@ -246,6 +253,7 @@ impl Loop<'_> {
                 (vec![Event::error(None, &Error::new(ErrorCode::BadCommand, why))], None)
             }
             Input::Own(command) => (self.answer(&Request { id: None, command }), None),
+            Input::Key { key, mods } => (vec![Event::Key { key, mods }], None),
             Input::Closed => (Vec::new(), Some(Ended::HostGone)),
         }
     }
@@ -254,6 +262,10 @@ impl Loop<'_> {
     fn answer(&mut self, request: &Request) -> Vec<Event> {
         let applied = match &request.command {
             Command::Window(window) => self.window(window),
+            Command::Keys { own } => {
+                self.screen.set_own_keys(own.clone());
+                Ok(Vec::new())
+            }
             command => self.player.apply(command),
         };
         match applied {

@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M4.1.
+Last brought up to date: 24 December 2026, after M4.2.
 
 ## 1. Starting MagPlay
 
@@ -90,7 +90,10 @@ Last brought up to date: 24 December 2026, after M4.1.
 
 ## 8. Keys
 
-`docs/key-command-parity.md` is the table. Built so far: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute), `←` `→` and `Shift+←` `Shift+→` (step), `k` held with `j` / `l` (step), `k` (pause), `l` (forward, faster each press). Every other key is ignored by MagPlay today; the `key` event for keys MagPlay does not handle, and the `keys` command to give keys to the host, come in M4.2. *(M1.9, M2.4)*
+`docs/key-command-parity.md` is the table: `Space` (toggle), `f` (full screen on or off), `Esc` (leaves full screen; otherwise it is the host's), `Shift+M` (mute), `Shift+O` (overlay), `←` `→` and `Shift+←` `Shift+→` (step), `k` held with `j` / `l` (step), `k` (pause), `l` (forward, faster each press), `j` (backwards, then −2×). *(M1.9 to M4.1)*
+
+- **Every other key pressed in the window goes to the host** as `{"event":"key","key":…,"mods":[…]}`: a printable key is the character it made (`"b"`, `"2"`, `"M"`, `"["`), a named key one of `Up` `Down` `Left` `Right` `PageUp` `PageDown` `Home` `End` `Enter` `Esc` `Tab` `Backspace` `Delete` `Insert` `Space` `F1`…`F12` (PLAN §4, crossterm's names). `mods` lists `ctrl` and `alt` when held, and `shift` only with a named key (`Shift+Space` is `Space` with `["shift"]`; `Shift+m` is `"M"` with `[]`, since the character carries it). Keys the protocol has no name for (a modifier alone, media keys) are not sent. Key repeat is not sent: one event per press. The mapping from the window's own key names lives in one module (`magplay-view/src/keynames.rs`). *(M4.2; test `keys_go_the_same_way_as_lines_with_no_ok`; on the stick: Magvault's Logging keys)*
+- `keys` with `own` (a list of key names) says which of MagPlay's keys it keeps; every other key, MagPlay's included, goes to the host. Names are without Shift: `"M"` is `Shift+M`, `"Right"` is both `→` and `Shift+→`, `"j"` covers `j` and `k`-held `j`. The default is all of MagPlay's keys (`Space` `Left` `Right` `Esc` `j` `k` `l` `f` `M` `O`); `own: []` gives every key to the host. Reply: `ok`; a name that is not a key is `bad_value`. Headless there is no window, so `keys` only answers `ok`. *(M4.2; transcript `keys_command`)*
 
 ## 9. Ending
 
@@ -100,7 +103,7 @@ Last brought up to date: 24 December 2026, after M4.1.
 
 ## 10. The log
 
-MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magplay/logs/` (`~/.local/state/magplay/logs/`), kept 30 days, in Magvault's format: `<time>  <LEVEL>  <module>  <message>`. With `--debug`, some lines are a contract a test may read (coding rulebook §9): `frame N on screen` after a frame is presented (at most ten a second while playing, always the first after a clip opens), `key … : …` for each key MagPlay handles, `full screen On|Off`, `surface …` once the window can draw. A test that needs the first frame on screen waits for `frame N on screen`, as `tests/view/sway.sh` does. *(M1.1, M1.7 and after)*
+MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magplay/logs/` (`~/.local/state/magplay/logs/`), kept 30 days, in Magvault's format: `<time>  <LEVEL>  <module>  <message>`. With `--debug`, some lines are a contract a test may read (coding rulebook §9): `frame N on screen` after a frame is presented (at most ten a second while playing, always the first after a clip opens), `key … : …` for each key pressed in the window (its command, or the `key` event it becomes), `full screen On|Off`, `surface …` once the window can draw. A test that needs the first frame on screen waits for `frame N on screen`, as `tests/view/sway.sh` does. *(M1.1, M1.7 and after)*
 
 ## 11. Headless mode
 
@@ -108,7 +111,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 12. Not built yet
 
-A command of a later step answers `bad_command` with the message naming the step: `keys` (M4.2), `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
+A command of a later step answers `bad_command` with the message naming the step: `window` `size` (M4.3). `rate` 0 is `pause` and `rate` 1 is `play` already. Remembering the window size across runs is M4.4.
 
 ## 13. A transcript
 

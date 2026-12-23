@@ -8,6 +8,7 @@
 
 pub mod device;
 pub mod engine;
+pub mod meters;
 pub mod mixer;
 pub mod ring;
 

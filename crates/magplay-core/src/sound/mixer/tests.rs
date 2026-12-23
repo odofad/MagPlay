@@ -170,3 +170,32 @@ fn set_choice_changes_what_the_next_frames_carry() {
     mixer.mix_into(&mut out);
     assert!(out.iter().all(|&s| (s + 0.5).abs() < 1e-6), "channel 1 alone: {out:?}");
 }
+
+#[test]
+fn the_meters_show_each_channels_peak_before_volume_and_mute() {
+    let manifest = Manifest::load();
+    let clip = manifest.clip("ch8.mp4");
+    let path = manifest.path_of(clip);
+    let info = media::probe(&path).expect("probe");
+    // Muted and channel 0 alone: the meters still show every channel.
+    let choice = SoundChoice { channels: Some(vec![FlatChannel(0)]), mute: true, ..SoundChoice::default() };
+    let mut mixer = Mixer::new(&[8], 0, choice);
+    let mut decoder = AudioDecoder::open(&path, &info, 0, RATE).expect("open");
+    while mixer.ready() < RATE as usize {
+        mixer.push(&decoder.next_chunk().expect("chunk").expect("samples"));
+    }
+    // From 0.1 s to 0.9 s: no beep (the fixture beeps for 50 ms at each whole second).
+    let mut skip = vec![0.0f32; 2 * RATE as usize / 10];
+    mixer.mix_into(&mut skip);
+    for channel in 0..8 {
+        let _ = mixer.meters().take(channel);
+    }
+    let mut out = vec![0.0f32; 2 * RATE as usize * 8 / 10];
+    mixer.mix_into(&mut out);
+    assert!(out.iter().all(|&s| s == 0.0), "muted");
+    for channel in 0..8 {
+        let peak = mixer.meters().take(channel);
+        // The fixture's tones are 0.1 high; AAC moves a peak a little.
+        assert!((peak - 0.1).abs() < 0.02, "channel {channel} peaks at {peak}");
+    }
+}

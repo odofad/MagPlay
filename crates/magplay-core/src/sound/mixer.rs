@@ -11,7 +11,9 @@
 
 use crate::command::{Audio, ChannelMap, FlatChannel};
 use crate::media::audio::AudioChunk;
+use crate::sound::meters::Meters;
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 /// What is heard: the logger's choice, kept from one `open` to the next (PLAN §11).
 #[derive(Debug, Clone, PartialEq)]
@@ -95,6 +97,8 @@ pub struct Mixer {
     choice: SoundChoice,
     /// The position of the next frame to mix, at the device's rate.
     position: u64,
+    /// Every channel's peak, for the view.
+    meters: Arc<Meters>,
 }
 
 impl Mixer {
@@ -110,9 +114,22 @@ impl Mixer {
             .iter()
             .map(|&count| StreamBuffer { start: position, planes: vec![VecDeque::new(); count], ended: false })
             .collect();
-        let mut mixer = Self { layout, streams, routes: Vec::new(), choice, position };
+        let mut mixer = Self { layout, streams, routes: Vec::new(), choice, position, meters: Arc::new(Meters::new()) };
+        mixer.meters.reset(mixer.layout.len());
         mixer.route();
         mixer
+    }
+
+    /// Meters the channels on `meters` (shared with the view) instead of its own.
+    pub fn meter_on(&mut self, meters: Arc<Meters>) {
+        meters.reset(self.layout.len());
+        self.meters = meters;
+    }
+
+    /// The meters.
+    #[must_use]
+    pub fn meters(&self) -> &Arc<Meters> {
+        &self.meters
     }
 
     /// The choice in force.
@@ -194,6 +211,7 @@ impl Mixer {
     /// that has no sample for a frame is silent there. Advances the position.
     pub fn mix_into(&mut self, out: &mut [f32]) {
         let gain = if self.choice.mute { 0.0 } else { volume_gain(self.choice.volume) };
+        let from = self.position;
         for frame in out.chunks_exact_mut(2) {
             let (mut left, mut right) = (0.0, 0.0);
             for route in &self.routes {
@@ -205,8 +223,19 @@ impl Mixer {
             frame[1] = (right * gain).clamp(-1.0, 1.0);
             self.position += 1;
         }
+        self.meter(from, self.position);
         for buffer in &mut self.streams {
             buffer.drop_before(self.position);
+        }
+    }
+
+    /// Raises each channel's meter to its peak over positions `from` to `to`, chosen or not,
+    /// before volume and mute: the meter shows what the clip holds.
+    fn meter(&self, from: u64, to: u64) {
+        for (flat, &(stream, channel)) in self.layout.iter().enumerate() {
+            let buffer = &self.streams[stream];
+            let peak = (from..to).filter_map(|p| buffer.sample(channel, p)).fold(0.0f32, |m, s| m.max(s.abs()));
+            self.meters.raise(flat, peak);
         }
     }
 

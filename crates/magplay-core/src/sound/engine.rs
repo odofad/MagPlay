@@ -10,6 +10,7 @@ use crate::clock::SoundClock;
 use crate::error::Error;
 use crate::media::audio::AudioDecoder;
 use crate::media::MediaInfo;
+use crate::sound::meters::Meters;
 use crate::sound::mixer::{Mixer, SoundChoice};
 use crate::sound::ring::{self, Producer};
 use crate::sound::{AudioSink, Running, OUT_CHANNELS};
@@ -71,6 +72,7 @@ pub struct Playhead {
 pub struct SoundEngine {
     control: Sender<Control>,
     playhead: Arc<Playhead>,
+    meters: Arc<Meters>,
     rate: u32,
 }
 
@@ -84,19 +86,21 @@ impl SoundEngine {
         let (control, commands) = mpsc::channel();
         let playhead = Arc::new(Playhead::default());
         let rate = sink.rate();
-        let shared = Arc::clone(&playhead);
+        let meters = Arc::new(Meters::new());
+        let shared = (Arc::clone(&playhead), Arc::clone(&meters));
         std::thread::Builder::new().name("sound".into()).spawn(move || {
             let mut thread = SoundThread {
                 sink,
                 producer,
-                playhead: shared,
+                playhead: shared.0,
+                meters: shared.1,
                 clip: None,
                 choice: SoundChoice::default(),
                 last_underruns: (0, Instant::now()),
             };
             thread.run(&commands);
         })?;
-        Ok(Self { control, playhead, rate })
+        Ok(Self { control, playhead, meters, rate })
     }
 
     /// The ring and a sink's end for a device at `rate`.
@@ -124,6 +128,12 @@ impl SoundEngine {
     #[must_use]
     pub fn playhead(&self) -> Option<Duration> {
         self.clock().playhead()
+    }
+
+    /// The channel meters, for the view (it reads what the sound thread writes).
+    #[must_use]
+    pub fn meters(&self) -> Arc<Meters> {
+        Arc::clone(&self.meters)
     }
 
     /// The audio clock, for the player to follow (it reads the same counts).
@@ -165,6 +175,7 @@ struct SoundThread {
     sink: Box<dyn AudioSink>,
     producer: Producer,
     playhead: Arc<Playhead>,
+    meters: Arc<Meters>,
     clip: Option<OpenClip>,
     choice: SoundChoice,
     last_underruns: (u64, Instant),
@@ -190,7 +201,8 @@ impl SoundThread {
                 self.choice = choice;
                 self.stop();
                 let counts: Vec<usize> = info.audio.iter().map(|a| usize::try_from(a.channels).unwrap_or(0)).collect();
-                let mixer = Mixer::new(&counts, 0, self.choice.clone());
+                let mut mixer = Mixer::new(&counts, 0, self.choice.clone());
+                mixer.meter_on(Arc::clone(&self.meters));
                 let decoders = (0..info.audio.len()).map(|_| None).collect();
                 self.clip = Some(OpenClip { path, info: *info, decoders, mixer, playing: false });
             }
@@ -205,6 +217,7 @@ impl SoundThread {
             Control::Close => {
                 self.stop();
                 self.clip = None;
+                self.meters.reset(0);
             }
         }
     }
@@ -220,6 +233,7 @@ impl SoundThread {
             position,
             self.choice.clone(),
         );
+        clip.mixer.meter_on(Arc::clone(&self.meters));
         for (stream, slot) in (0u32..).zip(&mut clip.decoders) {
             *slot = match AudioDecoder::open(&clip.path, &clip.info, stream, rate) {
                 Ok(decoder) => Some(decoder),
@@ -239,6 +253,8 @@ impl SoundThread {
     }
 
     fn stop(&mut self) {
+        // Silence shows as silence: the held peaks go.
+        self.meters.reset(self.meters.count());
         self.playhead.playing.store(false, Ordering::Release);
         self.sink.set_running(Running::No);
         if let Some(clip) = &mut self.clip {

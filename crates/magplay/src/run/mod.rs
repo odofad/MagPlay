@@ -18,10 +18,12 @@ use magplay_core::player::feed::FrameFeed;
 use magplay_core::player::Player;
 use magplay_core::sound::device::DeviceSink;
 use magplay_core::sound::engine::{self, Control, SoundEngine};
+use magplay_core::sound::meters::Meters;
 use magplay_core::sound::mixer::SoundChoice;
 use magplay_core::sound::Muted;
 use magplay_view::window::FullScreen;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// How often the player is ticked when nothing comes: well under a frame at 60 fps.
@@ -37,6 +39,8 @@ pub trait Screen {
     fn set_fullscreen(&self, full: FullScreen);
     /// Tells the window whether sound is muted, for its keys.
     fn set_muted(&self, muted: Muted);
+    /// The channel meters to draw, or none.
+    fn show_meters(&self, meters: Option<Arc<Meters>>);
 }
 
 /// No window: frames are dropped (the test switch, PLAN §5).
@@ -48,6 +52,7 @@ impl Screen for NoScreen {
     fn clear(&self) {}
     fn set_fullscreen(&self, _full: FullScreen) {}
     fn set_muted(&self, _muted: Muted) {}
+    fn show_meters(&self, _meters: Option<Arc<Meters>>) {}
 }
 
 impl Screen for magplay_view::window::Handle {
@@ -62,6 +67,9 @@ impl Screen for magplay_view::window::Handle {
     }
     fn set_muted(&self, muted: Muted) {
         magplay_view::window::Handle::set_muted(self, muted);
+    }
+    fn show_meters(&self, meters: Option<Arc<Meters>>) {
+        magplay_view::window::Handle::show_meters(self, meters);
     }
 }
 
@@ -268,12 +276,15 @@ impl Loop<'_> {
                     if self.player.state() == PlayState::Playing {
                         self.sound_from_the_frame_due();
                     }
+                    let has_audio = self.player.media().is_some_and(|info| !info.audio.is_empty());
+                    self.screen.show_meters(self.sound.as_ref().filter(|_| has_audio).map(SoundEngine::meters));
                 }
                 Event::State { state: PlayState::Playing } => self.sound_from_the_frame_due(),
                 Event::State { state: PlayState::Paused | PlayState::Ended } => self.sound(Control::Stop),
                 Event::Closed => {
                     self.feed = None;
                     self.screen.clear();
+                    self.screen.show_meters(None);
                     self.sound(Control::Close);
                 }
                 _ => {}

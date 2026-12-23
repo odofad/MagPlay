@@ -7,12 +7,14 @@
 //! to the window is `no_gpu`. MagPlay never asks for a position or to stay on top.
 
 use crate::adapter::{self, block_on};
+use crate::meters::MeterDrawer;
 use crate::picture::PictureDrawer;
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::command::Command;
 use magplay_core::error::{Error, ErrorCode};
 use magplay_core::media::decode::VideoFrame;
 use magplay_core::media::Colour;
+use magplay_core::sound::meters::Meters;
 use magplay_core::sound::Muted;
 use magplay_core::time::FrameNumber;
 use std::sync::Arc;
@@ -80,6 +82,11 @@ impl Handle {
         self.send(Request::Clear);
     }
 
+    /// The channel meters to draw, or `None` for none.
+    pub fn show_meters(&self, meters: Option<Arc<Meters>>) {
+        self.send(Request::Meters(meters));
+    }
+
     /// Tells the window whether sound is muted, for `Shift+M`.
     pub fn set_muted(&self, muted: Muted) {
         self.send(Request::Muted(muted));
@@ -112,6 +119,7 @@ enum Request {
     Clear,
     Fullscreen(FullScreen),
     Muted(Muted),
+    Meters(Option<Arc<Meters>>),
 }
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
@@ -192,6 +200,12 @@ impl ApplicationHandler<Request> for App {
                 }
             }
             Request::Muted(muted) => self.muted = muted,
+            Request::Meters(meters) => {
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.meters.follow(meters);
+                    gpu.window.request_redraw();
+                }
+            }
             Request::Fullscreen(full) => {
                 magplay_core::log_debug!("full screen {full:?}");
                 if let Some(gpu) = &self.gpu {
@@ -233,6 +247,7 @@ struct Gpu {
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
     picture: PictureDrawer,
+    meters: MeterDrawer,
     /// The last `frame N on screen` line: its frame and when.
     last_said: Option<(FrameNumber, Instant)>,
 }
@@ -278,7 +293,8 @@ impl Gpu {
         );
         let ready = Ready { backend: chosen.backend, drawing: chosen.drawing, adapter: chosen.name };
         let picture = PictureDrawer::new(&device, config.format);
-        Ok((Self { window, surface, device, queue, config, picture, last_said: None }, ready))
+        let meters = MeterDrawer::new(&device, config.format);
+        Ok((Self { window, surface, device, queue, config, picture, meters, last_said: None }, ready))
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -316,11 +332,16 @@ impl Gpu {
             ..Default::default()
         });
         self.picture.draw(&mut pass, (self.config.width, self.config.height));
+        self.meters.draw(&self.queue, &mut pass, (self.config.width, self.config.height));
         drop(pass);
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(texture);
         self.said_on_screen();
+        if self.meters.is_moving() {
+            // The bars fall on their own: keep drawing until they have.
+            self.window.request_redraw();
+        }
     }
 
     /// The debug line `frame N on screen`, the evidence a test waits for: for every frame

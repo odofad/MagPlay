@@ -31,7 +31,8 @@ TIMEOUT_S = 240
 BLOCK = 24
 AUDIO_RATE = 48000
 BEEP_HZ, BEEP_S = 3000, 0.05
-TONES = (440, 620, 830, 1070, 1330, 1610, 1910, 2230)
+# Twelve tones, as many as mono12.mp4's channels; whole tenths of a second fit each.
+TONES = (440, 620, 830, 1070, 1330, 1610, 1910, 2230, 2470, 2690, 350, 530)
 # AAC keeps only the lowest 280 Hz or so of a low-frequency channel: no beep there, and a low tone.
 LFE_TONE = 160
 LAYOUTS = {2: "stereo", 4: "4.0", 8: "7.1"}
@@ -88,7 +89,9 @@ CLIPS = [
     *rate_clips(),
     Clip("ch4.mp4", "one stream of 4 channels", audio=(4,)),
     Clip("ch8.mp4", "one stream of 8 channels; AAC keeps only low sound in the fourth (LFE)", audio=(8,)),
-    Clip("mono4.mp4", "4 mono streams, as many cameras record", audio=(1, 1, 1, 1)),
+    Clip("mono4.mp4", "4 mono streams, as many cameras record", audio=(1,) * 4),
+    Clip("mono8.mp4", "8 mono streams: a proxy of an 8-channel camera since Magvault's D54", audio=(1,) * 8),
+    Clip("mono12.mp4", "12 mono streams, more than any proxy today", audio=(1,) * 12),
     Clip("silent.mp4", "no audio stream", audio=()),
     Clip("colour-bt709.mp4", "bars, tagged BT.709", bars=True),
     Clip("colour-bt601.mp4", "bars, tagged BT.601", bars=True, colour="bt601"),
@@ -183,7 +186,7 @@ def make(clip, folder):
     gop = ["-g", str(clip.gop), "-keyint_min", str(clip.gop)]
     if clip.codec == "hevc":
         gop += ["-x265-params", "log-level=error:pools=none:frame-threads=1:scenecut=0:open-gop=0:info=0"]
-    audio = ["-c:a", "aac"] + [a for i, s in enumerate(streams) for a in (f"-b:a:{i}", f"{64 * max(2, len(s))}k")]
+    audio = ["-c:a", "aac"] + [a for i, s in enumerate(streams) for a in (f"-b:a:{i}", f"{48 if len(s) == 1 else 64 * len(s)}k")]
     length = clip.frames / clip.rate
     ffmpeg("-filter_complex_threads", "1", "-filter_complex", ";".join(graph), *maps,
            "-frames:v", str(clip.frames), "-t", f"{float(length):.6f}",

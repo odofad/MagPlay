@@ -11,4 +11,5 @@ pub mod fixture;
 pub mod log;
 pub mod media;
 pub mod player;
+pub mod sound;
 pub mod time;

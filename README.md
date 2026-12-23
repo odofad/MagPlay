@@ -37,7 +37,9 @@ host program                      magplay
                                   {"event":"key","key":"b"}
 ```
 
-The full protocol is in [PLAN.md](PLAN.md), section 4.
+The full protocol is in [PLAN.md](PLAN.md), section 4, and what MagPlay does with each command, with the test that checks it, in [docs/host-guide.md](docs/host-guide.md).
+
+A host's own tests run `magplay --headless`: no window, no sound device, the same events on every machine. `--debug` adds the debug lines to the log.
 
 ## Design principles
 

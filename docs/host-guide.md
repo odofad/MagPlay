@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. PLAN §4 is the protocol `magplay/1`; this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M4.5.
+Last brought up to date: 24 December 2026, after M4.6.
 
 ## 1. Starting MagPlay
 
@@ -109,7 +109,7 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 ## 11. Headless mode
 
-`--headless`: no window, no sound device, no `no_device`. `hello` says `gl` and `software: true`. Everything else answers as with a window: a host's own tests run on any machine and get the same transcript. The contract transcripts in `tests/contract/` are made this way. *(M1.6, M2.5)*
+`--headless`: no window, no sound device, no `no_device`, no state file. `hello` says `gl` and `software: true`. Everything else answers as with a window: `window`, `keys` and `overlay` answer `ok` with nothing to show, playback runs against the monotonic clock, `position` counts frames as it would on a screen, and every error code but `no_display`, `no_gpu` and `no_device` can come. A host's own tests run on any machine, with no Wayland session, and get the same transcript; the contract transcripts in `tests/contract/` are made this way (`tests/contract/check.py` is a runner a host can copy: lines in, events out, `# wait:` for what MagPlay says in its own time). *(M1.6, M2.5, M4.6)*
 
 ## 12. Not built yet
 

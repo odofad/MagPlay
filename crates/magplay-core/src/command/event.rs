@@ -144,8 +144,11 @@ pub struct Opened {
     pub height: u32,
     /// Frame 0's timecode, or null.
     pub timecode: Option<String>,
-    /// Every channel of every audio stream, in flat order.
+    /// Every channel of every audio stream, in flat order; at most 16.
     pub audio: Vec<AudioChannel>,
+    /// How many channels the clip has in all: more than `audio` lists when over 16.
+    #[serde(default)]
+    pub channels_total: usize,
 }
 
 /// The fields of `position`.
@@ -229,12 +232,14 @@ mod tests {
                 AudioChannel { stream: 0, channel: 1, layout_name: "stereo".into() },
                 AudioChannel { stream: 1, channel: 0, layout_name: "mono".into() },
             ],
+            channels_total: 3,
         };
         same_event(
             concat!(
                 r#"{"event":"opened","path":"/cache/A001.mp4","frames":1798,"fps":"30000/1001","duration_s":59.993,"#,
                 r#""width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"stereo"},"#,
-                r#"{"stream":0,"channel":1,"layout_name":"stereo"},{"stream":1,"channel":0,"layout_name":"mono"}]}"#
+                r#"{"stream":0,"channel":1,"layout_name":"stereo"},{"stream":1,"channel":0,"layout_name":"mono"}],"#,
+                r#""channels_total":3}"#
             ),
             Event::Opened(opened),
         );

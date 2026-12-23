@@ -1,7 +1,7 @@
 # exit 0
 # stdout
 {"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
-{"event": "opened", "path": "@FIXTURES@/2397-g1.mp4", "frames": 144, "fps": "24000/1001", "duration_s": 6.006, "width": 568, "height": 320, "timecode": "01:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}]}
+{"event": "opened", "path": "@FIXTURES@/2397-g1.mp4", "frames": 144, "fps": "24000/1001", "duration_s": 6.006, "width": 568, "height": 320, "timecode": "01:00:00:00", "audio": [{"stream": 0, "channel": 0, "layout_name": "stereo"}, {"stream": 0, "channel": 1, "layout_name": "stereo"}], "channels_total": 2}
 {"event": "state", "state": "paused"}
 {"event": "position", "frame": 0, "seconds": 0.0, "tc": null, "rate": 0}
 {"event": "ok", "id": 1}

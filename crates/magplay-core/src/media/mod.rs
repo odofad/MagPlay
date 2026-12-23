@@ -83,6 +83,12 @@ pub struct VideoInfo {
     pub colour: Colour,
 }
 
+/// The most audio channels MagPlay plays from one clip. Magvault's D54 writes one mono
+/// stream per source channel, and 16 covers every camera format it knows (Sony XAVC MXF and
+/// Panasonic P2 allow 16); a clip with more opens with the first 16, never refused (PLAN §11,
+/// Magvault's H1, 20 December 2026).
+pub const MAX_CHANNELS: usize = 16;
+
 /// One audio stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AudioInfo {
@@ -112,14 +118,28 @@ impl MediaInfo {
         self.video.timeline.seconds_of(FrameNumber(self.video.frames))
     }
 
-    /// The `opened` event for this clip, opened as `path`.
+    /// Every channel of every audio stream, in flat order: stream 0's channels, then
+    /// stream 1's, and so on (PLAN §2, item 6).
     #[must_use]
-    pub fn opened(&self, path: &str) -> Opened {
+    pub fn channels(&self) -> Vec<AudioChannel> {
         let mut audio = Vec::new();
         for (stream, info) in (0u32..).zip(&self.audio) {
             for channel in 0..info.channels {
                 audio.push(AudioChannel { stream, channel, layout_name: info.layout_name.clone() });
             }
+        }
+        audio
+    }
+
+    /// The `opened` event for this clip, opened as `path`. At most [`MAX_CHANNELS`] channels
+    /// are listed and played; `channels_total` says how many there are.
+    #[must_use]
+    pub fn opened(&self, path: &str) -> Opened {
+        let mut audio = self.channels();
+        let channels_total = audio.len();
+        if channels_total > MAX_CHANNELS {
+            crate::log_warn!("{path}: {channels_total} audio channels; the first {MAX_CHANNELS} are played");
+            audio.truncate(MAX_CHANNELS);
         }
         Opened {
             path: path.to_owned(),
@@ -130,6 +150,7 @@ impl MediaInfo {
             height: self.video.height,
             timecode: self.timecode.clone(),
             audio,
+            channels_total,
         }
     }
 }

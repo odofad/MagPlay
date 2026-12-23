@@ -82,7 +82,21 @@ fn opened_lists_every_channel_of_every_stream_in_flat_order() {
     assert_eq!(flat, [(0, 0, "mono"), (1, 0, "mono"), (2, 0, "mono"), (3, 0, "mono")]);
     let ch8 = probe_clip(&manifest, manifest.clip("ch8.mp4")).expect("opens").opened("/c/ch8.mp4");
     assert_eq!(ch8.audio.len(), 8);
+    assert_eq!(ch8.channels_total, 8);
     assert!(ch8.audio.iter().enumerate().all(|(i, a)| a.stream == 0 && a.channel as usize == i));
+    // Magvault's proxies since D54: one mono stream per channel, in camera order.
+    for (name, count) in [("mono8.mp4", 8), ("mono12.mp4", 12)] {
+        let opened = probe_clip(&manifest, manifest.clip(name)).expect("opens").opened(name);
+        assert_eq!(opened.audio.len(), count, "{name}");
+        assert!(
+            opened
+                .audio
+                .iter()
+                .enumerate()
+                .all(|(i, a)| a.stream as usize == i && a.channel == 0 && a.layout_name == "mono"),
+            "{name}"
+        );
+    }
     let opened = probe_clip(&manifest, manifest.clip("2997-g30.mp4")).expect("opens").opened("/c/x.mp4");
     assert_eq!((opened.frames, opened.fps.to_string()), (180, "30000/1001".to_owned()));
     assert!((opened.duration_s - 180.0 * 1001.0 / 30000.0).abs() < 1e-9);
@@ -116,4 +130,17 @@ fn a_length_that_cannot_be_worked_out_is_unreadable_not_0_frames() {
     let t = timeline((60_000, 1), (1, 1));
     let e = frame_count(&t, Pts(0), 0, i64::MAX).expect_err("no count");
     assert_eq!(e.code(), ErrorCode::Unreadable);
+}
+
+#[test]
+fn a_clip_with_more_than_16_channels_lists_the_first_16_and_says_how_many() {
+    let manifest = Manifest::load();
+    let mut info = probe_clip(&manifest, manifest.clip("mono12.mp4")).expect("opens");
+    // 24 mono streams: more than any camera format Magvault knows writes.
+    let more = info.audio.clone();
+    info.audio.extend(more);
+    let opened = info.opened("/c/mono24.mp4");
+    assert_eq!(opened.audio.len(), MAX_CHANNELS);
+    assert_eq!(opened.channels_total, 24);
+    assert_eq!((opened.audio[15].stream, opened.audio[15].channel), (15, 0));
 }

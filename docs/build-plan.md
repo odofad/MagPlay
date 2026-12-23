@@ -83,7 +83,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 
 | # | Step | Tested by | Size |
 |---|---|---|---|
-| M2.1 | The channel list: every channel of every audio stream, flat numbers, layout names; `audio` in `opened` | Headless: 2-, 4- and 8-channel fixtures and the 4-, 8- and 12-mono-stream files give the expected list; over 16 channels, the first 16 and `channels_total` (PLAN §11, Magvault's H1) | S |
+| M2.1 ✓ | The channel list: every channel of every audio stream, flat numbers, layout names; `audio` in `opened` | Headless: 2-, 4- and 8-channel fixtures and the 4-, 8- and 12-mono-stream files give the expected list; over 16 channels, the first 16 and `channels_total` (PLAN §11, Magvault's H1) | S |
 | M2.2 | Audio decode: `swresample` to `f32` at the device rate, per stream, kept apart (never downmixed) | Headless: each channel's tone is found at its frequency | M |
 | M2.3 | The audio sink trait, `NullAudioSink`, and the preallocated ring between decoding and the callback (a ring crate if needed, justified in its commit, coding rulebook §11) | Unit tests; a check that the callback path does not allocate (a counting allocator in the test) | M |
 | M2.4 | The mixer: chosen channels, `mix` and `lr` (left, right, left… in camera order; one channel on both sides; PLAN §11), volume 0–2, mute; the `audio` command; `Shift+M` | Headless with `NullAudioSink`: the tones heard on each side are the ones chosen | M |

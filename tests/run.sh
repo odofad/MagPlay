@@ -49,6 +49,7 @@ awk '/^test result/ {passed += $4; ignored += $8} END {printf "%d passed, %d ign
 if [ "$mode" != push ]; then
   part M1.6 "contract transcripts" tests/contract/run.sh
   part M0.9 "third-party list" tests/third-party.sh
+  part M5.3 "manual page" tests/man.sh
 fi
 if [ "$mode" = full ]; then
   if command -v sway >/dev/null; then

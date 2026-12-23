@@ -1,0 +1,197 @@
+.\" magplay(1): the manual page (build plan M5.3). Rendered with man ./share/magplay.1.
+.\" Kept in step with magplay/src/main.rs (the switches), PLAN §4 (exit codes), and
+.\" docs/host-guide.md; tests/man.sh checks the names it must carry.
+.TH MAGPLAY 1 "December 2026" "MagPlay 0.0.0" "User Commands"
+.SH NAME
+magplay \- a video player driven by another program over standard input and output
+.SH SYNOPSIS
+.B magplay
+.RB [ \-\-debug ]
+.RB [ \-\-headless ]
+.SH DESCRIPTION
+.B magplay
+opens one native Wayland window and plays the clip a host program tells it to.
+It is not a player a person starts by hand: a host (Magvault's Logging screen is the first)
+starts it as a child process, writes commands to its standard input and reads events from
+its standard output, one JSON object a line, protocol
+.BR magplay/1 .
+The first line it writes is the
+.B hello
+event; it ends only on the host's
+.B quit
+command, or when the host closes its side.
+.PP
+What it plays: local files FFmpeg can decode, Magvault's proxies first of all.
+Frame-accurate seeking and stepping, shuttle at 1, 2, 4 and 8 times forward and 1 and 2
+times backwards, every audio channel of every stream chosen and mapped by the host, timecode
+from the file's tag (drop-frame included) or from the host, and an overlay with timecode,
+frame, time, speed, title and channel meters.
+The picture is drawn by the GPU (Vulkan first, then OpenGL, then software), keeps its shape
+at every window size, and is never graded: log footage stays log-looking.
+.PP
+The window has the Wayland app id
+.BR magplay ,
+so a compositor can place it by rule; its position and staying on top are the desktop's.
+Its size is remembered between runs when it was the window's own (not a tiling
+compositor's, not full screen, not maximized).
+.SH OPTIONS
+.TP
+.B \-\-debug
+Writes the debug lines to the log as well: the frame on screen, each key pressed, the
+surface, full screen on or off.
+Tests read some of them.
+.TP
+.B \-\-headless
+No window and no sound device, for a host's own tests: the same events on every machine,
+with no Wayland session needed.
+.B hello
+then says
+.B gl
+and
+.BR "software: true" ,
+and
+.B no_device
+is never sent.
+.PP
+Any other switch is named in the log, and
+.B magplay
+exits with 2 before writing anything to standard output.
+.SH KEYS
+Keys pressed in the window that
+.B magplay
+handles itself (the host can turn any of them off with the
+.B keys
+command):
+.TP
+.B Space
+play or pause.
+.TP
+.BR j ", " k ", " l
+backwards, pause, forward; pressed again,
+.B j
+and
+.B l
+go faster (\-2; 2, 4, 8).
+With
+.B k
+held,
+.B j
+and
+.B l
+step one frame.
+.TP
+.BR Left ", " Right
+one frame back or on; with Shift, one second of frames.
+.TP
+.B f
+full screen on or off;
+.B Esc
+leaves full screen (otherwise it is the host's).
+.TP
+.B Shift+M
+mute on or off.
+.TP
+.B Shift+O
+the overlay on or off.
+.PP
+Every other key goes to the host as a
+.B key
+event, named as crossterm names it (a printable character, or
+.BR Up ", " Down ", " Enter ", " F1 "\&..." F12
+and so on), with the modifiers held.
+.SH FILES
+.TP
+.I $XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log
+The log, one file a day (UTC), kept 30 days; the same lines go to standard error.
+Without
+.B XDG_STATE_HOME
+the folder is
+.IR ~/.local/state/magplay/logs .
+.TP
+.I $XDG_STATE_HOME/magplay/state.txt
+The window's remembered size
+.RB ( "format: magplay-state/1" ).
+Missing, the defaults; broken, a warning and the defaults.
+.PP
+.B magplay
+writes nothing else, and never writes to the media it plays.
+.SH EXIT STATUS
+.TP
+.B 0
+The host sent
+.B quit
+or closed its side.
+.TP
+.B 1
+.B magplay
+could not start: no Wayland session
+.RB ( no_display ),
+no adapter that can draw to the window
+.RB ( no_gpu ),
+or a thread that would not start.
+One
+.B error
+event with
+.B id
+null says which, and there is no
+.BR hello .
+.TP
+.B 2
+A switch
+.B magplay
+does not know.
+.PP
+Nothing else exits
+.BR magplay :
+a bad line, a bad clip or a decode failure is an
+.B error
+event, and it carries on.
+.SH ENVIRONMENT
+.TP
+.B WAYLAND_DISPLAY
+The Wayland session to open the window in.
+Without one,
+.B magplay
+exits with 1 (see
+.BR \-\-headless ).
+.TP
+.B XDG_STATE_HOME
+Where the log and the state file go (see
+.BR FILES ).
+.TP
+.B WGPU_BACKEND
+Limits the graphics backends tried
+.RB ( vulkan " or " gl );
+for tests.
+.SH EXAMPLE
+A sway rule that puts the player on the right of a logging terminal:
+.PP
+.RS
+.nf
+for_window [app_id="magplay"] move right
+.fi
+.RE
+.PP
+A host's conversation (one JSON object a line, each way):
+.PP
+.RS
+.nf
+<\- {"event":"hello","protocol":"magplay/1","version":"0.0.0","backend":"vulkan","software":false}
+\-> {"cmd":"open","path":"/srv/proxies/A001C003.mp4","title":"A001C003","play":true,"id":1}
+<\- {"event":"opened","path":"/srv/proxies/A001C003.mp4","frames":7500,"fps":"25/1",...}
+<\- {"event":"state","state":"playing"}
+<\- {"event":"position","frame":0,"seconds":0.0,"tc":"10:00:00:00","rate":1}
+<\- {"event":"ok","id":1}
+\-> {"cmd":"quit","id":2}
+<\- {"event":"ok","id":2}
+.fi
+.RE
+.SH SEE ALSO
+The protocol, with every command, event and error code: PLAN.md section 4 and
+docs/host-guide.md in the source, installed under
+.IR /usr/share/doc/magplay/ .
+.SH LICENCE
+MagPlay's source is under the Apache License, version 2.0.
+A binary package links Ubuntu's FFmpeg, built under the GPL, so the package as a whole is
+distributed under the GNU General Public License, version 3 or later; the crates and
+libraries it is built with are listed in its NOTICE and copyright files.

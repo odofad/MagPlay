@@ -114,12 +114,13 @@ pub struct Block {
     pub width: u32,
     /// Pixels down.
     pub height: u32,
-    /// `width × height × 4` bytes, rows top to bottom.
-    pub rgba: Vec<u8>,
+    /// `width × height` bytes of text coverage (0 ground, 255 text), rows top to bottom.
+    /// The shader makes the white text and the translucent ground from it ([`GROUND`]).
+    pub coverage: Vec<u8>,
 }
 
 /// The ground's opacity, 0 to 1.
-const GROUND: f32 = 0.6;
+pub const GROUND: f32 = 0.6;
 /// The space around the text, in text sizes.
 const PADDING: f32 = 0.4;
 /// Lines are this many text sizes apart.
@@ -138,12 +139,11 @@ struct Raster {
 /// Draws lines of text with one font, keeping each glyph it has drawn at each size. The
 /// block is set anew for every frame while playing (its frame line changes), so this path
 /// is integer work on bytes with nothing allocated but the block itself (a rounding a
-/// pixel and an RGBA collected from an iterator here cost a third of a core).
+/// pixel and an RGBA collected from an iterator here cost a third of a core; the colour
+/// and the alpha are the shader's now, so the block is one byte a pixel).
 pub struct Typesetter {
     font: FontVec,
     cache: HashMap<(u32, char), Raster>,
-    /// The ground's and the text's alpha for each coverage byte.
-    alpha: [u8; 256],
     /// The block's coverage, kept between blocks.
     scratch: Vec<u8>,
 }
@@ -155,11 +155,7 @@ impl Typesetter {
     ///
     /// The font's own, when the bytes are not a font.
     pub fn new(font: Vec<u8>) -> Result<Self, ab_glyph::InvalidFont> {
-        let mut alpha = [0u8; 256];
-        for (c, a) in alpha.iter_mut().enumerate() {
-            *a = byte(GROUND + (1.0 - GROUND) * (c as f32 / 255.0));
-        }
-        Ok(Self { font: FontVec::try_from_vec(font)?, cache: HashMap::new(), alpha, scratch: Vec::new() })
+        Ok(Self { font: FontVec::try_from_vec(font)?, cache: HashMap::new(), scratch: Vec::new() })
     }
 
     /// The glyph for `c` at `px`, drawn once and kept. Tenths of a pixel of size are
@@ -190,7 +186,7 @@ impl Typesetter {
     /// gives a block the screen can hold. An empty block for no lines.
     pub fn block(&mut self, px: f32, lines: &[String], max_width: u32) -> Block {
         if lines.is_empty() {
-            return Block { width: 0, height: 0, rgba: Vec::new() };
+            return Block { width: 0, height: 0, coverage: Vec::new() };
         }
         let padding = (px * PADDING).round();
         let leading = (px * LEADING).round();
@@ -229,12 +225,9 @@ impl Typesetter {
                 pen += raster.advance;
             }
         }
-        let mut rgba = Vec::with_capacity(w * h * 4);
-        for &c in &scratch {
-            rgba.extend_from_slice(&[c, c, c, self.alpha[usize::from(c)]]);
-        }
+        let coverage = scratch.clone();
         self.scratch = scratch;
-        Block { width, height, rgba }
+        Block { width, height, coverage }
     }
 }
 

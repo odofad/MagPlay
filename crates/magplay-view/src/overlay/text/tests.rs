@@ -62,17 +62,17 @@ fn a_block_has_dark_ground_white_text_and_grows_with_its_lines() {
     let one = t.block(20.0, &["10:00:01:05".to_string()], 4096);
     assert!(one.width > 100 && one.width < 200, "eleven mono glyphs at 20 px: {}", one.width);
     assert!(one.height >= 20 && one.height <= 50, "{}", one.height);
-    assert_eq!(one.rgba.len(), (one.width * one.height * 4) as usize);
-    // The corner is ground: dark, GROUND opaque.
-    assert_eq!(&one.rgba[..4], &[0, 0, 0, 153]);
-    // Somewhere there is full white text.
-    assert!(one.rgba.chunks(4).any(|p| p == [255, 255, 255, 255]), "no white pixel");
+    assert_eq!(one.coverage.len(), (one.width * one.height) as usize);
+    // The corner is ground: no text there (the shader makes it dark and GROUND opaque).
+    assert_eq!(one.coverage[0], 0);
+    // Somewhere there is full text.
+    assert!(one.coverage.contains(&255), "no white pixel");
     let two = t.block(20.0, &["10:00:01:05".to_string(), "x".to_string()], 4096);
     assert_eq!(two.width, one.width, "the widest line sets the width");
     assert!(two.height > one.height);
     let accented = t.block(20.0, &["Ñandú Été".to_string()], 4096);
-    assert!(accented.rgba.chunks(4).filter(|p| p[0] > 200).count() > 50, "accented letters drawn");
-    assert_eq!(t.block(20.0, &[], 4096).rgba.len(), 0);
+    assert!(accented.coverage.iter().filter(|&&c| c > 200).count() > 50, "accented letters drawn");
+    assert_eq!(t.block(20.0, &[], 4096).coverage.len(), 0);
 }
 
 #[test]

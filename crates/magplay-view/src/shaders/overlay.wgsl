@@ -1,6 +1,10 @@
 // The overlay's text: one rectangle in the window's top-left corner, textured with the
-// block of text set on the CPU (build plan M3.6). The texture is premultiplied; the
-// pipeline blends it so.
+// block of text set on the CPU (build plan M3.6). The texture is the text's coverage, one
+// byte a pixel; the colour comes out premultiplied here (white text over a ground of
+// GROUND alpha, as text.rs says), and the pipeline blends it so.
+
+// The ground's alpha, the same as text.rs's GROUND.
+const GROUND: f32 = 0.6;
 
 struct Overlay {
     // The window's size in pixels, then unused.
@@ -34,5 +38,6 @@ fn vertex_main(@builtin(vertex_index) vertex: u32) -> Varying {
 
 @fragment
 fn fragment_main(in: Varying) -> @location(0) vec4<f32> {
-    return textureSample(block, block_sampler, in.uv);
+    let coverage = textureSample(block, block_sampler, in.uv).r;
+    return vec4<f32>(coverage, coverage, coverage, GROUND + (1.0 - GROUND) * coverage);
 }

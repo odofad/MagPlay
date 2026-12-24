@@ -24,23 +24,33 @@ One Cargo workspace of three crates (PLAN §3). Magvault's rule is "no workspace
 ```
 Cargo.toml              # workspace: members, shared lints, shared dependency versions
 crates/
-  magplay-core/         # library: open, decode, frame cache, clocks, audio mixing, commands. No window.
+  magplay-core/         # library: open, decode, the frame cache, clocks, sound, commands. No window.
     src/
       lib.rs            # module declarations and the public API only
       error.rs          # Error and ErrorCode
-      command.rs        # Command and Event types (the protocol's vocabulary)
-      media/            # open, demux, decode (FFmpeg); sys.rs holds every unsafe call
-      time/             # rationals, frame <-> time, timecode
-      cache/            # the frame cache
-      audio/            # channel list, mixing, meters, the device (cpal)
-      player/           # the state machine that applies commands
+      log.rs            # the one log sink (stderr and the daily file)
+      clock.rs          # Clock: monotonic, and manual for tests
+      command/          # Command, Event and Key types (the protocol's vocabulary)
+      media/            # probe, decode (video), audio (decode to f32); sys.rs holds every unsafe call
+      time/             # rationals, frame <-> time; timecode/ (drop-frame included)
+      player/           # the state machine that applies commands; feed, cache, readout
+      sound/            # engine (the sound thread), device (cpal), ring, mixer, meters
+      blockcode.rs, fixture.rs   # test support: the fixtures' frame numbers and manifest
   magplay-view/         # library: the window and drawing (winit, wgpu). No decoding.
     src/
+      window.rs         # the Wayland window, its surface, the event loop
+      adapter.rs        # which GPU backend, in MagPlay's order
+      picture.rs, colour.rs, meters.rs, overlay/   # what is drawn, each with its shader
+      keys.rs, keynames.rs   # the key map, and winit's names as the protocol's
+      state.rs          # the state file (the window's size)
       shaders/          # WGSL files, loaded with include_str!
   magplay/              # binary: the protocol on stdin/stdout, joining core and view
     src/
       main.rs           # thin: parse arguments, set up the log, call run()
       protocol/         # JSON Lines reader and writer, the only stdout writer
+      run/              # the loop: commands to the player, frames to the screen, sound
+debian/                 # the package; make-source.sh vendors the crates and writes copyright
+share/                  # magplay.1 and third-party.txt
 fixtures/
   make.sh               # makes the test clips (testing guidelines §5)
   make.py               # the list of clips and how each is drawn
@@ -50,10 +60,12 @@ tests/
   hooks/pre-push
   compliance.sh         # the rulebook's counts; compliance/ has the measures and their self-test
   fixtures.sh           # makes the clips when needed and checks them; fixtures/ has the check
-  contract/             # protocol transcripts and their reference copies
+  contract/             # protocol transcripts and their reference copies; check.py runs them
+  view/                 # the window in a headless sway (sway.sh), and its readers
+  third-party.sh, man.sh, protocol-doc.sh, debian.sh   # the list, the page, the doc, the package
 ```
 
-- The names above are the starting layout. A module moves or splits when it grows (§22), one move per commit.
+- The layout above is as built at M5.4 (24 December 2026). A module moves or splits when it grows (§22), one move per commit, and this list follows in the same commit.
 - `main.rs` stays short: arguments, log, dispatch.
 - `magplay-core` never depends on `magplay-view`, `winit` or `wgpu`. It runs headless; tests use that.
 - `magplay-view` never decodes or keeps playback state. It draws the frame it is given and reports input.

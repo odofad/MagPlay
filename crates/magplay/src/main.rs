@@ -63,7 +63,7 @@ fn main() -> ExitCode {
     match mode {
         Mode::Headless => {
             // Nothing is drawn and nothing is heard, so hello says software GL and no sound
-            // device is opened (M4.6 documents this mode).
+            // device is opened (`docs/host-guide.md` §11 says what differs headless).
             let hello = run::hello(Backend::Gl, Drawing::Software);
             let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen, run::Sound::Silent);
             magplay_core::log_info!("magplay ended: {}", ended.why());

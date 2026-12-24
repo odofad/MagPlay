@@ -10,6 +10,17 @@ How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requir
 - **Blocked by** names a question for the Magvault team (`docs/magvault-questions.md`, Q1…) or an open point (PLAN §10) that must be answered before that step starts. Steps not blocked can go ahead.
 - After each milestone, **Magvault can** says what the Logging screen can use from it.
 
+## Where it stands (24 December 2026)
+
+| Milestone | Built | Hardware |
+|---|---|---|
+| S0, M0 | ✓ | ✓ (the roaming stick, 19 December) |
+| M1 video | ✓ | ✓ (23 December, `docs/tests/2026-12-m1-stick.md`) |
+| M2 sound | ✓ | ✓ (23 December, `docs/tests/2026-12-m2-stick.md`) |
+| M3 seek, step, shuttle, timecode, overlay, loop | ✓ | handed over, `docs/prompts/m3-stick-check.md`; M3.8's measurements are the stick's |
+| M4 reverse, keys, window, state file, errors, headless | ✓ (branch `m4` until M3 closes on the stick) | with M3's; M4.7 is Magvault's |
+| M5 package, manual page, protocol doc | ✓ M5.1, M5.3, M5.4 (branch `m5`) | M5.2 upload and M5.5 clean install are the owner's and the stick's |
+
 ## Order and why
 
 1. **Riskiest first.** The crates must build together with Ubuntu 26.04's Rust 1.93 and FFmpeg 8.0, and the window must open and draw on a real GPU under sway (the roaming stick), before anything is built on them. That is S0.

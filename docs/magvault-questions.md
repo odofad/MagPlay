@@ -190,3 +190,14 @@ MagPlay at `b26b976`, after Magvault's D54 (`a3afcd5`). These are decisions alre
 **What we ask:** would Logging act on it (tell the logger, mark the clip), or is the log enough? Your view goes to MagPlay's owner.
 
 **H6. For Magvault's About page** (from MagPlay's licence review, 19 December): Ubuntu builds FFmpeg with `--enable-gpl`, so its libraries are GPL-2+; "LGPL-2.1+ or GPL" in `share/third-party.txt` reads better as GPL-2+ for Ubuntu's packages.
+
+## I. Fourth round (24 December 2026): for Magvault to read, no answer needed
+
+Written by the cloud session with M3 to M5 built (M3 on the stick for its hardware test; M4 and M5 on branches until it closes). Nothing here changes an answer already given; it is what a host author needs to know, and where it is written.
+
+- **The protocol has its own document now:** `docs/protocol.md`, with an example from a contract transcript for every command, event, error code and exit code, checked by `tests/protocol-doc.sh`. PLAN §4 points there. `docs/host-guide.md` says what each command does, step by step.
+- **`audio` is checked against the clip open now** (host guide §5): a channel the clip does not have is `bad_value`; with no clip open any may be chosen. A host that wants channels for the next clip sends `audio` after `opened`, not before `open`.
+- **Keys** (host guide §8): every key MagPlay does not keep goes to the host as a `key` event, named as crossterm names it, Shift in `mods` only with a named key; `keys` with `own` says which of MagPlay's keys it keeps (names without Shift). Logging's `b`, `2`, `o`, `m` and the rest reach the host untouched.
+- **Timecode** (host guide §3 and §4a): the file's tag wins over `start_tc`; `tc` in `position` is written with `;` before the frames on a drop-frame clip, and `seek` by `tc` takes that form.
+- **Reverse** stops paused at frame 0 and `loop` is a setting kept across clips (host guide §4 and §4c); the overlay is on from the start and `overlay` with `on` false hides it, meters included (host guide §6).
+- **The package** builds offline (`debian/`), and `magplay(1)` is in it. The PPA upload waits for the owner (maintainer's address, version in line with Magvault's) and the lawyer's answers of 19 December.

@@ -149,8 +149,8 @@ impl Player {
     /// # Errors
     ///
     /// The command's own errors: `bad_value` for a value out of range or with no clip open;
-    /// `not_found`, `unreadable` or `no_video` from `open`; `bad_command` for a command whose
-    /// step is not built yet. The state is unchanged after an error.
+    /// `not_found`, `unreadable` or `no_video` from `open`. The state is unchanged after an
+    /// error. `keys` and `window` are the loop's: here they do nothing.
     pub fn apply(&mut self, command: &Command) -> Result<Vec<Event>, Error> {
         command.validate()?;
         match command {
@@ -173,7 +173,8 @@ impl Player {
             Command::Overlay { on: false, title } => Ok(self.overlay(Overlay::Hidden, title.as_deref())),
             // The loop's: the window keeps the list. Here, nothing to do.
             Command::Keys { .. } => Ok(Vec::new()),
-            Command::Window(_) => Err(not_built("M4.3")),
+            // The loop's, like `keys`: the window is told. Here, nothing to do.
+            Command::Window(_) => Ok(Vec::new()),
         }
     }
 
@@ -478,8 +479,8 @@ impl Player {
         Ok(events)
     }
 
-    /// `seek`: goes to a frame and shows it, paused or playing (at its rate) as before. The host's `tc`
-    /// waits for timecode (M3.5).
+    /// `seek`: goes to a frame and shows it, paused or playing (at its rate) as before; by
+    /// frame, seconds or the clip's timecode.
     fn seek(&mut self, seek: &Seek) -> Result<Vec<Event>, Error> {
         let Some(clip) = &self.clip else { return Err(no_clip()) };
         let target = match seek.target()? {
@@ -570,12 +571,6 @@ fn frame_at(timeline: Timeline, from: FrameNumber, elapsed: Duration) -> Option<
 
 fn no_clip() -> Error {
     Error::new(ErrorCode::BadValue, "no clip is open")
-}
-
-/// The error for a command whose build step has not been reached. The host knows which
-/// command it sent; the message names the step.
-fn not_built(step: &str) -> Error {
-    Error::new(ErrorCode::BadCommand, format!("this command is not built yet (build plan {step})"))
 }
 
 pub mod cache;

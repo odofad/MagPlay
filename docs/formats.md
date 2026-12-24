@@ -1,6 +1,6 @@
 # MagPlay formats
 
-Coding rulebook §21: every format has a version, a round-trip test, and control characters escaped. This is MagPlay's version of Magvault's `docs/formats.md`. Nothing is built yet; the Milestone column says when each format arrives. Update this table in the commit that builds or changes a format.
+Coding rulebook §21: every format has a version, a round-trip test, and control characters escaped. This is MagPlay's version of Magvault's `docs/formats.md`. The Milestone column says when each format arrived (✓) or arrives. Update this table in the commit that builds or changes a format.
 
 **Columns:**
 - **Crosses programs:** written by one program and read by another (MagPlay and its host). These are contracts and only grow (coding rulebook §15).
@@ -19,4 +19,4 @@ Coding rulebook §21: every format has a version, a round-trip test, and control
 | Debian copyright file | `debian/copyright`, DEP-5 (Debian's machine-readable copyright format 1.0): a header with the GPL-3+ terms of the binary in `Comment:`, `Files: *` for MagPlay (Apache-2.0), one stanza per vendored crate, the licence texts | `debian/make-copyright.py`, run by `debian/make-source.sh` from `share/third-party.txt` and `vendor/` | Debian tools, lintian, people | yes (installed as `/usr/share/doc/magplay/copyright`) | `Format:` line (DEP-5 1.0) | `tests/debian.sh` builds the package and reads it back; lintian checks the format | no | M5.1 ✓ |
 | Fixture manifest | `fixtures/out/manifest.txt` | `fixtures/make.sh` | the tests | no (test only) | `format: magplay-fixtures/1` | `tests/fixtures.sh` checks every key against the clips; testing guidelines §5 has the keys | no | M0.5 |
 
-The protocol's full text is PLAN §4 until M5 moves it to `docs/protocol.md`.
+The protocol's full text is `docs/protocol.md` (since M5.4); PLAN §4 points there.

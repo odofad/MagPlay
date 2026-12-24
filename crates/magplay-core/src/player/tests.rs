@@ -140,8 +140,9 @@ fn errors_change_nothing() {
         play: Some(true),
     });
     assert_eq!(p.apply(&missing).expect_err("missing").code(), ErrorCode::NotFound);
-    let window = Command::Window(Window { fullscreen: Some(true), size: None });
-    assert_eq!(p.apply(&window).expect_err("not built").code(), ErrorCode::BadCommand);
+    let both = Command::Seek(Seek { frame: Some(FrameNumber(1)), seconds: Some(1.0), tc: None });
+    assert_eq!(p.apply(&both).expect_err("two targets").code(), ErrorCode::BadValue);
+    assert_eq!(p.apply(&Command::Window(Window { fullscreen: Some(true), size: None })).expect("the loop's"), []);
     assert_eq!((p.frame(), p.state()), (Some(FrameNumber(5)), PlayState::Paused), "the clip stays as it was");
 }
 

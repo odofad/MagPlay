@@ -97,8 +97,8 @@ PLAN §2's targets (first frame under 300 ms, seek under 100 ms, step back in th
 
 As Magvault (its compliance plan, Q3):
 
-- **Fast suite** (`tests/run.sh fast`, a few minutes at most): rustfmt check, Clippy `-D warnings`, unit tests, headless tests on the short set, the contract transcripts, the compliance measure. Before every commit.
-- **Full suite** (`tests/run.sh full`): everything above, plus headless tests on every fixture, the one-minute sync test and a release build. Before every push and at the end of each milestone.
+- **Fast suite** (`tests/run.sh fast`, under a minute): rustfmt check, the compliance measures, Clippy `-D warnings`, the fixtures, unit and headless tests on the short set, the contract transcripts, the third-party list, the manual page, the protocol document. Before every commit.
+- **Full suite** (`tests/run.sh full`, about eight minutes with the package): everything above, plus headless tests on every fixture, the one-minute sync test, the window in a headless sway (where `sway` is installed), a release build, and the package built offline (where `dpkg-buildpackage` is installed). Before every push and at the end of each milestone. A part whose tool is missing is named at the end, never passed over in silence.
 
 Both run with `--offline` and with Rust 1.93, as the PPA build does on Ubuntu 26.04.
 

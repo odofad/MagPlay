@@ -1,9 +1,9 @@
-//! Sound out: the ring to the audio callback, the sink that plays it, and (M2.4) the mixer
-//! that fills it.
+//! Sound out: the ring to the audio callback, the sink that plays it, and the mixer that
+//! fills it.
 //!
 //! The mixer writes stereo `f32` frames, left and right interleaved, into the ring. A sink
-//! reads them in its callback and plays them; what it has read is the audio clock (M2.6).
-//! The real sink is `cpal`'s device (M2.5); `NullAudioSink` is for tests and for playing
+//! reads them in its callback and plays them; what it has read is the audio clock. The real
+//! sink is `cpal`'s device; `NullAudioSink` is for tests and for playing
 //! silent when there is no device (`no_device`, PLAN §4).
 
 pub mod device;

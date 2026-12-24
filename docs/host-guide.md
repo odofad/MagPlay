@@ -43,13 +43,6 @@ Last brought up to date: 24 December 2026, after M4.6.
 - While decoding is behind, the picture waits for the frame due and shows it when it comes; frames already late are passed over, never shown. *(M1.9)*
 - Starting play, or opening at a frame, starts sound from just before that position; the start of the file is not decoded again. *(fix of 23 December 2026; test `a_decoder_started_at_a_time_gives_samples_from_just_before_it_not_from_the_start`)*
 
-## 4c. Shuttle
-
-- `rate` 1, 2, 4 or 8 plays forward at that speed from where the picture is (after the end, from frame 0); 0 pauses; 1 is `play`. Reply: `state` `playing` if it was not, then `position`, whose `rate` names the speed, then `ok`. Already playing, a new rate counts from the frame due now with no `state` event. *(M3.4; transcript `shuttle_forward`)*
-- Above 1× frames are skipped so the picture keeps up with the clock, and there is no sound; back at 1×, sound starts again from the picture. At the end, `position` says `rate` 0, then `state` `ended`.
-- `rate` −1 or −2 plays backwards at that speed from where the picture is (at frame 0, from the last frame; after the end, from the last frame). No sound backwards. Frames come out of the cache; when it runs out, the group of pictures the frame is in is decoded whole, and the frames that went by meanwhile are skipped (a long GOP shows fewer frames at −2×, PLAN §2). Into frame 0: `position` with `rate` 0, then `state` `paused` (not `ended`: that is the clip's end); with `loop` on, round to the last frame instead. *(M4.1; transcript `shuttle_back`; PLAN §11, 24 December 2026)*
-- The window's `l` plays forward and each further press doubles the speed to 8×; `j` plays backwards, and pressed again goes to −2× and stays; `k` pauses (and held, makes `j` / `l` step). *(M3.4, M4.1)*
-
 ## 4a. Seeking
 
 - `seek` with exactly one of `frame`, `seconds` or `tc`. Reply: `position`, then `ok`. Paused stays paused; playing goes on from there, picture and sound. After the end, a seek pauses at the frame. *(M3.1; transcript `seek_by_frame_and_seconds`)*
@@ -62,6 +55,13 @@ Last brought up to date: 24 December 2026, after M4.6.
 - `step` with `frames` (negative for back) pauses first, then moves, clamped at frame 0 and the last frame. Reply: `state` `paused` (only if it was playing), `position`, `ok`. After the end, a step back works from the last frame. *(M3.3; transcript `step_by_frames`)*
 - The window's `←` `→` step one frame, `Shift+←` `Shift+→` one second of frames (the clip's rate rounded: 24 at 23.976, 30 at 29.97), and `j` / `l` with `k` held step one frame (Resolve's way). Each arrives at the host as the `step` command's events with no `ok`. *(M3.3)*
 - A step back inside the last 250 frames or so shown decodes nothing (the frame cache, M3.2); further back is a seek.
+
+## 4c. Shuttle
+
+- `rate` 1, 2, 4 or 8 plays forward at that speed from where the picture is (after the end, from frame 0); 0 pauses; 1 is `play`. Reply: `state` `playing` if it was not, then `position`, whose `rate` names the speed, then `ok`. Already playing, a new rate counts from the frame due now with no `state` event. *(M3.4; transcript `shuttle_forward`)*
+- Above 1× frames are skipped so the picture keeps up with the clock, and there is no sound; back at 1×, sound starts again from the picture. At the end, `position` says `rate` 0, then `state` `ended`.
+- `rate` −1 or −2 plays backwards at that speed from where the picture is (at frame 0, from the last frame; after the end, from the last frame). No sound backwards. Frames come out of the cache; when it runs out, the group of pictures the frame is in is decoded whole, and the frames that went by meanwhile are skipped (a long GOP shows fewer frames at −2×, PLAN §2). Into frame 0: `position` with `rate` 0, then `state` `paused` (not `ended`: that is the clip's end); with `loop` on, round to the last frame instead. *(M4.1; transcript `shuttle_back`; PLAN §11, 24 December 2026)*
+- The window's `l` plays forward and each further press doubles the speed to 8×; `j` plays backwards, and pressed again goes to −2× and stays; `k` pauses (and held, makes `j` / `l` step). *(M3.4, M4.1)*
 
 ## 5. Sound
 
@@ -111,9 +111,9 @@ MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magpla
 
 `--headless`: no window, no sound device, no `no_device`, no state file. `hello` says `gl` and `software: true`. Everything else answers as with a window: `window`, `keys` and `overlay` answer `ok` with nothing to show, playback runs against the monotonic clock, `position` counts frames as it would on a screen, and every error code but `no_display`, `no_gpu` and `no_device` can come. A host's own tests run on any machine, with no Wayland session, and get the same transcript; the contract transcripts in `tests/contract/` are made this way (`tests/contract/check.py` is a runner a host can copy: lines in, events out, `# wait:` for what MagPlay says in its own time). *(M1.6, M2.5, M4.6)*
 
-## 12. Not built yet
+## 12. What is built, and what is checked where
 
-Every command of `magplay/1` is built. `rate` 0 is `pause` and `rate` 1 is `play`.
+Every command, event and error code of `magplay/1` is built (M4.6, 24 December 2026); `rate` 0 is `pause` and `rate` 1 is `play`. Hardware checks so far: M1 and M2 on the roaming stick (`docs/tests/`); M3 handed over (`docs/prompts/m3-stick-check.md`); M4's reverse, keys, window size and state file checked headless and on software sway, the stick's turn with M3's.
 
 ## 13. A transcript
 

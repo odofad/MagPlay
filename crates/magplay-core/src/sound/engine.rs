@@ -178,6 +178,8 @@ struct OpenClip {
     decoders: Vec<Option<AudioDecoder>>,
     mixer: Mixer,
     playing: bool,
+    /// Whether the next push into the ring is the first since `Play`: the playhead's start.
+    first_push: bool,
 }
 
 struct SoundThread {
@@ -212,7 +214,7 @@ impl SoundThread {
                 let mut mixer = Mixer::new(&counts, 0, self.choice.clone());
                 mixer.meter_on(Arc::clone(&self.meters));
                 let decoders = (0..info.audio.len()).map(|_| None).collect();
-                self.clip = Some(OpenClip { path, info: *info, decoders, mixer, playing: false });
+                self.clip = Some(OpenClip { path, info: *info, decoders, mixer, playing: false, first_push: false });
             }
             Control::Play { seconds } => self.play(seconds),
             Control::Stop => self.stop(),
@@ -253,13 +255,29 @@ impl SoundThread {
             };
         }
         clip.playing = true;
-        let p = &self.playhead;
-        p.playing.store(false, Ordering::Release);
-        p.base.store(position, Ordering::Release);
-        p.played_at_start.store(self.sink.played(), Ordering::Release);
-        p.start.fetch_add(1, Ordering::AcqRel);
-        p.playing.store(true, Ordering::Release);
+        clip.first_push = true;
+        // The ring may still hold the sound of the place before (a seek while playing): the
+        // callback passes over it. The playhead starts counting at the first new samples
+        // (`fill`), so neither the stale sound nor the silence until then is counted as
+        // played; before that, the clock says nothing (M3's finding 2, 24 December 2026).
+        self.producer.discard();
+        self.playhead.playing.store(false, Ordering::Release);
+        self.playhead.base.store(position, Ordering::Release);
         self.sink.set_running(Running::Yes);
+        if clip.decoders.iter().all(Option::is_none) {
+            // Nothing will be pushed: time passes from now, silent.
+            clip.first_push = false;
+            Self::playhead_starts(&self.playhead, self.sink.played());
+        }
+        self.fill();
+    }
+
+    /// The playhead starts at the first new samples in the ring: `played_at_start` is the
+    /// sink's count as they go in, plus what the ring held ahead of them.
+    fn playhead_starts(playhead: &Playhead, played_at_start: u64) {
+        playhead.played_at_start.store(played_at_start, Ordering::Release);
+        playhead.start.fetch_add(1, Ordering::AcqRel);
+        playhead.playing.store(true, Ordering::Release);
     }
 
     fn stop(&mut self) {
@@ -301,7 +319,13 @@ impl SoundThread {
             }
             let frames = ready.min(free_frames).min(CHUNK_FRAMES);
             clip.mixer.mix_into(&mut buffer[..frames * OUT_CHANNELS]);
+            // Where the sink's count stands as the first new samples go in, read before the
+            // push: once they are in, the callback may play them at any moment.
+            let start = (self.sink.played(), (self.producer.held() / OUT_CHANNELS) as u64);
             self.producer.push(&buffer[..frames * OUT_CHANNELS]);
+            if std::mem::take(&mut clip.first_push) {
+                Self::playhead_starts(&self.playhead, start.0.saturating_add(start.1));
+            }
             budget -= frames;
         }
     }

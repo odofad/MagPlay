@@ -1,6 +1,7 @@
 //! Headless: the sound thread on a `NullAudioSink` the test pulls from.
 
 use super::*;
+use crate::clock::SoundClock;
 use crate::fixture::Manifest;
 use crate::media;
 use crate::sound::NullAudioSink;
@@ -107,4 +108,52 @@ fn a_clip_with_no_audio_plays_silence_and_ends_without_complaint() {
     }
     assert!(engine.playhead().is_some(), "time passes even with no sound");
     assert_eq!(sink.available(), 0, "nothing to play");
+}
+
+/// The stick's finding 2 of 24 December 2026: a `Play` while the ring still holds the
+/// sound of the place before must not play that sound, nor count it as played.
+#[test]
+fn play_while_playing_passes_over_the_rings_stale_sound_and_the_clock_starts_at_the_new_place() {
+    let (engine, sink) = engine_with("sync.mp4");
+    engine.send(Control::Play { seconds: 0.0 });
+    // Play a little, then leave the ring full of the sound of the first second.
+    pull(&sink, 1000);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while sink.available() < RATE as usize / 10 && Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    let clock = engine.clock();
+    let before = clock.playhead().expect("playing");
+    // A seek while playing: to 20 ms before the beep at 2 s.
+    engine.send(Control::Play { seconds: 1.98 });
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while clock.playhead().is_some_and(|p| p.start == before.start) && Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    while clock.playhead().is_none() && Instant::now() < deadline {
+        std::thread::yield_now();
+    }
+    let started = clock.playhead().expect("playing again");
+    assert_ne!(started.start, before.start, "a new start of play");
+    assert!(
+        started.at <= Duration::from_millis(1990),
+        "the clock starts at the new place, not after the stale sound: {started:?}"
+    );
+    // What is pulled next is the new place: 20 ms of quiet, then the beep, never the old sound.
+    let out = pull(&sink, RATE as usize / 10);
+    let left: Vec<f32> = out.iter().step_by(2).copied().collect();
+    let quiet = &left[..RATE as usize * 15 / 1000];
+    let beep = &left[RATE as usize * 25 / 1000..RATE as usize * 60 / 1000];
+    assert!(
+        power_at(beep, 3000.0) > 20.0 * power_at(quiet, 3000.0),
+        "the beep at 2 s comes 20 ms in: before {} vs at {}",
+        power_at(quiet, 3000.0),
+        power_at(beep, 3000.0)
+    );
+    let after = clock.playhead().expect("playing");
+    let pulled = Duration::from_secs_f64(0.1);
+    assert!(
+        after.at >= Duration::from_millis(1980) + pulled && after.at <= Duration::from_millis(1990) + pulled,
+        "{after:?}"
+    );
 }

@@ -113,3 +113,86 @@ fn every_flash_frame_is_due_within_one_frame_of_its_beep_over_a_minute() {
     assert!(worst <= 0.8, "the worst flash is {worst:.2} frames from its beep");
     assert!(worst > 0.0, "a worst of exactly 0 means nothing was measured");
 }
+
+/// The stick's finding 2 of 24 December 2026: after a seek while playing, the beeps were
+/// 4 to 5 frames behind the flashes until the next pause. Here: two seconds from the start,
+/// a seek to frame 300 while playing, then three seconds on; at every beep the frame due is
+/// within a frame of a flash frame, after the seek as before it.
+#[test]
+fn after_a_seek_while_playing_the_beeps_stay_within_a_frame_of_the_flashes() {
+    let manifest = Manifest::load();
+    let clip = manifest.clip("sync.mp4");
+    let path = manifest.path_of(clip);
+    let info = media::probe(&path).expect("probe");
+    // §14 allowed: a manifest key, not the protocol's word.
+    let flashes: Vec<u64> =
+        clip.value("flash").expect("flash frames").split_whitespace().map(|f| f.parse().expect("a frame")).collect();
+    let (producer, consumer) = SoundEngine::ring_for(RATE);
+    let sink = NullAudioSink::new(consumer, RATE);
+    let engine = SoundEngine::spawn(Box::new(sink.clone()), producer).expect("the sound thread");
+    let mut player = Player::new(Box::new(ManualClock::new()));
+    player.set_sound_clock(Box::new(engine.clock()));
+    let open =
+        Open { path: path.to_string_lossy().into_owned(), title: None, start_tc: None, frame: None, play: Some(true) };
+    player.apply(&Command::Open(open)).expect("opens");
+    engine.send(Control::Open { path: path.clone(), info: Box::new(info.clone()), choice: SoundChoice::default() });
+    engine.send(Control::Play { seconds: 0.0 });
+
+    let seek_at = 2 * RATE as usize;
+    let stop_at = 5 * RATE as usize;
+    let mut played = Vec::new();
+    let mut due_at = Vec::new();
+    let mut step = vec![0.0f32; STEP_FRAMES * OUT_CHANNELS];
+    let mut sought = false;
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while played.len() / OUT_CHANNELS < stop_at {
+        assert!(Instant::now() < deadline, "the sound thread stopped filling the ring");
+        if played.len() / OUT_CHANNELS >= seek_at && !sought {
+            // A seek while playing, as the loop does it: the player first, then sound from
+            // the frame due, with the ring still full of the sound of the place before (a
+            // device keeps it full; here the thread is given the time to fill it).
+            while sink.available() < RATE as usize / 8 * OUT_CHANNELS && Instant::now() < deadline {
+                std::thread::yield_now();
+            }
+            let seek = magplay_core::command::Seek {
+                frame: Some(magplay_core::time::FrameNumber(300)),
+                seconds: None,
+                tc: None,
+            };
+            player.apply(&Command::Seek(seek)).expect("seeks");
+            let frame = player.frame().expect("open");
+            engine.send(Control::Play { seconds: info.video.timeline.seconds_of(frame) });
+            sought = true;
+        }
+        if sink.available() < step.len() {
+            std::thread::yield_now();
+            continue;
+        }
+        sink.pull(&mut step);
+        played.extend_from_slice(&step);
+        player.tick();
+        due_at.push((player.frame().expect("open").0, played.len() / OUT_CHANNELS));
+    }
+    assert_eq!(player.state(), PlayState::Playing);
+    let left: Vec<f32> = played.iter().step_by(OUT_CHANNELS).copied().collect();
+    let beeps = beep_onsets(&left);
+    assert!(beeps.len() >= 4, "beeps before and after the seek: {beeps:?}");
+    let frame_samples =
+        f64::from(RATE) * f64::from(info.video.timeline.rate().den()) / f64::from(info.video.timeline.rate().num());
+    let mut after_seek = 0;
+    for &beep in &beeps {
+        // The frame due when the beep started, and the flash frame nearest it.
+        let (due, at) = *due_at.iter().find(|&&(_, at)| at >= beep).expect("the beep is inside what was played");
+        let flash = flashes.iter().min_by_key(|&&f| f.abs_diff(due)).expect("a flash");
+        let late = (at - beep) as f64 / frame_samples;
+        let off = due as f64 - *flash as f64 - late;
+        assert!(
+            off.abs() <= 1.0,
+            "at the beep at sample {beep} the frame due is {due}, {off:.2} frames from the flash frame {flash}"
+        );
+        if beep >= seek_at {
+            after_seek += 1;
+        }
+    }
+    assert!(after_seek >= 2, "beeps after the seek were checked: {beeps:?}");
+}

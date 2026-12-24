@@ -14,6 +14,9 @@ struct Shared {
     written: AtomicU64,
     /// Samples read so far, ever.
     read: AtomicU64,
+    /// Samples written before this count are stale: the reader skips to it (a `Play` while
+    /// the ring still holds the sound of the place before, M3's finding 2).
+    discard_before: AtomicU64,
 }
 
 impl Shared {
@@ -41,17 +44,23 @@ pub struct Consumer {
 pub fn ring(capacity: usize) -> (Producer, Consumer) {
     assert!(capacity > 0, "a ring holds at least one sample");
     let slots = (0..capacity).map(|_| AtomicU32::new(0)).collect();
-    let shared = Arc::new(Shared { slots, written: AtomicU64::new(0), read: AtomicU64::new(0) });
+    let shared = Arc::new(Shared {
+        slots,
+        written: AtomicU64::new(0),
+        read: AtomicU64::new(0),
+        discard_before: AtomicU64::new(0),
+    });
     (Producer { shared: Arc::clone(&shared) }, Consumer { shared })
 }
 
 impl Producer {
-    /// How many samples can be written now.
+    /// How many samples can be written now: the ring less what it holds, stale samples not
+    /// counted (they may be written over; a reader in the middle of popping stale samples as
+    /// they are written over plays a few wrong ones, once, in sound that was stale anyway).
     #[must_use]
     pub fn free(&self) -> usize {
         let s = &self.shared;
-        let held = s.written.load(Ordering::Acquire) - s.read.load(Ordering::Acquire);
-        usize::try_from(s.capacity() - held).unwrap_or(usize::MAX)
+        usize::try_from(s.capacity() - self.held() as u64).unwrap_or(usize::MAX)
     }
 
     /// Writes as many of `samples` as fit; how many were written.
@@ -74,6 +83,21 @@ impl Producer {
         self.shared.slots.len()
     }
 
+    /// Marks everything written so far as stale: the reader passes over it, and only what is
+    /// written after this is heard. The ring is then empty to both ends.
+    pub fn discard(&mut self) {
+        let s = &self.shared;
+        s.discard_before.store(s.written.load(Ordering::Acquire), Ordering::Release);
+    }
+
+    /// How many samples are written and not yet read, stale ones left out.
+    #[must_use]
+    pub fn held(&self) -> usize {
+        let s = &self.shared;
+        let read = s.read.load(Ordering::Acquire).max(s.discard_before.load(Ordering::Acquire));
+        usize::try_from(s.written.load(Ordering::Acquire).saturating_sub(read)).unwrap_or(usize::MAX)
+    }
+
     /// Samples written so far, ever.
     #[must_use]
     pub fn written(&self) -> u64 {
@@ -93,6 +117,11 @@ impl Consumer {
     /// The rest of `out` is not touched: the caller fills it with silence if it must.
     pub fn pop(&mut self, out: &mut [f32]) -> usize {
         let s = &self.shared;
+        // Stale samples are passed over, never heard and never counted as read for the clock.
+        let stale_before = s.discard_before.load(Ordering::Acquire);
+        if s.read.load(Ordering::Relaxed) < stale_before {
+            s.read.store(stale_before, Ordering::Release);
+        }
         let count = out.len().min(self.available());
         let start = s.read.load(Ordering::Relaxed);
         let capacity = s.capacity();
@@ -128,6 +157,25 @@ mod tests {
         assert_eq!(c.pop(&mut out), 5);
         let bits: Vec<u32> = out.iter().map(|v| v.to_bits()).collect();
         assert_eq!(bits, [3.0, 4.0, 5.0, 6.0, 7.0, 0.0, 0.0, 0.0].map(f32::to_bits), "the rest is not touched");
+    }
+
+    #[test]
+    fn discard_passes_over_what_was_written_before_it_and_counts_it_as_read() {
+        let (mut p, mut c) = ring(8);
+        assert_eq!(p.push(&[1.0, 2.0, 3.0, 4.0]), 4);
+        let mut out = [0.0; 1];
+        assert_eq!(c.pop(&mut out), 1);
+        p.discard();
+        assert_eq!(p.held(), 0, "stale samples are not held");
+        assert_eq!(p.free(), 8, "and their room is free");
+        assert_eq!(c.available(), 3, "until the reader comes by, it still sees them");
+        assert_eq!(p.push(&[5.0, 6.0]), 2);
+        assert_eq!(p.held(), 2);
+        let mut out = [0.0; 8];
+        assert_eq!(c.pop(&mut out), 2, "only what came after the discard");
+        assert_eq!([out[0].to_bits(), out[1].to_bits()], [5.0f32.to_bits(), 6.0f32.to_bits()]);
+        assert_eq!(c.read(), 6, "the stale samples count as read, so the clock does not wait for them");
+        assert_eq!(p.free(), 8);
     }
 
     #[test]

@@ -1,0 +1,114 @@
+# Run 'keys': the owner's key presses, 24 December 2026. Lines to MagPlay with the time sent, then its output and log with arrival times (UTC, ms); position events left out (914).
+
+## To MagPlay
+09:37:40.552  >> {"cmd":"open","path":"~/magplay/fixtures/out/sync.mp4","title":"Kgalagadi – Ñandú Été","id":1}
+09:40:38.183  >> {"cmd":"play","id":2}
+09:40:39.804  >> {"cmd":"pause","id":3}
+09:43:57.617  >> {"cmd":"overlay","on":true,"id":20}
+09:43:57.618  >> {"cmd":"play","id":21}
+09:44:33.270  >> {"cmd":"loop","on":true}
+09:44:33.270  >> {"cmd":"play"}
+09:45:27.263  >> {"cmd":"loop","on":false}
+09:45:27.264  >> {"cmd":"pause"}
+09:45:27.266  >> {"cmd":"quit","id":999}
+
+## From MagPlay (stdout)
+09:37:38.627 {"event":"hello","protocol":"magplay/1","version":"0.0.0","backend":"vulkan","software":false}
+09:37:40.560 {"event":"opened","path":"~/magplay/fixtures/out/sync.mp4","frames":1830,"fps":"30000/1001","duration_s":61.061,"width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:37:40.560 {"event":"state","state":"paused"}
+09:37:40.560 {"event":"ok","id":1}
+09:39:17.301 {"event":"state","state":"playing"}
+09:39:27.469 {"event":"state","state":"paused"}
+09:39:46.381 {"event":"state","state":"playing"}
+09:39:48.629 {"event":"state","state":"paused"}
+09:40:00.933 {"event":"state","state":"playing"}
+09:40:01.749 {"event":"state","state":"paused"}
+09:40:02.453 {"event":"state","state":"playing"}
+09:40:03.277 {"event":"state","state":"paused"}
+09:40:38.183 {"event":"state","state":"playing"}
+09:40:38.184 {"event":"ok","id":2}
+09:40:39.804 {"event":"state","state":"paused"}
+09:40:39.804 {"event":"ok","id":3}
+09:41:17.789 {"event":"state","state":"playing"}
+09:41:26.781 {"event":"state","state":"paused"}
+09:41:27.357 {"event":"state","state":"playing"}
+09:41:33.893 {"event":"state","state":"paused"}
+09:43:24.637 {"event":"state","state":"playing"}
+09:43:30.310 {"event":"state","state":"ended"}
+09:43:31.818 {"event":"state","state":"playing"}
+09:43:41.933 {"event":"state","state":"paused"}
+09:43:57.618 {"event":"ok","id":20}
+09:43:57.618 {"event":"state","state":"playing"}
+09:43:57.618 {"event":"ok","id":21}
+09:44:08.878 {"event":"state","state":"paused"}
+09:44:33.271 {"event":"state","state":"playing"}
+09:45:27.266 {"event":"state","state":"paused"}
+09:45:27.267 {"event":"ok","id":999}
+09:45:27.827 exit 0
+
+## Log (stderr, --debug), without 'frame N on screen' (1003)
+09:37:38.519 2026-12-24T09:37:38Z  INFO   main      magplay 0.0.0 started
+09:37:38.591 2026-12-24T09:37:38Z  DEBUG  adapter   adapter Intel(R) UHD Graphics 630 (CFL GT2) (Vulkan, IntegratedGpu, Intel open-source Mesa driver Mesa 26.2.4-1ubuntu1~26.04.1): can draw to the window
+09:37:38.592 2026-12-24T09:37:38Z  DEBUG  adapter   adapter llvmpipe (LLVM 22.1.2, 256 bits) (Vulkan, Cpu, llvmpipe Mesa 26.2.4-1ubuntu1~26.04.1 (LLVM 22.1.2)): can draw to the window
+09:37:38.592 2026-12-24T09:37:38Z  DEBUG  adapter   adapter Mesa Intel(R) UHD Graphics 630 (CFL GT2) (Gl, IntegratedGpu,  4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1): can draw to the window
+09:37:38.603 2026-12-24T09:37:38Z  DEBUG  window    surface Bgra8Unorm, Fifo, 640x360
+09:37:38.604 2026-12-24T09:37:38Z  INFO   window    drawing with Intel(R) UHD Graphics 630 (CFL GT2) (Vulkan, IntegratedGpu, Intel open-source Mesa driver Mesa 26.2.4-1ubuntu1~26.04.1) on Vulkan
+09:37:38.627 2026-12-24T09:37:38Z  INFO   sound     sound through Default Audio Device at 48000 Hz
+09:37:40.558 2026-12-24T09:37:40Z  INFO   player    opened ~/magplay/fixtures/out/sync.mp4 (1830 frames at 30000/1001)
+09:37:40.564 2026-12-24T09:37:40Z  DEBUG  picture   textures for 568x320 Yuv420
+09:38:07.989 2026-12-24T09:38:07Z  DEBUG  window    key Named(ArrowRight) with ModifiersState(0x0): Step { frames: 1 }
+09:38:08.509 2026-12-24T09:38:08Z  DEBUG  window    key Named(ArrowRight) with ModifiersState(0x0): Step { frames: 1 }
+09:38:08.909 2026-12-24T09:38:08Z  DEBUG  window    key Named(ArrowRight) with ModifiersState(0x0): Step { frames: 1 }
+09:38:15.205 2026-12-24T09:38:15Z  DEBUG  window    key Named(ArrowLeft) with ModifiersState(0x0): Step { frames: -1 }
+09:38:21.365 2026-12-24T09:38:21Z  DEBUG  window    key Named(ArrowRight) with ModifiersState(SHIFT): Step { frames: 30 }
+09:38:48.493 2026-12-24T09:38:48Z  DEBUG  window    key Named(ArrowLeft) with ModifiersState(SHIFT): Step { frames: -30 }
+09:38:50.517 2026-12-24T09:38:50Z  DEBUG  window    key Named(ArrowRight) with ModifiersState(SHIFT): Step { frames: 30 }
+09:38:50.845 2026-12-24T09:38:50Z  DEBUG  window    key Named(ArrowLeft) with ModifiersState(SHIFT): Step { frames: -30 }
+09:39:00.965 2026-12-24T09:39:00Z  DEBUG  window    key Character("k") with ModifiersState(0x0): Rate { value: Pause }
+09:39:01.213 2026-12-24T09:39:01Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Step { frames: 1 }
+09:39:01.685 2026-12-24T09:39:01Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Step { frames: 1 }
+09:39:08.853 2026-12-24T09:39:08Z  DEBUG  window    key Character("k") with ModifiersState(0x0): Rate { value: Pause }
+09:39:09.589 2026-12-24T09:39:09Z  DEBUG  window    key Character("j") with ModifiersState(0x0): Step { frames: -1 }
+09:39:17.301 2026-12-24T09:39:17Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward1 }
+09:39:20.901 2026-12-24T09:39:20Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward2 }
+09:39:23.853 2026-12-24T09:39:23Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward4 }
+09:39:24.829 2026-12-24T09:39:24Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward8 }
+09:39:25.711 2026-12-24T09:39:25Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward8 }
+09:39:26.549 2026-12-24T09:39:26Z  DEBUG  window    key Character("l") with ModifiersState(0x0): Rate { value: Forward8 }
+09:39:27.469 2026-12-24T09:39:27Z  DEBUG  window    key Character("k") with ModifiersState(0x0): Rate { value: Pause }
+09:39:46.381 2026-12-24T09:39:46Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:39:48.629 2026-12-24T09:39:48Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:40:00.933 2026-12-24T09:40:00Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:40:01.749 2026-12-24T09:40:01Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:40:02.453 2026-12-24T09:40:02Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:40:03.277 2026-12-24T09:40:03Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:41:17.789 2026-12-24T09:41:17Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:41:24.557 2026-12-24T09:41:24Z  DEBUG  window    key Character("M") with ModifiersState(SHIFT): Audio(Audio { channels: None, map: None, volume: None, mute: Some(true) })
+09:41:26.109 2026-12-24T09:41:26Z  DEBUG  window    key Character("M") with ModifiersState(SHIFT): Audio(Audio { channels: None, map: None, volume: None, mute: Some(false) })
+09:41:26.781 2026-12-24T09:41:26Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:41:27.357 2026-12-24T09:41:27Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:41:33.893 2026-12-24T09:41:33Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:43:24.636 2026-12-24T09:43:24Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:43:26.189 2026-12-24T09:43:26Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:26.821 2026-12-24T09:43:26Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:27.277 2026-12-24T09:43:27Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:27.725 2026-12-24T09:43:27Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:28.248 2026-12-24T09:43:28Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:29.613 2026-12-24T09:43:29Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:31.397 2026-12-24T09:43:31Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:31.813 2026-12-24T09:43:31Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:43:32.381 2026-12-24T09:43:32Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:33.069 2026-12-24T09:43:33Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:33.453 2026-12-24T09:43:33Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:34.277 2026-12-24T09:43:34Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:34.596 2026-12-24T09:43:34Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:43:35.548 2026-12-24T09:43:35Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:43:41.932 2026-12-24T09:43:41Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:44:03.036 2026-12-24T09:44:03Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:44:03.876 2026-12-24T09:44:03Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:44:04.589 2026-12-24T09:44:04Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: false, title: None }
+09:44:05.108 2026-12-24T09:44:05Z  DEBUG  window    key Character("O") with ModifiersState(SHIFT): Overlay { on: true, title: None }
+09:44:08.878 2026-12-24T09:44:08Z  DEBUG  window    key Named(Space) with ModifiersState(0x0): Toggle
+09:45:12.826 2026-12-24T09:45:12Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:45:12.826 2026-12-24T09:45:12Z  DEBUG  sound     the clip's sound has ended
+09:45:27.272 2026-12-24T09:45:27Z  INFO   main      magplay ended: the host sent quit

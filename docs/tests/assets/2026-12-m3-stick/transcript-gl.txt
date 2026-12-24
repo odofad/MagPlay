@@ -1,0 +1,1270 @@
+# Run 'gl': lines to MagPlay with the time sent, then its standard output and its log, each line with the time it arrived (UTC, ms). Position events and 'jumps/overlap' sound lines are left out of the log part, counted:
+# 1089 position events, 0 jumps/overlap lines
+
+## To MagPlay
+09:17:49.532  >> {"cmd":"open","path":"~/q49.mp4.mp4","frame":1}
+09:17:50.191  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","frame":2}
+09:17:50.867  >> {"cmd":"open","path":"~/q49.mp4.mp4","frame":3}
+09:17:51.531  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","frame":4}
+09:17:52.207  >> {"cmd":"open","path":"~/q49.mp4.mp4","frame":5}
+09:17:52.871  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","frame":6}
+09:17:53.581  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g250.mp4"}
+09:17:54.197  >> {"cmd":"seek","frame":249}
+09:17:54.668  >> {"cmd":"seek","frame":120}
+09:17:55.091  >> {"cmd":"seek","frame":299}
+09:17:55.509  >> {"cmd":"seek","frame":10}
+09:17:55.892  >> {"cmd":"seek","frame":200}
+09:17:56.332  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g250.mp4"}
+09:17:56.955  >> {"cmd":"seek","frame":249}
+09:17:57.433  >> {"cmd":"seek","frame":120}
+09:17:57.885  >> {"cmd":"seek","frame":299}
+09:17:58.296  >> {"cmd":"seek","frame":10}
+09:17:58.668  >> {"cmd":"seek","frame":200}
+09:17:59.102  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g250.mp4"}
+09:17:59.723  >> {"cmd":"seek","frame":249}
+09:18:00.195  >> {"cmd":"seek","frame":120}
+09:18:00.613  >> {"cmd":"seek","frame":299}
+09:18:00.983  >> {"cmd":"seek","frame":10}
+09:18:01.390  >> {"cmd":"seek","frame":200}
+09:18:01.864  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","play":true}
+09:18:04.870  >> {"cmd":"pause"}
+09:18:05.393  >> {"cmd":"step","frames":-1}
+09:18:05.774  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","play":true}
+09:18:08.788  >> {"cmd":"pause"}
+09:18:09.315  >> {"cmd":"step","frames":-1}
+09:18:09.682  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","play":true}
+09:18:12.693  >> {"cmd":"pause"}
+09:18:13.223  >> {"cmd":"step","frames":-1}
+09:18:13.601  >> {"cmd":"loop","on":true}
+09:18:13.602  >> {"cmd":"overlay","on":true}
+09:18:13.602  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","play":true}
+09:18:44.671  >> {"cmd":"open","path":"~/magplay/fixtures/out/5994-g60.mp4","play":true}
+09:19:15.747  >> {"cmd":"overlay","on":false}
+09:19:15.750  >> {"cmd":"open","path":"~/magplay/fixtures/out/25-g25.mp4","play":true}
+09:19:46.818  >> {"cmd":"pause"}
+09:19:46.818  >> {"cmd":"loop","on":false}
+09:19:46.819  >> {"cmd":"overlay","on":true}
+09:19:56.304  >> {"cmd":"loop","on":true}
+09:19:56.305  >> {"cmd":"overlay","on":false}
+09:19:56.305  >> {"cmd":"open","path":"~/magplay/fixtures/out/5994-g60.mp4","play":true}
+09:20:17.377  >> {"cmd":"pause"}
+09:20:17.379  >> {"cmd":"overlay","on":true}
+09:20:38.430  >> {"cmd":"overlay","on":false}
+09:20:59.483  >> {"cmd":"overlay","on":true}
+09:20:59.486  >> {"cmd":"loop","on":false}
+09:21:12.870  >> {"cmd":"open","path":"~/magplay/fixtures/out/2997-g30.mp4","title":"Kgalagadi – Ñandú Été","frame":60,"id":5}
+09:21:13.839  >> {"cmd":"quit","id":999}
+
+## From MagPlay (stdout)
+09:17:42.897 {"event":"hello","protocol":"magplay/1","version":"0.0.0","backend":"gl","software":false}
+09:17:49.549 {"event":"opened","path":"~/q49.mp4.mp4","frames":10159,"fps":"25/1","duration_s":406.36,"width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:49.549 {"event":"state","state":"paused"}
+09:17:50.197 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:50.197 {"event":"state","state":"paused"}
+09:17:50.886 {"event":"opened","path":"~/q49.mp4.mp4","frames":10159,"fps":"25/1","duration_s":406.36,"width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:50.886 {"event":"state","state":"paused"}
+09:17:51.536 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:51.537 {"event":"state","state":"paused"}
+09:17:52.220 {"event":"opened","path":"~/q49.mp4.mp4","frames":10159,"fps":"25/1","duration_s":406.36,"width":568,"height":320,"timecode":null,"audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:52.220 {"event":"state","state":"paused"}
+09:17:52.875 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:52.875 {"event":"state","state":"paused"}
+09:17:53.586 {"event":"opened","path":"~/magplay/fixtures/out/25-g250.mp4","frames":300,"fps":"25/1","duration_s":12.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:53.586 {"event":"state","state":"paused"}
+09:17:56.345 {"event":"opened","path":"~/magplay/fixtures/out/25-g250.mp4","frames":300,"fps":"25/1","duration_s":12.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:56.345 {"event":"state","state":"paused"}
+09:17:59.111 {"event":"opened","path":"~/magplay/fixtures/out/25-g250.mp4","frames":300,"fps":"25/1","duration_s":12.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:17:59.112 {"event":"state","state":"paused"}
+09:18:01.868 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:18:01.868 {"event":"state","state":"playing"}
+09:18:04.872 {"event":"state","state":"paused"}
+09:18:05.788 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:18:05.788 {"event":"state","state":"playing"}
+09:18:08.790 {"event":"state","state":"paused"}
+09:18:09.692 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:18:09.692 {"event":"state","state":"playing"}
+09:18:12.695 {"event":"state","state":"paused"}
+09:18:13.608 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:18:13.608 {"event":"state","state":"playing"}
+09:18:44.685 {"event":"opened","path":"~/magplay/fixtures/out/5994-g60.mp4","frames":360,"fps":"60000/1001","duration_s":6.006,"width":568,"height":320,"timecode":"00:08:58;00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:18:44.685 {"event":"state","state":"playing"}
+09:19:15.775 {"event":"opened","path":"~/magplay/fixtures/out/25-g25.mp4","frames":150,"fps":"25/1","duration_s":6.0,"width":568,"height":320,"timecode":"10:00:00:00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:19:15.775 {"event":"state","state":"playing"}
+09:19:46.818 {"event":"state","state":"paused"}
+09:19:56.311 {"event":"opened","path":"~/magplay/fixtures/out/5994-g60.mp4","frames":360,"fps":"60000/1001","duration_s":6.006,"width":568,"height":320,"timecode":"00:08:58;00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:19:56.311 {"event":"state","state":"playing"}
+09:20:17.379 {"event":"state","state":"paused"}
+09:21:12.878 {"event":"opened","path":"~/magplay/fixtures/out/2997-g30.mp4","frames":180,"fps":"30000/1001","duration_s":6.006,"width":568,"height":320,"timecode":"00:08:58;00","audio":[{"stream":0,"channel":0,"layout_name":"stereo"},{"stream":0,"channel":1,"layout_name":"stereo"}],"channels_total":2}
+09:21:12.878 {"event":"state","state":"paused"}
+09:21:12.878 {"event":"ok","id":5}
+09:21:13.839 {"event":"ok","id":999}
+09:21:14.378 exit 0
+
+## Log (stderr, --debug)
+09:17:42.810 2026-12-24T09:17:42Z  INFO   main      magplay 0.0.0 started
+09:17:42.858 2026-12-24T09:17:42Z  DEBUG  adapter   adapter Mesa Intel(R) UHD Graphics 630 (CFL GT2) (Gl, IntegratedGpu,  4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1): can draw to the window
+09:17:42.866 2026-12-24T09:17:42Z  DEBUG  window    surface Rgba8Unorm, Fifo, 640x360
+09:17:42.869 2026-12-24T09:17:42Z  INFO   window    drawing with Mesa Intel(R) UHD Graphics 630 (CFL GT2) (Gl, IntegratedGpu,  4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1) on Gl
+09:17:42.897 2026-12-24T09:17:42Z  INFO   sound     sound through Default Audio Device at 48000 Hz
+09:17:49.542 2026-12-24T09:17:49Z  INFO   player    opened ~/q49.mp4.mp4 (10159 frames at 25/1)
+09:17:49.558 2026-12-24T09:17:49Z  DEBUG  picture   textures for 568x320 Yuv420
+09:17:49.560 2026-12-24T09:17:49Z  DEBUG  window    frame 1 on screen
+09:17:50.194 2026-12-24T09:17:50Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:17:50.208 2026-12-24T09:17:50Z  DEBUG  window    frame 2 on screen
+09:17:50.880 2026-12-24T09:17:50Z  INFO   player    opened ~/q49.mp4.mp4 (10159 frames at 25/1)
+09:17:50.895 2026-12-24T09:17:50Z  DEBUG  window    frame 3 on screen
+09:17:51.534 2026-12-24T09:17:51Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:17:51.558 2026-12-24T09:17:51Z  DEBUG  window    frame 4 on screen
+09:17:52.214 2026-12-24T09:17:52Z  INFO   player    opened ~/q49.mp4.mp4 (10159 frames at 25/1)
+09:17:52.229 2026-12-24T09:17:52Z  DEBUG  window    frame 5 on screen
+09:17:52.873 2026-12-24T09:17:52Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:17:52.891 2026-12-24T09:17:52Z  DEBUG  window    frame 6 on screen
+09:17:53.584 2026-12-24T09:17:53Z  INFO   player    opened ~/magplay/fixtures/out/25-g250.mp4 (300 frames at 25/1)
+09:17:53.591 2026-12-24T09:17:53Z  DEBUG  window    frame 0 on screen
+09:17:54.322 2026-12-24T09:17:54Z  DEBUG  window    frame 249 on screen
+09:17:54.732 2026-12-24T09:17:54Z  DEBUG  window    frame 120 on screen
+09:17:55.161 2026-12-24T09:17:55Z  DEBUG  window    frame 299 on screen
+09:17:55.524 2026-12-24T09:17:55Z  DEBUG  window    frame 10 on screen
+09:17:56.002 2026-12-24T09:17:56Z  DEBUG  window    frame 200 on screen
+09:17:56.340 2026-12-24T09:17:56Z  INFO   player    opened ~/magplay/fixtures/out/25-g250.mp4 (300 frames at 25/1)
+09:17:56.362 2026-12-24T09:17:56Z  DEBUG  window    frame 0 on screen
+09:17:57.081 2026-12-24T09:17:57Z  DEBUG  window    frame 249 on screen
+09:17:57.535 2026-12-24T09:17:57Z  DEBUG  window    frame 120 on screen
+09:17:57.954 2026-12-24T09:17:57Z  DEBUG  window    frame 299 on screen
+09:17:58.312 2026-12-24T09:17:58Z  DEBUG  window    frame 10 on screen
+09:17:58.769 2026-12-24T09:17:58Z  DEBUG  window    frame 200 on screen
+09:17:59.110 2026-12-24T09:17:59Z  INFO   player    opened ~/magplay/fixtures/out/25-g250.mp4 (300 frames at 25/1)
+09:17:59.125 2026-12-24T09:17:59Z  DEBUG  window    frame 0 on screen
+09:17:59.852 2026-12-24T09:17:59Z  DEBUG  window    frame 249 on screen
+09:18:00.263 2026-12-24T09:18:00Z  DEBUG  window    frame 120 on screen
+09:18:00.644 2026-12-24T09:18:00Z  DEBUG  window    frame 299 on screen
+09:18:01.020 2026-12-24T09:18:01Z  DEBUG  window    frame 10 on screen
+09:18:01.508 2026-12-24T09:18:01Z  DEBUG  window    frame 200 on screen
+09:18:01.867 2026-12-24T09:18:01Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:18:01.875 2026-12-24T09:18:01Z  DEBUG  window    frame 0 on screen
+09:18:01.976 2026-12-24T09:18:01Z  DEBUG  window    frame 2 on screen
+09:18:02.078 2026-12-24T09:18:02Z  DEBUG  window    frame 5 on screen
+09:18:02.195 2026-12-24T09:18:02Z  DEBUG  window    frame 8 on screen
+09:18:02.309 2026-12-24T09:18:02Z  DEBUG  window    frame 10 on screen
+09:18:02.409 2026-12-24T09:18:02Z  DEBUG  window    frame 13 on screen
+09:18:02.510 2026-12-24T09:18:02Z  DEBUG  window    frame 16 on screen
+09:18:02.612 2026-12-24T09:18:02Z  DEBUG  window    frame 18 on screen
+09:18:02.712 2026-12-24T09:18:02Z  DEBUG  window    frame 21 on screen
+09:18:02.826 2026-12-24T09:18:02Z  DEBUG  window    frame 23 on screen
+09:18:02.928 2026-12-24T09:18:02Z  DEBUG  window    frame 26 on screen
+09:18:03.045 2026-12-24T09:18:03Z  DEBUG  window    frame 29 on screen
+09:18:03.162 2026-12-24T09:18:03Z  DEBUG  window    frame 32 on screen
+09:18:03.279 2026-12-24T09:18:03Z  DEBUG  window    frame 35 on screen
+09:18:03.395 2026-12-24T09:18:03Z  DEBUG  window    frame 38 on screen
+09:18:03.509 2026-12-24T09:18:03Z  DEBUG  window    frame 40 on screen
+09:18:03.612 2026-12-24T09:18:03Z  DEBUG  window    frame 43 on screen
+09:18:03.729 2026-12-24T09:18:03Z  DEBUG  window    frame 46 on screen
+09:18:03.845 2026-12-24T09:18:03Z  DEBUG  window    frame 49 on screen
+09:18:03.962 2026-12-24T09:18:03Z  DEBUG  window    frame 52 on screen
+09:18:04.079 2026-12-24T09:18:04Z  DEBUG  window    frame 55 on screen
+09:18:04.192 2026-12-24T09:18:04Z  DEBUG  window    frame 57 on screen
+09:18:04.293 2026-12-24T09:18:04Z  DEBUG  window    frame 60 on screen
+09:18:04.412 2026-12-24T09:18:04Z  DEBUG  window    frame 63 on screen
+09:18:04.529 2026-12-24T09:18:04Z  DEBUG  window    frame 66 on screen
+09:18:04.645 2026-12-24T09:18:04Z  DEBUG  window    frame 69 on screen
+09:18:04.762 2026-12-24T09:18:04Z  DEBUG  window    frame 72 on screen
+09:18:04.878 2026-12-24T09:18:04Z  DEBUG  window    frame 75 on screen
+09:18:05.409 2026-12-24T09:18:05Z  DEBUG  window    frame 74 on screen
+09:18:05.782 2026-12-24T09:18:05Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:18:05.798 2026-12-24T09:18:05Z  DEBUG  window    frame 0 on screen
+09:18:05.909 2026-12-24T09:18:05Z  DEBUG  window    frame 2 on screen
+09:18:06.009 2026-12-24T09:18:06Z  DEBUG  window    frame 5 on screen
+09:18:06.111 2026-12-24T09:18:06Z  DEBUG  window    frame 8 on screen
+09:18:06.226 2026-12-24T09:18:06Z  DEBUG  window    frame 10 on screen
+09:18:06.326 2026-12-24T09:18:06Z  DEBUG  window    frame 13 on screen
+09:18:06.429 2026-12-24T09:18:06Z  DEBUG  window    frame 16 on screen
+09:18:06.543 2026-12-24T09:18:06Z  DEBUG  window    frame 18 on screen
+09:18:06.645 2026-12-24T09:18:06Z  DEBUG  window    frame 21 on screen
+09:18:06.762 2026-12-24T09:18:06Z  DEBUG  window    frame 24 on screen
+09:18:06.879 2026-12-24T09:18:06Z  DEBUG  window    frame 27 on screen
+09:18:06.993 2026-12-24T09:18:06Z  DEBUG  window    frame 30 on screen
+09:18:07.093 2026-12-24T09:18:07Z  DEBUG  window    frame 32 on screen
+09:18:07.195 2026-12-24T09:18:07Z  DEBUG  window    frame 35 on screen
+09:18:07.312 2026-12-24T09:18:07Z  DEBUG  window    frame 38 on screen
+09:18:07.428 2026-12-24T09:18:07Z  DEBUG  window    frame 41 on screen
+09:18:07.545 2026-12-24T09:18:07Z  DEBUG  window    frame 44 on screen
+09:18:07.645 2026-12-24T09:18:07Z  DEBUG  window    frame 46 on screen
+09:18:07.761 2026-12-24T09:18:07Z  DEBUG  window    frame 49 on screen
+09:18:07.879 2026-12-24T09:18:07Z  DEBUG  window    frame 52 on screen
+09:18:07.994 2026-12-24T09:18:07Z  DEBUG  window    frame 55 on screen
+09:18:08.112 2026-12-24T09:18:08Z  DEBUG  window    frame 58 on screen
+09:18:08.228 2026-12-24T09:18:08Z  DEBUG  window    frame 61 on screen
+09:18:08.329 2026-12-24T09:18:08Z  DEBUG  window    frame 63 on screen
+09:18:08.445 2026-12-24T09:18:08Z  DEBUG  window    frame 66 on screen
+09:18:08.562 2026-12-24T09:18:08Z  DEBUG  window    frame 69 on screen
+09:18:08.678 2026-12-24T09:18:08Z  DEBUG  window    frame 72 on screen
+09:18:08.795 2026-12-24T09:18:08Z  DEBUG  window    frame 75 on screen
+09:18:09.325 2026-12-24T09:18:09Z  DEBUG  window    frame 74 on screen
+09:18:09.689 2026-12-24T09:18:09Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:18:09.708 2026-12-24T09:18:09Z  DEBUG  window    frame 0 on screen
+09:18:09.809 2026-12-24T09:18:09Z  DEBUG  window    frame 2 on screen
+09:18:09.926 2026-12-24T09:18:09Z  DEBUG  window    frame 5 on screen
+09:18:10.026 2026-12-24T09:18:10Z  DEBUG  window    frame 8 on screen
+09:18:10.145 2026-12-24T09:18:10Z  DEBUG  window    frame 11 on screen
+09:18:10.262 2026-12-24T09:18:10Z  DEBUG  window    frame 14 on screen
+09:18:10.378 2026-12-24T09:18:10Z  DEBUG  window    frame 17 on screen
+09:18:10.495 2026-12-24T09:18:10Z  DEBUG  window    frame 20 on screen
+09:18:10.609 2026-12-24T09:18:10Z  DEBUG  window    frame 22 on screen
+09:18:10.726 2026-12-24T09:18:10Z  DEBUG  window    frame 25 on screen
+09:18:10.843 2026-12-24T09:18:10Z  DEBUG  window    frame 28 on screen
+09:18:10.945 2026-12-24T09:18:10Z  DEBUG  window    frame 31 on screen
+09:18:11.061 2026-12-24T09:18:11Z  DEBUG  window    frame 34 on screen
+09:18:11.178 2026-12-24T09:18:11Z  DEBUG  window    frame 37 on screen
+09:18:11.295 2026-12-24T09:18:11Z  DEBUG  window    frame 40 on screen
+09:18:11.409 2026-12-24T09:18:11Z  DEBUG  window    frame 42 on screen
+09:18:11.525 2026-12-24T09:18:11Z  DEBUG  window    frame 45 on screen
+09:18:11.626 2026-12-24T09:18:11Z  DEBUG  window    frame 48 on screen
+09:18:11.745 2026-12-24T09:18:11Z  DEBUG  window    frame 51 on screen
+09:18:11.862 2026-12-24T09:18:11Z  DEBUG  window    frame 54 on screen
+09:18:11.978 2026-12-24T09:18:11Z  DEBUG  window    frame 57 on screen
+09:18:12.093 2026-12-24T09:18:12Z  DEBUG  window    frame 60 on screen
+09:18:12.209 2026-12-24T09:18:12Z  DEBUG  window    frame 62 on screen
+09:18:12.326 2026-12-24T09:18:12Z  DEBUG  window    frame 65 on screen
+09:18:12.426 2026-12-24T09:18:12Z  DEBUG  window    frame 68 on screen
+09:18:12.545 2026-12-24T09:18:12Z  DEBUG  window    frame 71 on screen
+09:18:12.662 2026-12-24T09:18:12Z  DEBUG  window    frame 74 on screen
+09:18:12.776 2026-12-24T09:18:12Z  DEBUG  window    frame 75 on screen
+09:18:13.225 2026-12-24T09:18:13Z  DEBUG  window    frame 74 on screen
+09:18:13.605 2026-12-24T09:18:13Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:18:13.608 2026-12-24T09:18:13Z  WARN   sound     sound underran 1 times (the ring was short)
+09:18:13.624 2026-12-24T09:18:13Z  DEBUG  window    frame 0 on screen
+09:18:13.726 2026-12-24T09:18:13Z  DEBUG  window    frame 2 on screen
+09:18:13.826 2026-12-24T09:18:13Z  DEBUG  window    frame 5 on screen
+09:18:13.928 2026-12-24T09:18:13Z  DEBUG  window    frame 8 on screen
+09:18:14.043 2026-12-24T09:18:14Z  DEBUG  window    frame 10 on screen
+09:18:14.143 2026-12-24T09:18:14Z  DEBUG  window    frame 13 on screen
+09:18:14.245 2026-12-24T09:18:14Z  DEBUG  window    frame 16 on screen
+09:18:14.359 2026-12-24T09:18:14Z  DEBUG  window    frame 18 on screen
+09:18:14.462 2026-12-24T09:18:14Z  DEBUG  window    frame 21 on screen
+09:18:14.578 2026-12-24T09:18:14Z  DEBUG  window    frame 24 on screen
+09:18:14.693 2026-12-24T09:18:14Z  DEBUG  window    frame 27 on screen
+09:18:14.812 2026-12-24T09:18:14Z  DEBUG  window    frame 30 on screen
+09:18:14.928 2026-12-24T09:18:14Z  DEBUG  window    frame 33 on screen
+09:18:15.045 2026-12-24T09:18:15Z  DEBUG  window    frame 36 on screen
+09:18:15.159 2026-12-24T09:18:15Z  DEBUG  window    frame 38 on screen
+09:18:15.262 2026-12-24T09:18:15Z  DEBUG  window    frame 41 on screen
+09:18:15.379 2026-12-24T09:18:15Z  DEBUG  window    frame 44 on screen
+09:18:15.495 2026-12-24T09:18:15Z  DEBUG  window    frame 47 on screen
+09:18:15.612 2026-12-24T09:18:15Z  DEBUG  window    frame 50 on screen
+09:18:15.728 2026-12-24T09:18:15Z  DEBUG  window    frame 53 on screen
+09:18:15.829 2026-12-24T09:18:15Z  DEBUG  window    frame 55 on screen
+09:18:15.945 2026-12-24T09:18:15Z  DEBUG  window    frame 58 on screen
+09:18:16.062 2026-12-24T09:18:16Z  DEBUG  window    frame 61 on screen
+09:18:16.162 2026-12-24T09:18:16Z  DEBUG  window    frame 64 on screen
+09:18:16.276 2026-12-24T09:18:16Z  DEBUG  window    frame 66 on screen
+09:18:16.378 2026-12-24T09:18:16Z  DEBUG  window    frame 69 on screen
+09:18:16.495 2026-12-24T09:18:16Z  DEBUG  window    frame 72 on screen
+09:18:16.608 2026-12-24T09:18:16Z  DEBUG  window    frame 74 on screen
+09:18:16.710 2026-12-24T09:18:16Z  DEBUG  window    frame 77 on screen
+09:18:16.812 2026-12-24T09:18:16Z  DEBUG  window    frame 80 on screen
+09:18:16.926 2026-12-24T09:18:16Z  DEBUG  window    frame 82 on screen
+09:18:17.043 2026-12-24T09:18:17Z  DEBUG  window    frame 85 on screen
+09:18:17.159 2026-12-24T09:18:17Z  DEBUG  window    frame 88 on screen
+09:18:17.262 2026-12-24T09:18:17Z  DEBUG  window    frame 91 on screen
+09:18:17.378 2026-12-24T09:18:17Z  DEBUG  window    frame 94 on screen
+09:18:17.495 2026-12-24T09:18:17Z  DEBUG  window    frame 97 on screen
+09:18:17.612 2026-12-24T09:18:17Z  DEBUG  window    frame 100 on screen
+09:18:17.726 2026-12-24T09:18:17Z  DEBUG  window    frame 102 on screen
+09:18:17.843 2026-12-24T09:18:17Z  DEBUG  window    frame 105 on screen
+09:18:17.959 2026-12-24T09:18:17Z  DEBUG  window    frame 108 on screen
+09:18:18.062 2026-12-24T09:18:18Z  DEBUG  window    frame 111 on screen
+09:18:18.176 2026-12-24T09:18:18Z  DEBUG  window    frame 114 on screen
+09:18:18.295 2026-12-24T09:18:18Z  DEBUG  window    frame 117 on screen
+09:18:18.412 2026-12-24T09:18:18Z  DEBUG  window    frame 120 on screen
+09:18:18.526 2026-12-24T09:18:18Z  DEBUG  window    frame 122 on screen
+09:18:18.642 2026-12-24T09:18:18Z  DEBUG  window    frame 125 on screen
+09:18:18.743 2026-12-24T09:18:18Z  DEBUG  window    frame 128 on screen
+09:18:18.862 2026-12-24T09:18:18Z  DEBUG  window    frame 131 on screen
+09:18:18.979 2026-12-24T09:18:18Z  DEBUG  window    frame 134 on screen
+09:18:19.095 2026-12-24T09:18:19Z  DEBUG  window    frame 137 on screen
+09:18:19.208 2026-12-24T09:18:19Z  DEBUG  window    frame 140 on screen
+09:18:19.309 2026-12-24T09:18:19Z  DEBUG  window    frame 142 on screen
+09:18:19.412 2026-12-24T09:18:19Z  DEBUG  window    frame 145 on screen
+09:18:19.454 2026-12-24T09:18:19Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:19.454 2026-12-24T09:18:19Z  DEBUG  sound     the clip's sound has ended
+09:18:19.529 2026-12-24T09:18:19Z  DEBUG  window    frame 148 on screen
+09:18:19.643 2026-12-24T09:18:19Z  DEBUG  window    frame 0 on screen
+09:18:19.745 2026-12-24T09:18:19Z  DEBUG  window    frame 3 on screen
+09:18:19.862 2026-12-24T09:18:19Z  DEBUG  window    frame 6 on screen
+09:18:19.978 2026-12-24T09:18:19Z  DEBUG  window    frame 9 on screen
+09:18:20.095 2026-12-24T09:18:20Z  DEBUG  window    frame 12 on screen
+09:18:20.209 2026-12-24T09:18:20Z  DEBUG  window    frame 14 on screen
+09:18:20.309 2026-12-24T09:18:20Z  DEBUG  window    frame 17 on screen
+09:18:20.412 2026-12-24T09:18:20Z  DEBUG  window    frame 20 on screen
+09:18:20.524 2026-12-24T09:18:20Z  DEBUG  window    frame 22 on screen
+09:18:20.626 2026-12-24T09:18:20Z  DEBUG  window    frame 25 on screen
+09:18:20.745 2026-12-24T09:18:20Z  DEBUG  window    frame 28 on screen
+09:18:20.862 2026-12-24T09:18:20Z  DEBUG  window    frame 31 on screen
+09:18:20.979 2026-12-24T09:18:20Z  DEBUG  window    frame 34 on screen
+09:18:21.095 2026-12-24T09:18:21Z  DEBUG  window    frame 37 on screen
+09:18:21.212 2026-12-24T09:18:21Z  DEBUG  window    frame 40 on screen
+09:18:21.326 2026-12-24T09:18:21Z  DEBUG  window    frame 42 on screen
+09:18:21.428 2026-12-24T09:18:21Z  DEBUG  window    frame 45 on screen
+09:18:21.545 2026-12-24T09:18:21Z  DEBUG  window    frame 48 on screen
+09:18:21.662 2026-12-24T09:18:21Z  DEBUG  window    frame 51 on screen
+09:18:21.779 2026-12-24T09:18:21Z  DEBUG  window    frame 54 on screen
+09:18:21.895 2026-12-24T09:18:21Z  DEBUG  window    frame 57 on screen
+09:18:22.012 2026-12-24T09:18:22Z  DEBUG  window    frame 60 on screen
+09:18:22.112 2026-12-24T09:18:22Z  DEBUG  window    frame 62 on screen
+09:18:22.212 2026-12-24T09:18:22Z  DEBUG  window    frame 65 on screen
+09:18:22.312 2026-12-24T09:18:22Z  DEBUG  window    frame 67 on screen
+09:18:22.429 2026-12-24T09:18:22Z  DEBUG  window    frame 70 on screen
+09:18:22.545 2026-12-24T09:18:22Z  DEBUG  window    frame 73 on screen
+09:18:22.662 2026-12-24T09:18:22Z  DEBUG  window    frame 76 on screen
+09:18:22.778 2026-12-24T09:18:22Z  DEBUG  window    frame 79 on screen
+09:18:22.895 2026-12-24T09:18:22Z  DEBUG  window    frame 82 on screen
+09:18:23.012 2026-12-24T09:18:23Z  DEBUG  window    frame 85 on screen
+09:18:23.126 2026-12-24T09:18:23Z  DEBUG  window    frame 87 on screen
+09:18:23.228 2026-12-24T09:18:23Z  DEBUG  window    frame 90 on screen
+09:18:23.345 2026-12-24T09:18:23Z  DEBUG  window    frame 93 on screen
+09:18:23.462 2026-12-24T09:18:23Z  DEBUG  window    frame 96 on screen
+09:18:23.578 2026-12-24T09:18:23Z  DEBUG  window    frame 99 on screen
+09:18:23.695 2026-12-24T09:18:23Z  DEBUG  window    frame 102 on screen
+09:18:23.809 2026-12-24T09:18:23Z  DEBUG  window    frame 104 on screen
+09:18:23.912 2026-12-24T09:18:23Z  DEBUG  window    frame 107 on screen
+09:18:24.029 2026-12-24T09:18:24Z  DEBUG  window    frame 110 on screen
+09:18:24.145 2026-12-24T09:18:24Z  DEBUG  window    frame 113 on screen
+09:18:24.261 2026-12-24T09:18:24Z  DEBUG  window    frame 116 on screen
+09:18:24.379 2026-12-24T09:18:24Z  DEBUG  window    frame 119 on screen
+09:18:24.492 2026-12-24T09:18:24Z  DEBUG  window    frame 121 on screen
+09:18:24.593 2026-12-24T09:18:24Z  DEBUG  window    frame 124 on screen
+09:18:24.712 2026-12-24T09:18:24Z  DEBUG  window    frame 127 on screen
+09:18:24.829 2026-12-24T09:18:24Z  DEBUG  window    frame 130 on screen
+09:18:24.945 2026-12-24T09:18:24Z  DEBUG  window    frame 133 on screen
+09:18:25.062 2026-12-24T09:18:25Z  DEBUG  window    frame 136 on screen
+09:18:25.179 2026-12-24T09:18:25Z  DEBUG  window    frame 139 on screen
+09:18:25.291 2026-12-24T09:18:25Z  DEBUG  window    frame 141 on screen
+09:18:25.393 2026-12-24T09:18:25Z  DEBUG  window    frame 144 on screen
+09:18:25.471 2026-12-24T09:18:25Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:25.471 2026-12-24T09:18:25Z  DEBUG  sound     the clip's sound has ended
+09:18:25.512 2026-12-24T09:18:25Z  DEBUG  window    frame 147 on screen
+09:18:25.628 2026-12-24T09:18:25Z  DEBUG  window    frame 0 on screen
+09:18:25.745 2026-12-24T09:18:25Z  DEBUG  window    frame 3 on screen
+09:18:25.862 2026-12-24T09:18:25Z  DEBUG  window    frame 6 on screen
+09:18:25.978 2026-12-24T09:18:25Z  DEBUG  window    frame 9 on screen
+09:18:26.095 2026-12-24T09:18:26Z  DEBUG  window    frame 12 on screen
+09:18:26.195 2026-12-24T09:18:26Z  DEBUG  window    frame 14 on screen
+09:18:26.309 2026-12-24T09:18:26Z  DEBUG  window    frame 17 on screen
+09:18:26.409 2026-12-24T09:18:26Z  DEBUG  window    frame 19 on screen
+09:18:26.512 2026-12-24T09:18:26Z  DEBUG  window    frame 22 on screen
+09:18:26.628 2026-12-24T09:18:26Z  DEBUG  window    frame 25 on screen
+09:18:26.745 2026-12-24T09:18:26Z  DEBUG  window    frame 28 on screen
+09:18:26.859 2026-12-24T09:18:26Z  DEBUG  window    frame 30 on screen
+09:18:26.979 2026-12-24T09:18:26Z  DEBUG  window    frame 34 on screen
+09:18:27.092 2026-12-24T09:18:27Z  DEBUG  window    frame 36 on screen
+09:18:27.195 2026-12-24T09:18:27Z  DEBUG  window    frame 39 on screen
+09:18:27.308 2026-12-24T09:18:27Z  DEBUG  window    frame 42 on screen
+09:18:27.409 2026-12-24T09:18:27Z  DEBUG  window    frame 44 on screen
+09:18:27.512 2026-12-24T09:18:27Z  DEBUG  window    frame 47 on screen
+09:18:27.628 2026-12-24T09:18:27Z  DEBUG  window    frame 50 on screen
+09:18:27.745 2026-12-24T09:18:27Z  DEBUG  window    frame 53 on screen
+09:18:27.862 2026-12-24T09:18:27Z  DEBUG  window    frame 56 on screen
+09:18:27.976 2026-12-24T09:18:27Z  DEBUG  window    frame 58 on screen
+09:18:28.076 2026-12-24T09:18:28Z  DEBUG  window    frame 61 on screen
+09:18:28.178 2026-12-24T09:18:28Z  DEBUG  window    frame 64 on screen
+09:18:28.292 2026-12-24T09:18:28Z  DEBUG  window    frame 66 on screen
+09:18:28.393 2026-12-24T09:18:28Z  DEBUG  window    frame 69 on screen
+09:18:28.495 2026-12-24T09:18:28Z  DEBUG  window    frame 72 on screen
+09:18:28.595 2026-12-24T09:18:28Z  DEBUG  window    frame 74 on screen
+09:18:28.712 2026-12-24T09:18:28Z  DEBUG  window    frame 77 on screen
+09:18:28.828 2026-12-24T09:18:28Z  DEBUG  window    frame 80 on screen
+09:18:28.945 2026-12-24T09:18:28Z  DEBUG  window    frame 83 on screen
+09:18:29.062 2026-12-24T09:18:29Z  DEBUG  window    frame 86 on screen
+09:18:29.179 2026-12-24T09:18:29Z  DEBUG  window    frame 89 on screen
+09:18:29.293 2026-12-24T09:18:29Z  DEBUG  window    frame 91 on screen
+09:18:29.395 2026-12-24T09:18:29Z  DEBUG  window    frame 94 on screen
+09:18:29.495 2026-12-24T09:18:29Z  DEBUG  window    frame 97 on screen
+09:18:29.609 2026-12-24T09:18:29Z  DEBUG  window    frame 99 on screen
+09:18:29.712 2026-12-24T09:18:29Z  DEBUG  window    frame 102 on screen
+09:18:29.829 2026-12-24T09:18:29Z  DEBUG  window    frame 105 on screen
+09:18:29.945 2026-12-24T09:18:29Z  DEBUG  window    frame 108 on screen
+09:18:30.062 2026-12-24T09:18:30Z  DEBUG  window    frame 111 on screen
+09:18:30.176 2026-12-24T09:18:30Z  DEBUG  window    frame 113 on screen
+09:18:30.276 2026-12-24T09:18:30Z  DEBUG  window    frame 116 on screen
+09:18:30.395 2026-12-24T09:18:30Z  DEBUG  window    frame 119 on screen
+09:18:30.512 2026-12-24T09:18:30Z  DEBUG  window    frame 122 on screen
+09:18:30.629 2026-12-24T09:18:30Z  DEBUG  window    frame 125 on screen
+09:18:30.745 2026-12-24T09:18:30Z  DEBUG  window    frame 128 on screen
+09:18:30.862 2026-12-24T09:18:30Z  DEBUG  window    frame 131 on screen
+09:18:30.976 2026-12-24T09:18:30Z  DEBUG  window    frame 133 on screen
+09:18:31.076 2026-12-24T09:18:31Z  DEBUG  window    frame 136 on screen
+09:18:31.176 2026-12-24T09:18:31Z  DEBUG  window    frame 138 on screen
+09:18:31.293 2026-12-24T09:18:31Z  DEBUG  window    frame 141 on screen
+09:18:31.408 2026-12-24T09:18:31Z  DEBUG  window    frame 144 on screen
+09:18:31.487 2026-12-24T09:18:31Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:31.487 2026-12-24T09:18:31Z  DEBUG  sound     the clip's sound has ended
+09:18:31.512 2026-12-24T09:18:31Z  DEBUG  window    frame 147 on screen
+09:18:31.628 2026-12-24T09:18:31Z  DEBUG  window    frame 0 on screen
+09:18:31.743 2026-12-24T09:18:31Z  DEBUG  window    frame 2 on screen
+09:18:31.843 2026-12-24T09:18:31Z  DEBUG  window    frame 5 on screen
+09:18:31.945 2026-12-24T09:18:31Z  DEBUG  window    frame 8 on screen
+09:18:32.059 2026-12-24T09:18:32Z  DEBUG  window    frame 10 on screen
+09:18:32.159 2026-12-24T09:18:32Z  DEBUG  window    frame 13 on screen
+09:18:32.262 2026-12-24T09:18:32Z  DEBUG  window    frame 16 on screen
+09:18:32.376 2026-12-24T09:18:32Z  DEBUG  window    frame 18 on screen
+09:18:32.492 2026-12-24T09:18:32Z  DEBUG  window    frame 21 on screen
+09:18:32.595 2026-12-24T09:18:32Z  DEBUG  window    frame 24 on screen
+09:18:32.712 2026-12-24T09:18:32Z  DEBUG  window    frame 27 on screen
+09:18:32.828 2026-12-24T09:18:32Z  DEBUG  window    frame 30 on screen
+09:18:32.945 2026-12-24T09:18:32Z  DEBUG  window    frame 33 on screen
+09:18:33.062 2026-12-24T09:18:33Z  DEBUG  window    frame 36 on screen
+09:18:33.176 2026-12-24T09:18:33Z  DEBUG  window    frame 38 on screen
+09:18:33.279 2026-12-24T09:18:33Z  DEBUG  window    frame 41 on screen
+09:18:33.395 2026-12-24T09:18:33Z  DEBUG  window    frame 44 on screen
+09:18:33.512 2026-12-24T09:18:33Z  DEBUG  window    frame 47 on screen
+09:18:33.628 2026-12-24T09:18:33Z  DEBUG  window    frame 50 on screen
+09:18:33.745 2026-12-24T09:18:33Z  DEBUG  window    frame 53 on screen
+09:18:33.862 2026-12-24T09:18:33Z  DEBUG  window    frame 56 on screen
+09:18:33.962 2026-12-24T09:18:33Z  DEBUG  window    frame 58 on screen
+09:18:34.076 2026-12-24T09:18:34Z  DEBUG  window    frame 61 on screen
+09:18:34.179 2026-12-24T09:18:34Z  DEBUG  window    frame 64 on screen
+09:18:34.279 2026-12-24T09:18:34Z  DEBUG  window    frame 66 on screen
+09:18:34.395 2026-12-24T09:18:34Z  DEBUG  window    frame 69 on screen
+09:18:34.512 2026-12-24T09:18:34Z  DEBUG  window    frame 72 on screen
+09:18:34.629 2026-12-24T09:18:34Z  DEBUG  window    frame 75 on screen
+09:18:34.745 2026-12-24T09:18:34Z  DEBUG  window    frame 78 on screen
+09:18:34.862 2026-12-24T09:18:34Z  DEBUG  window    frame 81 on screen
+09:18:34.962 2026-12-24T09:18:34Z  DEBUG  window    frame 83 on screen
+09:18:35.078 2026-12-24T09:18:35Z  DEBUG  window    frame 86 on screen
+09:18:35.195 2026-12-24T09:18:35Z  DEBUG  window    frame 89 on screen
+09:18:35.312 2026-12-24T09:18:35Z  DEBUG  window    frame 92 on screen
+09:18:35.428 2026-12-24T09:18:35Z  DEBUG  window    frame 95 on screen
+09:18:35.542 2026-12-24T09:18:35Z  DEBUG  window    frame 98 on screen
+09:18:35.643 2026-12-24T09:18:35Z  DEBUG  window    frame 100 on screen
+09:18:35.762 2026-12-24T09:18:35Z  DEBUG  window    frame 103 on screen
+09:18:35.879 2026-12-24T09:18:35Z  DEBUG  window    frame 106 on screen
+09:18:35.995 2026-12-24T09:18:35Z  DEBUG  window    frame 109 on screen
+09:18:36.112 2026-12-24T09:18:36Z  DEBUG  window    frame 112 on screen
+09:18:36.229 2026-12-24T09:18:36Z  DEBUG  window    frame 115 on screen
+09:18:36.343 2026-12-24T09:18:36Z  DEBUG  window    frame 117 on screen
+09:18:36.462 2026-12-24T09:18:36Z  DEBUG  window    frame 121 on screen
+09:18:36.576 2026-12-24T09:18:36Z  DEBUG  window    frame 123 on screen
+09:18:36.679 2026-12-24T09:18:36Z  DEBUG  window    frame 126 on screen
+09:18:36.795 2026-12-24T09:18:36Z  DEBUG  window    frame 129 on screen
+09:18:36.912 2026-12-24T09:18:36Z  DEBUG  window    frame 132 on screen
+09:18:37.029 2026-12-24T09:18:37Z  DEBUG  window    frame 135 on screen
+09:18:37.145 2026-12-24T09:18:37Z  DEBUG  window    frame 138 on screen
+09:18:37.262 2026-12-24T09:18:37Z  DEBUG  window    frame 141 on screen
+09:18:37.362 2026-12-24T09:18:37Z  DEBUG  window    frame 143 on screen
+09:18:37.479 2026-12-24T09:18:37Z  DEBUG  window    frame 146 on screen
+09:18:37.503 2026-12-24T09:18:37Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:37.503 2026-12-24T09:18:37Z  DEBUG  sound     the clip's sound has ended
+09:18:37.595 2026-12-24T09:18:37Z  DEBUG  window    frame 149 on screen
+09:18:37.712 2026-12-24T09:18:37Z  DEBUG  window    frame 2 on screen
+09:18:37.828 2026-12-24T09:18:37Z  DEBUG  window    frame 5 on screen
+09:18:37.928 2026-12-24T09:18:37Z  DEBUG  window    frame 7 on screen
+09:18:38.045 2026-12-24T09:18:38Z  DEBUG  window    frame 10 on screen
+09:18:38.162 2026-12-24T09:18:38Z  DEBUG  window    frame 13 on screen
+09:18:38.278 2026-12-24T09:18:38Z  DEBUG  window    frame 16 on screen
+09:18:38.395 2026-12-24T09:18:38Z  DEBUG  window    frame 19 on screen
+09:18:38.512 2026-12-24T09:18:38Z  DEBUG  window    frame 22 on screen
+09:18:38.628 2026-12-24T09:18:38Z  DEBUG  window    frame 25 on screen
+09:18:38.743 2026-12-24T09:18:38Z  DEBUG  window    frame 27 on screen
+09:18:38.859 2026-12-24T09:18:38Z  DEBUG  window    frame 30 on screen
+09:18:38.961 2026-12-24T09:18:38Z  DEBUG  window    frame 33 on screen
+09:18:39.078 2026-12-24T09:18:39Z  DEBUG  window    frame 36 on screen
+09:18:39.195 2026-12-24T09:18:39Z  DEBUG  window    frame 39 on screen
+09:18:39.312 2026-12-24T09:18:39Z  DEBUG  window    frame 42 on screen
+09:18:39.429 2026-12-24T09:18:39Z  DEBUG  window    frame 45 on screen
+09:18:39.541 2026-12-24T09:18:39Z  DEBUG  window    frame 48 on screen
+09:18:39.645 2026-12-24T09:18:39Z  DEBUG  window    frame 50 on screen
+09:18:39.762 2026-12-24T09:18:39Z  DEBUG  window    frame 53 on screen
+09:18:39.878 2026-12-24T09:18:39Z  DEBUG  window    frame 56 on screen
+09:18:39.992 2026-12-24T09:18:39Z  DEBUG  window    frame 59 on screen
+09:18:40.093 2026-12-24T09:18:40Z  DEBUG  window    frame 61 on screen
+09:18:40.195 2026-12-24T09:18:40Z  DEBUG  window    frame 64 on screen
+09:18:40.309 2026-12-24T09:18:40Z  DEBUG  window    frame 66 on screen
+09:18:40.409 2026-12-24T09:18:40Z  DEBUG  window    frame 69 on screen
+09:18:40.512 2026-12-24T09:18:40Z  DEBUG  window    frame 72 on screen
+09:18:40.626 2026-12-24T09:18:40Z  DEBUG  window    frame 74 on screen
+09:18:40.742 2026-12-24T09:18:40Z  DEBUG  window    frame 77 on screen
+09:18:40.842 2026-12-24T09:18:40Z  DEBUG  window    frame 80 on screen
+09:18:40.962 2026-12-24T09:18:40Z  DEBUG  window    frame 83 on screen
+09:18:41.079 2026-12-24T09:18:41Z  DEBUG  window    frame 86 on screen
+09:18:41.195 2026-12-24T09:18:41Z  DEBUG  window    frame 89 on screen
+09:18:41.312 2026-12-24T09:18:41Z  DEBUG  window    frame 92 on screen
+09:18:41.426 2026-12-24T09:18:41Z  DEBUG  window    frame 94 on screen
+09:18:41.526 2026-12-24T09:18:41Z  DEBUG  window    frame 97 on screen
+09:18:41.629 2026-12-24T09:18:41Z  DEBUG  window    frame 100 on screen
+09:18:41.743 2026-12-24T09:18:41Z  DEBUG  window    frame 102 on screen
+09:18:41.843 2026-12-24T09:18:41Z  DEBUG  window    frame 105 on screen
+09:18:41.945 2026-12-24T09:18:41Z  DEBUG  window    frame 108 on screen
+09:18:42.059 2026-12-24T09:18:42Z  DEBUG  window    frame 110 on screen
+09:18:42.162 2026-12-24T09:18:42Z  DEBUG  window    frame 113 on screen
+09:18:42.279 2026-12-24T09:18:42Z  DEBUG  window    frame 116 on screen
+09:18:42.395 2026-12-24T09:18:42Z  DEBUG  window    frame 119 on screen
+09:18:42.512 2026-12-24T09:18:42Z  DEBUG  window    frame 122 on screen
+09:18:42.628 2026-12-24T09:18:42Z  DEBUG  window    frame 125 on screen
+09:18:42.729 2026-12-24T09:18:42Z  DEBUG  window    frame 127 on screen
+09:18:42.845 2026-12-24T09:18:42Z  DEBUG  window    frame 130 on screen
+09:18:42.962 2026-12-24T09:18:42Z  DEBUG  window    frame 133 on screen
+09:18:43.079 2026-12-24T09:18:43Z  DEBUG  window    frame 136 on screen
+09:18:43.195 2026-12-24T09:18:43Z  DEBUG  window    frame 139 on screen
+09:18:43.312 2026-12-24T09:18:43Z  DEBUG  window    frame 142 on screen
+09:18:43.428 2026-12-24T09:18:43Z  DEBUG  window    frame 145 on screen
+09:18:43.518 2026-12-24T09:18:43Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:43.518 2026-12-24T09:18:43Z  DEBUG  sound     the clip's sound has ended
+09:18:43.529 2026-12-24T09:18:43Z  DEBUG  window    frame 147 on screen
+09:18:43.644 2026-12-24T09:18:43Z  DEBUG  window    frame 0 on screen
+09:18:43.762 2026-12-24T09:18:43Z  DEBUG  window    frame 3 on screen
+09:18:43.878 2026-12-24T09:18:43Z  DEBUG  window    frame 6 on screen
+09:18:43.995 2026-12-24T09:18:43Z  DEBUG  window    frame 9 on screen
+09:18:44.095 2026-12-24T09:18:44Z  DEBUG  window    frame 11 on screen
+09:18:44.212 2026-12-24T09:18:44Z  DEBUG  window    frame 14 on screen
+09:18:44.329 2026-12-24T09:18:44Z  DEBUG  window    frame 17 on screen
+09:18:44.445 2026-12-24T09:18:44Z  DEBUG  window    frame 20 on screen
+09:18:44.562 2026-12-24T09:18:44Z  DEBUG  window    frame 23 on screen
+09:18:44.678 2026-12-24T09:18:44Z  DEBUG  window    frame 26 on screen
+09:18:44.679 2026-12-24T09:18:44Z  INFO   player    opened ~/magplay/fixtures/out/5994-g60.mp4 (360 frames at 60000/1001)
+09:18:44.778 2026-12-24T09:18:44Z  DEBUG  window    frame 5 on screen
+09:18:44.895 2026-12-24T09:18:44Z  DEBUG  window    frame 12 on screen
+09:18:44.996 2026-12-24T09:18:44Z  DEBUG  window    frame 18 on screen
+09:18:45.110 2026-12-24T09:18:45Z  DEBUG  window    frame 25 on screen
+09:18:45.212 2026-12-24T09:18:45Z  DEBUG  window    frame 31 on screen
+09:18:45.312 2026-12-24T09:18:45Z  DEBUG  window    frame 37 on screen
+09:18:45.428 2026-12-24T09:18:45Z  DEBUG  window    frame 44 on screen
+09:18:45.545 2026-12-24T09:18:45Z  DEBUG  window    frame 51 on screen
+09:18:45.661 2026-12-24T09:18:45Z  DEBUG  window    frame 58 on screen
+09:18:45.776 2026-12-24T09:18:45Z  DEBUG  window    frame 65 on screen
+09:18:45.895 2026-12-24T09:18:45Z  DEBUG  window    frame 72 on screen
+09:18:46.011 2026-12-24T09:18:46Z  DEBUG  window    frame 79 on screen
+09:18:46.111 2026-12-24T09:18:46Z  DEBUG  window    frame 85 on screen
+09:18:46.228 2026-12-24T09:18:46Z  DEBUG  window    frame 92 on screen
+09:18:46.345 2026-12-24T09:18:46Z  DEBUG  window    frame 99 on screen
+09:18:46.462 2026-12-24T09:18:46Z  DEBUG  window    frame 106 on screen
+09:18:46.579 2026-12-24T09:18:46Z  DEBUG  window    frame 113 on screen
+09:18:46.695 2026-12-24T09:18:46Z  DEBUG  window    frame 120 on screen
+09:18:46.812 2026-12-24T09:18:46Z  DEBUG  window    frame 127 on screen
+09:18:46.912 2026-12-24T09:18:46Z  DEBUG  window    frame 132 on screen
+09:18:47.029 2026-12-24T09:18:47Z  DEBUG  window    frame 140 on screen
+09:18:47.145 2026-12-24T09:18:47Z  DEBUG  window    frame 147 on screen
+09:18:47.262 2026-12-24T09:18:47Z  DEBUG  window    frame 154 on screen
+09:18:47.379 2026-12-24T09:18:47Z  DEBUG  window    frame 161 on screen
+09:18:47.495 2026-12-24T09:18:47Z  DEBUG  window    frame 168 on screen
+09:18:47.612 2026-12-24T09:18:47Z  DEBUG  window    frame 175 on screen
+09:18:47.712 2026-12-24T09:18:47Z  DEBUG  window    frame 180 on screen
+09:18:47.825 2026-12-24T09:18:47Z  DEBUG  window    frame 187 on screen
+09:18:47.929 2026-12-24T09:18:47Z  DEBUG  window    frame 194 on screen
+09:18:48.042 2026-12-24T09:18:48Z  DEBUG  window    frame 200 on screen
+09:18:48.158 2026-12-24T09:18:48Z  DEBUG  window    frame 207 on screen
+09:18:48.262 2026-12-24T09:18:48Z  DEBUG  window    frame 214 on screen
+09:18:48.362 2026-12-24T09:18:48Z  DEBUG  window    frame 219 on screen
+09:18:48.476 2026-12-24T09:18:48Z  DEBUG  window    frame 226 on screen
+09:18:48.576 2026-12-24T09:18:48Z  DEBUG  window    frame 232 on screen
+09:18:48.679 2026-12-24T09:18:48Z  DEBUG  window    frame 239 on screen
+09:18:48.795 2026-12-24T09:18:48Z  DEBUG  window    frame 246 on screen
+09:18:48.895 2026-12-24T09:18:48Z  DEBUG  window    frame 251 on screen
+09:18:49.012 2026-12-24T09:18:49Z  DEBUG  window    frame 258 on screen
+09:18:49.126 2026-12-24T09:18:49Z  DEBUG  window    frame 265 on screen
+09:18:49.226 2026-12-24T09:18:49Z  DEBUG  window    frame 271 on screen
+09:18:49.329 2026-12-24T09:18:49Z  DEBUG  window    frame 278 on screen
+09:18:49.445 2026-12-24T09:18:49Z  DEBUG  window    frame 285 on screen
+09:18:49.546 2026-12-24T09:18:49Z  DEBUG  window    frame 290 on screen
+09:18:49.662 2026-12-24T09:18:49Z  DEBUG  window    frame 297 on screen
+09:18:49.779 2026-12-24T09:18:49Z  DEBUG  window    frame 304 on screen
+09:18:49.895 2026-12-24T09:18:49Z  DEBUG  window    frame 312 on screen
+09:18:50.012 2026-12-24T09:18:50Z  DEBUG  window    frame 319 on screen
+09:18:50.129 2026-12-24T09:18:50Z  DEBUG  window    frame 326 on screen
+09:18:50.245 2026-12-24T09:18:50Z  DEBUG  window    frame 333 on screen
+09:18:50.346 2026-12-24T09:18:50Z  DEBUG  window    frame 338 on screen
+09:18:50.462 2026-12-24T09:18:50Z  DEBUG  window    frame 345 on screen
+09:18:50.579 2026-12-24T09:18:50Z  DEBUG  window    frame 352 on screen
+09:18:50.695 2026-12-24T09:18:50Z  DEBUG  window    frame 359 on screen
+09:18:50.811 2026-12-24T09:18:50Z  DEBUG  window    frame 5 on screen
+09:18:50.911 2026-12-24T09:18:50Z  DEBUG  window    frame 11 on screen
+09:18:51.028 2026-12-24T09:18:51Z  DEBUG  window    frame 18 on screen
+09:18:51.128 2026-12-24T09:18:51Z  DEBUG  window    frame 24 on screen
+09:18:51.245 2026-12-24T09:18:51Z  DEBUG  window    frame 31 on screen
+09:18:51.345 2026-12-24T09:18:51Z  DEBUG  window    frame 37 on screen
+09:18:51.445 2026-12-24T09:18:51Z  DEBUG  window    frame 43 on screen
+09:18:51.545 2026-12-24T09:18:51Z  DEBUG  window    frame 49 on screen
+09:18:51.662 2026-12-24T09:18:51Z  DEBUG  window    frame 56 on screen
+09:18:51.778 2026-12-24T09:18:51Z  DEBUG  window    frame 63 on screen
+09:18:51.895 2026-12-24T09:18:51Z  DEBUG  window    frame 70 on screen
+09:18:52.012 2026-12-24T09:18:52Z  DEBUG  window    frame 77 on screen
+09:18:52.128 2026-12-24T09:18:52Z  DEBUG  window    frame 84 on screen
+09:18:52.245 2026-12-24T09:18:52Z  DEBUG  window    frame 91 on screen
+09:18:52.345 2026-12-24T09:18:52Z  DEBUG  window    frame 97 on screen
+09:18:52.445 2026-12-24T09:18:52Z  DEBUG  window    frame 103 on screen
+09:18:52.545 2026-12-24T09:18:52Z  DEBUG  window    frame 109 on screen
+09:18:52.662 2026-12-24T09:18:52Z  DEBUG  window    frame 116 on screen
+09:18:52.778 2026-12-24T09:18:52Z  DEBUG  window    frame 123 on screen
+09:18:52.878 2026-12-24T09:18:52Z  DEBUG  window    frame 129 on screen
+09:18:52.979 2026-12-24T09:18:52Z  DEBUG  window    frame 135 on screen
+09:18:53.095 2026-12-24T09:18:53Z  DEBUG  window    frame 142 on screen
+09:18:53.211 2026-12-24T09:18:53Z  DEBUG  window    frame 149 on screen
+09:18:53.312 2026-12-24T09:18:53Z  DEBUG  window    frame 155 on screen
+09:18:53.412 2026-12-24T09:18:53Z  DEBUG  window    frame 161 on screen
+09:18:53.512 2026-12-24T09:18:53Z  DEBUG  window    frame 167 on screen
+09:18:53.612 2026-12-24T09:18:53Z  DEBUG  window    frame 173 on screen
+09:18:53.729 2026-12-24T09:18:53Z  DEBUG  window    frame 180 on screen
+09:18:53.829 2026-12-24T09:18:53Z  DEBUG  window    frame 186 on screen
+09:18:53.945 2026-12-24T09:18:53Z  DEBUG  window    frame 193 on screen
+09:18:54.061 2026-12-24T09:18:54Z  DEBUG  window    frame 200 on screen
+09:18:54.162 2026-12-24T09:18:54Z  DEBUG  window    frame 206 on screen
+09:18:54.279 2026-12-24T09:18:54Z  DEBUG  window    frame 213 on screen
+09:18:54.379 2026-12-24T09:18:54Z  DEBUG  window    frame 219 on screen
+09:18:54.495 2026-12-24T09:18:54Z  DEBUG  window    frame 226 on screen
+09:18:54.595 2026-12-24T09:18:54Z  DEBUG  window    frame 232 on screen
+09:18:54.712 2026-12-24T09:18:54Z  DEBUG  window    frame 239 on screen
+09:18:54.828 2026-12-24T09:18:54Z  DEBUG  window    frame 246 on screen
+09:18:54.946 2026-12-24T09:18:54Z  DEBUG  window    frame 253 on screen
+09:18:55.062 2026-12-24T09:18:55Z  DEBUG  window    frame 260 on screen
+09:18:55.179 2026-12-24T09:18:55Z  DEBUG  window    frame 267 on screen
+09:18:55.295 2026-12-24T09:18:55Z  DEBUG  window    frame 274 on screen
+09:18:55.395 2026-12-24T09:18:55Z  DEBUG  window    frame 280 on screen
+09:18:55.512 2026-12-24T09:18:55Z  DEBUG  window    frame 287 on screen
+09:18:55.629 2026-12-24T09:18:55Z  DEBUG  window    frame 294 on screen
+09:18:55.745 2026-12-24T09:18:55Z  DEBUG  window    frame 301 on screen
+09:18:55.862 2026-12-24T09:18:55Z  DEBUG  window    frame 308 on screen
+09:18:55.978 2026-12-24T09:18:55Z  DEBUG  window    frame 315 on screen
+09:18:56.095 2026-12-24T09:18:56Z  DEBUG  window    frame 322 on screen
+09:18:56.195 2026-12-24T09:18:56Z  DEBUG  window    frame 328 on screen
+09:18:56.311 2026-12-24T09:18:56Z  DEBUG  window    frame 335 on screen
+09:18:56.428 2026-12-24T09:18:56Z  DEBUG  window    frame 342 on screen
+09:18:56.529 2026-12-24T09:18:56Z  DEBUG  window    frame 348 on screen
+09:18:56.629 2026-12-24T09:18:56Z  DEBUG  window    frame 354 on screen
+09:18:56.723 2026-12-24T09:18:56Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:18:56.724 2026-12-24T09:18:56Z  DEBUG  sound     the clip's sound has ended
+09:18:56.741 2026-12-24T09:18:56Z  DEBUG  window    frame 0 on screen
+09:18:56.845 2026-12-24T09:18:56Z  DEBUG  window    frame 7 on screen
+09:18:56.962 2026-12-24T09:18:56Z  DEBUG  window    frame 13 on screen
+09:18:57.078 2026-12-24T09:18:57Z  DEBUG  window    frame 20 on screen
+09:18:57.178 2026-12-24T09:18:57Z  DEBUG  window    frame 26 on screen
+09:18:57.292 2026-12-24T09:18:57Z  DEBUG  window    frame 33 on screen
+09:18:57.395 2026-12-24T09:18:57Z  DEBUG  window    frame 39 on screen
+09:18:57.495 2026-12-24T09:18:57Z  DEBUG  window    frame 46 on screen
+09:18:57.612 2026-12-24T09:18:57Z  DEBUG  window    frame 52 on screen
+09:18:57.728 2026-12-24T09:18:57Z  DEBUG  window    frame 59 on screen
+09:18:57.828 2026-12-24T09:18:57Z  DEBUG  window    frame 65 on screen
+09:18:57.929 2026-12-24T09:18:57Z  DEBUG  window    frame 71 on screen
+09:18:58.029 2026-12-24T09:18:58Z  DEBUG  window    frame 77 on screen
+09:18:58.145 2026-12-24T09:18:58Z  DEBUG  window    frame 84 on screen
+09:18:58.261 2026-12-24T09:18:58Z  DEBUG  window    frame 91 on screen
+09:18:58.378 2026-12-24T09:18:58Z  DEBUG  window    frame 98 on screen
+09:18:58.495 2026-12-24T09:18:58Z  DEBUG  window    frame 105 on screen
+09:18:58.595 2026-12-24T09:18:58Z  DEBUG  window    frame 111 on screen
+09:18:58.712 2026-12-24T09:18:58Z  DEBUG  window    frame 118 on screen
+09:18:58.828 2026-12-24T09:18:58Z  DEBUG  window    frame 125 on screen
+09:18:58.945 2026-12-24T09:18:58Z  DEBUG  window    frame 132 on screen
+09:18:59.062 2026-12-24T09:18:59Z  DEBUG  window    frame 139 on screen
+09:18:59.179 2026-12-24T09:18:59Z  DEBUG  window    frame 146 on screen
+09:18:59.296 2026-12-24T09:18:59Z  DEBUG  window    frame 153 on screen
+09:18:59.395 2026-12-24T09:18:59Z  DEBUG  window    frame 159 on screen
+09:18:59.512 2026-12-24T09:18:59Z  DEBUG  window    frame 166 on screen
+09:18:59.612 2026-12-24T09:18:59Z  DEBUG  window    frame 172 on screen
+09:18:59.729 2026-12-24T09:18:59Z  DEBUG  window    frame 179 on screen
+09:18:59.845 2026-12-24T09:18:59Z  DEBUG  window    frame 186 on screen
+09:18:59.962 2026-12-24T09:18:59Z  DEBUG  window    frame 193 on screen
+09:19:00.062 2026-12-24T09:19:00Z  DEBUG  window    frame 199 on screen
+09:19:00.178 2026-12-24T09:19:00Z  DEBUG  window    frame 206 on screen
+09:19:00.278 2026-12-24T09:19:00Z  DEBUG  window    frame 212 on screen
+09:19:00.395 2026-12-24T09:19:00Z  DEBUG  window    frame 219 on screen
+09:19:00.512 2026-12-24T09:19:00Z  DEBUG  window    frame 226 on screen
+09:19:00.629 2026-12-24T09:19:00Z  DEBUG  window    frame 233 on screen
+09:19:00.729 2026-12-24T09:19:00Z  DEBUG  window    frame 239 on screen
+09:19:00.845 2026-12-24T09:19:00Z  DEBUG  window    frame 246 on screen
+09:19:00.961 2026-12-24T09:19:00Z  DEBUG  window    frame 253 on screen
+09:19:01.062 2026-12-24T09:19:01Z  DEBUG  window    frame 259 on screen
+09:19:01.162 2026-12-24T09:19:01Z  DEBUG  window    frame 265 on screen
+09:19:01.279 2026-12-24T09:19:01Z  DEBUG  window    frame 272 on screen
+09:19:01.395 2026-12-24T09:19:01Z  DEBUG  window    frame 279 on screen
+09:19:01.512 2026-12-24T09:19:01Z  DEBUG  window    frame 286 on screen
+09:19:01.612 2026-12-24T09:19:01Z  DEBUG  window    frame 292 on screen
+09:19:01.728 2026-12-24T09:19:01Z  DEBUG  window    frame 299 on screen
+09:19:01.845 2026-12-24T09:19:01Z  DEBUG  window    frame 306 on screen
+09:19:01.958 2026-12-24T09:19:01Z  DEBUG  window    frame 313 on screen
+09:19:02.062 2026-12-24T09:19:02Z  DEBUG  window    frame 319 on screen
+09:19:02.178 2026-12-24T09:19:02Z  DEBUG  window    frame 326 on screen
+09:19:02.278 2026-12-24T09:19:02Z  DEBUG  window    frame 332 on screen
+09:19:02.392 2026-12-24T09:19:02Z  DEBUG  window    frame 339 on screen
+09:19:02.495 2026-12-24T09:19:02Z  DEBUG  window    frame 345 on screen
+09:19:02.595 2026-12-24T09:19:02Z  DEBUG  window    frame 351 on screen
+09:19:02.711 2026-12-24T09:19:02Z  DEBUG  window    frame 358 on screen
+09:19:02.739 2026-12-24T09:19:02Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:19:02.739 2026-12-24T09:19:02Z  DEBUG  sound     the clip's sound has ended
+09:19:02.828 2026-12-24T09:19:02Z  DEBUG  window    frame 4 on screen
+09:19:02.929 2026-12-24T09:19:02Z  DEBUG  window    frame 10 on screen
+09:19:03.045 2026-12-24T09:19:03Z  DEBUG  window    frame 17 on screen
+09:19:03.162 2026-12-24T09:19:03Z  DEBUG  window    frame 24 on screen
+09:19:03.279 2026-12-24T09:19:03Z  DEBUG  window    frame 31 on screen
+09:19:03.395 2026-12-24T09:19:03Z  DEBUG  window    frame 39 on screen
+09:19:03.495 2026-12-24T09:19:03Z  DEBUG  window    frame 44 on screen
+09:19:03.611 2026-12-24T09:19:03Z  DEBUG  window    frame 51 on screen
+09:19:03.712 2026-12-24T09:19:03Z  DEBUG  window    frame 57 on screen
+09:19:03.812 2026-12-24T09:19:03Z  DEBUG  window    frame 63 on screen
+09:19:03.928 2026-12-24T09:19:03Z  DEBUG  window    frame 70 on screen
+09:19:04.045 2026-12-24T09:19:04Z  DEBUG  window    frame 78 on screen
+09:19:04.161 2026-12-24T09:19:04Z  DEBUG  window    frame 84 on screen
+09:19:04.261 2026-12-24T09:19:04Z  DEBUG  window    frame 90 on screen
+09:19:04.362 2026-12-24T09:19:04Z  DEBUG  window    frame 96 on screen
+09:19:04.462 2026-12-24T09:19:04Z  DEBUG  window    frame 102 on screen
+09:19:04.562 2026-12-24T09:19:04Z  DEBUG  window    frame 108 on screen
+09:19:04.679 2026-12-24T09:19:04Z  DEBUG  window    frame 115 on screen
+09:19:04.779 2026-12-24T09:19:04Z  DEBUG  window    frame 121 on screen
+09:19:04.895 2026-12-24T09:19:04Z  DEBUG  window    frame 128 on screen
+09:19:04.995 2026-12-24T09:19:04Z  DEBUG  window    frame 134 on screen
+09:19:05.095 2026-12-24T09:19:05Z  DEBUG  window    frame 140 on screen
+09:19:05.211 2026-12-24T09:19:05Z  DEBUG  window    frame 147 on screen
+09:19:05.312 2026-12-24T09:19:05Z  DEBUG  window    frame 153 on screen
+09:19:05.428 2026-12-24T09:19:05Z  DEBUG  window    frame 160 on screen
+09:19:05.528 2026-12-24T09:19:05Z  DEBUG  window    frame 166 on screen
+09:19:05.645 2026-12-24T09:19:05Z  DEBUG  window    frame 173 on screen
+09:19:05.745 2026-12-24T09:19:05Z  DEBUG  window    frame 179 on screen
+09:19:05.845 2026-12-24T09:19:05Z  DEBUG  window    frame 185 on screen
+09:19:05.945 2026-12-24T09:19:05Z  DEBUG  window    frame 191 on screen
+09:19:06.060 2026-12-24T09:19:06Z  DEBUG  window    frame 198 on screen
+09:19:06.162 2026-12-24T09:19:06Z  DEBUG  window    frame 204 on screen
+09:19:06.262 2026-12-24T09:19:06Z  DEBUG  window    frame 210 on screen
+09:19:06.362 2026-12-24T09:19:06Z  DEBUG  window    frame 216 on screen
+09:19:06.479 2026-12-24T09:19:06Z  DEBUG  window    frame 223 on screen
+09:19:06.595 2026-12-24T09:19:06Z  DEBUG  window    frame 230 on screen
+09:19:06.695 2026-12-24T09:19:06Z  DEBUG  window    frame 236 on screen
+09:19:06.811 2026-12-24T09:19:06Z  DEBUG  window    frame 243 on screen
+09:19:06.912 2026-12-24T09:19:06Z  DEBUG  window    frame 249 on screen
+09:19:07.012 2026-12-24T09:19:07Z  DEBUG  window    frame 255 on screen
+09:19:07.128 2026-12-24T09:19:07Z  DEBUG  window    frame 262 on screen
+09:19:07.245 2026-12-24T09:19:07Z  DEBUG  window    frame 269 on screen
+09:19:07.345 2026-12-24T09:19:07Z  DEBUG  window    frame 275 on screen
+09:19:07.461 2026-12-24T09:19:07Z  DEBUG  window    frame 282 on screen
+09:19:07.562 2026-12-24T09:19:07Z  DEBUG  window    frame 288 on screen
+09:19:07.679 2026-12-24T09:19:07Z  DEBUG  window    frame 295 on screen
+09:19:07.795 2026-12-24T09:19:07Z  DEBUG  window    frame 302 on screen
+09:19:07.895 2026-12-24T09:19:07Z  DEBUG  window    frame 308 on screen
+09:19:08.012 2026-12-24T09:19:08Z  DEBUG  window    frame 315 on screen
+09:19:08.129 2026-12-24T09:19:08Z  DEBUG  window    frame 322 on screen
+09:19:08.245 2026-12-24T09:19:08Z  DEBUG  window    frame 329 on screen
+09:19:08.353 2026-12-24T09:19:08Z  DEBUG  window    frame 335 on screen
+09:19:08.462 2026-12-24T09:19:08Z  DEBUG  window    frame 342 on screen
+09:19:08.562 2026-12-24T09:19:08Z  DEBUG  window    frame 348 on screen
+09:19:08.678 2026-12-24T09:19:08Z  DEBUG  window    frame 355 on screen
+09:19:08.755 2026-12-24T09:19:08Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:19:08.755 2026-12-24T09:19:08Z  DEBUG  sound     the clip's sound has ended
+09:19:08.795 2026-12-24T09:19:08Z  DEBUG  window    frame 1 on screen
+09:19:08.895 2026-12-24T09:19:08Z  DEBUG  window    frame 7 on screen
+09:19:08.995 2026-12-24T09:19:08Z  DEBUG  window    frame 14 on screen
+09:19:09.111 2026-12-24T09:19:09Z  DEBUG  window    frame 21 on screen
+09:19:09.212 2026-12-24T09:19:09Z  DEBUG  window    frame 26 on screen
+09:19:09.328 2026-12-24T09:19:09Z  DEBUG  window    frame 33 on screen
+09:19:09.429 2026-12-24T09:19:09Z  DEBUG  window    frame 39 on screen
+09:19:09.545 2026-12-24T09:19:09Z  DEBUG  window    frame 46 on screen
+09:19:09.662 2026-12-24T09:19:09Z  DEBUG  window    frame 53 on screen
+09:19:09.762 2026-12-24T09:19:09Z  DEBUG  window    frame 59 on screen
+09:19:09.878 2026-12-24T09:19:09Z  DEBUG  window    frame 66 on screen
+09:19:09.995 2026-12-24T09:19:09Z  DEBUG  window    frame 73 on screen
+09:19:10.111 2026-12-24T09:19:10Z  DEBUG  window    frame 80 on screen
+09:19:10.212 2026-12-24T09:19:10Z  DEBUG  window    frame 86 on screen
+09:19:10.328 2026-12-24T09:19:10Z  DEBUG  window    frame 93 on screen
+09:19:10.428 2026-12-24T09:19:10Z  DEBUG  window    frame 99 on screen
+09:19:10.529 2026-12-24T09:19:10Z  DEBUG  window    frame 105 on screen
+09:19:10.629 2026-12-24T09:19:10Z  DEBUG  window    frame 111 on screen
+09:19:10.729 2026-12-24T09:19:10Z  DEBUG  window    frame 117 on screen
+09:19:10.845 2026-12-24T09:19:10Z  DEBUG  window    frame 124 on screen
+09:19:10.945 2026-12-24T09:19:10Z  DEBUG  window    frame 130 on screen
+09:19:11.046 2026-12-24T09:19:11Z  DEBUG  window    frame 136 on screen
+09:19:11.161 2026-12-24T09:19:11Z  DEBUG  window    frame 143 on screen
+09:19:11.275 2026-12-24T09:19:11Z  DEBUG  window    frame 150 on screen
+09:19:11.378 2026-12-24T09:19:11Z  DEBUG  window    frame 156 on screen
+09:19:11.478 2026-12-24T09:19:11Z  DEBUG  window    frame 162 on screen
+09:19:11.595 2026-12-24T09:19:11Z  DEBUG  window    frame 169 on screen
+09:19:11.712 2026-12-24T09:19:11Z  DEBUG  window    frame 176 on screen
+09:19:11.828 2026-12-24T09:19:11Z  DEBUG  window    frame 183 on screen
+09:19:11.928 2026-12-24T09:19:11Z  DEBUG  window    frame 189 on screen
+09:19:12.045 2026-12-24T09:19:12Z  DEBUG  window    frame 196 on screen
+09:19:12.145 2026-12-24T09:19:12Z  DEBUG  window    frame 202 on screen
+09:19:12.245 2026-12-24T09:19:12Z  DEBUG  window    frame 208 on screen
+09:19:12.345 2026-12-24T09:19:12Z  DEBUG  window    frame 214 on screen
+09:19:12.462 2026-12-24T09:19:12Z  DEBUG  window    frame 221 on screen
+09:19:12.576 2026-12-24T09:19:12Z  DEBUG  window    frame 228 on screen
+09:19:12.678 2026-12-24T09:19:12Z  DEBUG  window    frame 234 on screen
+09:19:12.778 2026-12-24T09:19:12Z  DEBUG  window    frame 240 on screen
+09:19:12.878 2026-12-24T09:19:12Z  DEBUG  window    frame 246 on screen
+09:19:12.995 2026-12-24T09:19:12Z  DEBUG  window    frame 253 on screen
+09:19:13.112 2026-12-24T09:19:13Z  DEBUG  window    frame 260 on screen
+09:19:13.228 2026-12-24T09:19:13Z  DEBUG  window    frame 267 on screen
+09:19:13.329 2026-12-24T09:19:13Z  DEBUG  window    frame 273 on screen
+09:19:13.429 2026-12-24T09:19:13Z  DEBUG  window    frame 279 on screen
+09:19:13.546 2026-12-24T09:19:13Z  DEBUG  window    frame 286 on screen
+09:19:13.662 2026-12-24T09:19:13Z  DEBUG  window    frame 293 on screen
+09:19:13.762 2026-12-24T09:19:13Z  DEBUG  window    frame 299 on screen
+09:19:13.862 2026-12-24T09:19:13Z  DEBUG  window    frame 305 on screen
+09:19:13.962 2026-12-24T09:19:13Z  DEBUG  window    frame 311 on screen
+09:19:14.062 2026-12-24T09:19:14Z  DEBUG  window    frame 317 on screen
+09:19:14.178 2026-12-24T09:19:14Z  DEBUG  window    frame 324 on screen
+09:19:14.278 2026-12-24T09:19:14Z  DEBUG  window    frame 330 on screen
+09:19:14.379 2026-12-24T09:19:14Z  DEBUG  window    frame 336 on screen
+09:19:14.495 2026-12-24T09:19:14Z  DEBUG  window    frame 343 on screen
+09:19:14.612 2026-12-24T09:19:14Z  DEBUG  window    frame 350 on screen
+09:19:14.729 2026-12-24T09:19:14Z  DEBUG  window    frame 357 on screen
+09:19:14.845 2026-12-24T09:19:14Z  DEBUG  window    frame 3 on screen
+09:19:14.945 2026-12-24T09:19:14Z  DEBUG  window    frame 9 on screen
+09:19:15.062 2026-12-24T09:19:15Z  DEBUG  window    frame 16 on screen
+09:19:15.176 2026-12-24T09:19:15Z  DEBUG  window    frame 23 on screen
+09:19:15.278 2026-12-24T09:19:15Z  DEBUG  window    frame 29 on screen
+09:19:15.395 2026-12-24T09:19:15Z  DEBUG  window    frame 37 on screen
+09:19:15.512 2026-12-24T09:19:15Z  DEBUG  window    frame 44 on screen
+09:19:15.628 2026-12-24T09:19:15Z  DEBUG  window    frame 50 on screen
+09:19:15.745 2026-12-24T09:19:15Z  DEBUG  window    frame 57 on screen
+09:19:15.757 2026-12-24T09:19:15Z  INFO   player    opened ~/magplay/fixtures/out/25-g25.mp4 (150 frames at 25/1)
+09:19:15.863 2026-12-24T09:19:15Z  DEBUG  window    frame 2 on screen
+09:19:15.979 2026-12-24T09:19:15Z  DEBUG  window    frame 5 on screen
+09:19:16.095 2026-12-24T09:19:16Z  DEBUG  window    frame 8 on screen
+09:19:16.222 2026-12-24T09:19:16Z  DEBUG  window    frame 11 on screen
+09:19:16.343 2026-12-24T09:19:16Z  DEBUG  window    frame 14 on screen
+09:19:16.459 2026-12-24T09:19:16Z  DEBUG  window    frame 17 on screen
+09:19:16.579 2026-12-24T09:19:16Z  DEBUG  window    frame 20 on screen
+09:19:16.703 2026-12-24T09:19:16Z  DEBUG  window    frame 23 on screen
+09:19:16.822 2026-12-24T09:19:16Z  DEBUG  window    frame 26 on screen
+09:19:16.939 2026-12-24T09:19:16Z  DEBUG  window    frame 29 on screen
+09:19:17.058 2026-12-24T09:19:17Z  DEBUG  window    frame 32 on screen
+09:19:17.187 2026-12-24T09:19:17Z  DEBUG  window    frame 35 on screen
+09:19:17.303 2026-12-24T09:19:17Z  DEBUG  window    frame 38 on screen
+09:19:17.419 2026-12-24T09:19:17Z  DEBUG  window    frame 41 on screen
+09:19:17.539 2026-12-24T09:19:17Z  DEBUG  window    frame 44 on screen
+09:19:17.663 2026-12-24T09:19:17Z  DEBUG  window    frame 47 on screen
+09:19:17.783 2026-12-24T09:19:17Z  DEBUG  window    frame 50 on screen
+09:19:17.899 2026-12-24T09:19:17Z  DEBUG  window    frame 53 on screen
+09:19:18.019 2026-12-24T09:19:18Z  DEBUG  window    frame 56 on screen
+09:19:18.147 2026-12-24T09:19:18Z  DEBUG  window    frame 59 on screen
+09:19:18.262 2026-12-24T09:19:18Z  DEBUG  window    frame 62 on screen
+09:19:18.378 2026-12-24T09:19:18Z  DEBUG  window    frame 65 on screen
+09:19:18.499 2026-12-24T09:19:18Z  DEBUG  window    frame 68 on screen
+09:19:18.627 2026-12-24T09:19:18Z  DEBUG  window    frame 71 on screen
+09:19:18.742 2026-12-24T09:19:18Z  DEBUG  window    frame 74 on screen
+09:19:18.858 2026-12-24T09:19:18Z  DEBUG  window    frame 77 on screen
+09:19:18.978 2026-12-24T09:19:18Z  DEBUG  window    frame 80 on screen
+09:19:19.106 2026-12-24T09:19:19Z  DEBUG  window    frame 83 on screen
+09:19:19.222 2026-12-24T09:19:19Z  DEBUG  window    frame 86 on screen
+09:19:19.338 2026-12-24T09:19:19Z  DEBUG  window    frame 89 on screen
+09:19:19.458 2026-12-24T09:19:19Z  DEBUG  window    frame 92 on screen
+09:19:19.586 2026-12-24T09:19:19Z  DEBUG  window    frame 95 on screen
+09:19:19.702 2026-12-24T09:19:19Z  DEBUG  window    frame 98 on screen
+09:19:19.821 2026-12-24T09:19:19Z  DEBUG  window    frame 101 on screen
+09:19:19.938 2026-12-24T09:19:19Z  DEBUG  window    frame 104 on screen
+09:19:20.066 2026-12-24T09:19:20Z  DEBUG  window    frame 107 on screen
+09:19:20.182 2026-12-24T09:19:20Z  DEBUG  window    frame 110 on screen
+09:19:20.298 2026-12-24T09:19:20Z  DEBUG  window    frame 113 on screen
+09:19:20.418 2026-12-24T09:19:20Z  DEBUG  window    frame 116 on screen
+09:19:20.545 2026-12-24T09:19:20Z  DEBUG  window    frame 119 on screen
+09:19:20.662 2026-12-24T09:19:20Z  DEBUG  window    frame 122 on screen
+09:19:20.781 2026-12-24T09:19:20Z  DEBUG  window    frame 125 on screen
+09:19:20.897 2026-12-24T09:19:20Z  DEBUG  window    frame 128 on screen
+09:19:21.025 2026-12-24T09:19:21Z  DEBUG  window    frame 131 on screen
+09:19:21.142 2026-12-24T09:19:21Z  DEBUG  window    frame 134 on screen
+09:19:21.262 2026-12-24T09:19:21Z  DEBUG  window    frame 137 on screen
+09:19:21.377 2026-12-24T09:19:21Z  DEBUG  window    frame 140 on screen
+09:19:21.505 2026-12-24T09:19:21Z  DEBUG  window    frame 143 on screen
+09:19:21.621 2026-12-24T09:19:21Z  DEBUG  window    frame 146 on screen
+09:19:21.740 2026-12-24T09:19:21Z  DEBUG  window    frame 149 on screen
+09:19:21.869 2026-12-24T09:19:21Z  DEBUG  window    frame 2 on screen
+09:19:21.985 2026-12-24T09:19:21Z  DEBUG  window    frame 5 on screen
+09:19:22.101 2026-12-24T09:19:22Z  DEBUG  window    frame 8 on screen
+09:19:22.229 2026-12-24T09:19:22Z  DEBUG  window    frame 11 on screen
+09:19:22.348 2026-12-24T09:19:22Z  DEBUG  window    frame 14 on screen
+09:19:22.464 2026-12-24T09:19:22Z  DEBUG  window    frame 17 on screen
+09:19:22.584 2026-12-24T09:19:22Z  DEBUG  window    frame 20 on screen
+09:19:22.708 2026-12-24T09:19:22Z  DEBUG  window    frame 23 on screen
+09:19:22.828 2026-12-24T09:19:22Z  DEBUG  window    frame 26 on screen
+09:19:22.944 2026-12-24T09:19:22Z  DEBUG  window    frame 29 on screen
+09:19:23.064 2026-12-24T09:19:23Z  DEBUG  window    frame 32 on screen
+09:19:23.192 2026-12-24T09:19:23Z  DEBUG  window    frame 35 on screen
+09:19:23.308 2026-12-24T09:19:23Z  DEBUG  window    frame 38 on screen
+09:19:23.423 2026-12-24T09:19:23Z  DEBUG  window    frame 41 on screen
+09:19:23.543 2026-12-24T09:19:23Z  DEBUG  window    frame 44 on screen
+09:19:23.671 2026-12-24T09:19:23Z  DEBUG  window    frame 47 on screen
+09:19:23.786 2026-12-24T09:19:23Z  DEBUG  window    frame 50 on screen
+09:19:23.906 2026-12-24T09:19:23Z  DEBUG  window    frame 53 on screen
+09:19:24.022 2026-12-24T09:19:24Z  DEBUG  window    frame 56 on screen
+09:19:24.150 2026-12-24T09:19:24Z  DEBUG  window    frame 59 on screen
+09:19:24.266 2026-12-24T09:19:24Z  DEBUG  window    frame 62 on screen
+09:19:24.386 2026-12-24T09:19:24Z  DEBUG  window    frame 65 on screen
+09:19:24.502 2026-12-24T09:19:24Z  DEBUG  window    frame 68 on screen
+09:19:24.630 2026-12-24T09:19:24Z  DEBUG  window    frame 71 on screen
+09:19:24.745 2026-12-24T09:19:24Z  DEBUG  window    frame 74 on screen
+09:19:24.866 2026-12-24T09:19:24Z  DEBUG  window    frame 77 on screen
+09:19:24.981 2026-12-24T09:19:24Z  DEBUG  window    frame 80 on screen
+09:19:25.110 2026-12-24T09:19:25Z  DEBUG  window    frame 83 on screen
+09:19:25.229 2026-12-24T09:19:25Z  DEBUG  window    frame 86 on screen
+09:19:25.344 2026-12-24T09:19:25Z  DEBUG  window    frame 89 on screen
+09:19:25.461 2026-12-24T09:19:25Z  DEBUG  window    frame 92 on screen
+09:19:25.589 2026-12-24T09:19:25Z  DEBUG  window    frame 95 on screen
+09:19:25.709 2026-12-24T09:19:25Z  DEBUG  window    frame 98 on screen
+09:19:25.825 2026-12-24T09:19:25Z  DEBUG  window    frame 101 on screen
+09:19:25.941 2026-12-24T09:19:25Z  DEBUG  window    frame 104 on screen
+09:19:26.069 2026-12-24T09:19:26Z  DEBUG  window    frame 107 on screen
+09:19:26.188 2026-12-24T09:19:26Z  DEBUG  window    frame 110 on screen
+09:19:26.304 2026-12-24T09:19:26Z  DEBUG  window    frame 113 on screen
+09:19:26.424 2026-12-24T09:19:26Z  DEBUG  window    frame 116 on screen
+09:19:26.550 2026-12-24T09:19:26Z  DEBUG  window    frame 119 on screen
+09:19:26.667 2026-12-24T09:19:26Z  DEBUG  window    frame 122 on screen
+09:19:26.787 2026-12-24T09:19:26Z  DEBUG  window    frame 125 on screen
+09:19:26.902 2026-12-24T09:19:26Z  DEBUG  window    frame 128 on screen
+09:19:27.031 2026-12-24T09:19:27Z  DEBUG  window    frame 131 on screen
+09:19:27.146 2026-12-24T09:19:27Z  DEBUG  window    frame 134 on screen
+09:19:27.266 2026-12-24T09:19:27Z  DEBUG  window    frame 137 on screen
+09:19:27.381 2026-12-24T09:19:27Z  DEBUG  window    frame 140 on screen
+09:19:27.510 2026-12-24T09:19:27Z  DEBUG  window    frame 143 on screen
+09:19:27.630 2026-12-24T09:19:27Z  DEBUG  window    frame 146 on screen
+09:19:27.745 2026-12-24T09:19:27Z  DEBUG  window    frame 149 on screen
+09:19:27.874 2026-12-24T09:19:27Z  DEBUG  window    frame 2 on screen
+09:19:27.989 2026-12-24T09:19:27Z  DEBUG  window    frame 5 on screen
+09:19:28.109 2026-12-24T09:19:28Z  DEBUG  window    frame 8 on screen
+09:19:28.237 2026-12-24T09:19:28Z  DEBUG  window    frame 11 on screen
+09:19:28.353 2026-12-24T09:19:28Z  DEBUG  window    frame 14 on screen
+09:19:28.469 2026-12-24T09:19:28Z  DEBUG  window    frame 17 on screen
+09:19:28.589 2026-12-24T09:19:28Z  DEBUG  window    frame 20 on screen
+09:19:28.717 2026-12-24T09:19:28Z  DEBUG  window    frame 23 on screen
+09:19:28.831 2026-12-24T09:19:28Z  DEBUG  window    frame 26 on screen
+09:19:28.952 2026-12-24T09:19:28Z  DEBUG  window    frame 29 on screen
+09:19:29.068 2026-12-24T09:19:29Z  DEBUG  window    frame 32 on screen
+09:19:29.196 2026-12-24T09:19:29Z  DEBUG  window    frame 35 on screen
+09:19:29.312 2026-12-24T09:19:29Z  DEBUG  window    frame 38 on screen
+09:19:29.431 2026-12-24T09:19:29Z  DEBUG  window    frame 41 on screen
+09:19:29.547 2026-12-24T09:19:29Z  DEBUG  window    frame 44 on screen
+09:19:29.676 2026-12-24T09:19:29Z  DEBUG  window    frame 47 on screen
+09:19:29.792 2026-12-24T09:19:29Z  DEBUG  window    frame 50 on screen
+09:19:29.911 2026-12-24T09:19:29Z  DEBUG  window    frame 53 on screen
+09:19:30.027 2026-12-24T09:19:30Z  DEBUG  window    frame 56 on screen
+09:19:30.156 2026-12-24T09:19:30Z  DEBUG  window    frame 59 on screen
+09:19:30.272 2026-12-24T09:19:30Z  DEBUG  window    frame 62 on screen
+09:19:30.392 2026-12-24T09:19:30Z  DEBUG  window    frame 65 on screen
+09:19:30.507 2026-12-24T09:19:30Z  DEBUG  window    frame 68 on screen
+09:19:30.635 2026-12-24T09:19:30Z  DEBUG  window    frame 71 on screen
+09:19:30.751 2026-12-24T09:19:30Z  DEBUG  window    frame 74 on screen
+09:19:30.870 2026-12-24T09:19:30Z  DEBUG  window    frame 77 on screen
+09:19:30.987 2026-12-24T09:19:30Z  DEBUG  window    frame 80 on screen
+09:19:31.115 2026-12-24T09:19:31Z  DEBUG  window    frame 83 on screen
+09:19:31.231 2026-12-24T09:19:31Z  DEBUG  window    frame 86 on screen
+09:19:31.351 2026-12-24T09:19:31Z  DEBUG  window    frame 89 on screen
+09:19:31.466 2026-12-24T09:19:31Z  DEBUG  window    frame 92 on screen
+09:19:31.595 2026-12-24T09:19:31Z  DEBUG  window    frame 95 on screen
+09:19:31.714 2026-12-24T09:19:31Z  DEBUG  window    frame 98 on screen
+09:19:31.830 2026-12-24T09:19:31Z  DEBUG  window    frame 101 on screen
+09:19:31.949 2026-12-24T09:19:31Z  DEBUG  window    frame 104 on screen
+09:19:32.078 2026-12-24T09:19:32Z  DEBUG  window    frame 107 on screen
+09:19:32.193 2026-12-24T09:19:32Z  DEBUG  window    frame 110 on screen
+09:19:32.309 2026-12-24T09:19:32Z  DEBUG  window    frame 113 on screen
+09:19:32.428 2026-12-24T09:19:32Z  DEBUG  window    frame 116 on screen
+09:19:32.557 2026-12-24T09:19:32Z  DEBUG  window    frame 119 on screen
+09:19:32.673 2026-12-24T09:19:32Z  DEBUG  window    frame 122 on screen
+09:19:32.793 2026-12-24T09:19:32Z  DEBUG  window    frame 125 on screen
+09:19:32.908 2026-12-24T09:19:32Z  DEBUG  window    frame 128 on screen
+09:19:33.036 2026-12-24T09:19:33Z  DEBUG  window    frame 131 on screen
+09:19:33.152 2026-12-24T09:19:33Z  DEBUG  window    frame 134 on screen
+09:19:33.272 2026-12-24T09:19:33Z  DEBUG  window    frame 137 on screen
+09:19:33.388 2026-12-24T09:19:33Z  DEBUG  window    frame 140 on screen
+09:19:33.515 2026-12-24T09:19:33Z  DEBUG  window    frame 143 on screen
+09:19:33.635 2026-12-24T09:19:33Z  DEBUG  window    frame 146 on screen
+09:19:33.751 2026-12-24T09:19:33Z  DEBUG  window    frame 149 on screen
+09:19:33.878 2026-12-24T09:19:33Z  DEBUG  window    frame 2 on screen
+09:19:33.994 2026-12-24T09:19:33Z  DEBUG  window    frame 5 on screen
+09:19:34.114 2026-12-24T09:19:34Z  DEBUG  window    frame 8 on screen
+09:19:34.242 2026-12-24T09:19:34Z  DEBUG  window    frame 11 on screen
+09:19:34.358 2026-12-24T09:19:34Z  DEBUG  window    frame 14 on screen
+09:19:34.473 2026-12-24T09:19:34Z  DEBUG  window    frame 17 on screen
+09:19:34.594 2026-12-24T09:19:34Z  DEBUG  window    frame 20 on screen
+09:19:34.722 2026-12-24T09:19:34Z  DEBUG  window    frame 23 on screen
+09:19:34.838 2026-12-24T09:19:34Z  DEBUG  window    frame 26 on screen
+09:19:34.958 2026-12-24T09:19:34Z  DEBUG  window    frame 29 on screen
+09:19:35.073 2026-12-24T09:19:35Z  DEBUG  window    frame 32 on screen
+09:19:35.201 2026-12-24T09:19:35Z  DEBUG  window    frame 35 on screen
+09:19:35.317 2026-12-24T09:19:35Z  DEBUG  window    frame 38 on screen
+09:19:35.437 2026-12-24T09:19:35Z  DEBUG  window    frame 41 on screen
+09:19:35.552 2026-12-24T09:19:35Z  DEBUG  window    frame 44 on screen
+09:19:35.681 2026-12-24T09:19:35Z  DEBUG  window    frame 47 on screen
+09:19:35.797 2026-12-24T09:19:35Z  DEBUG  window    frame 50 on screen
+09:19:35.915 2026-12-24T09:19:35Z  DEBUG  window    frame 53 on screen
+09:19:36.032 2026-12-24T09:19:36Z  DEBUG  window    frame 56 on screen
+09:19:36.160 2026-12-24T09:19:36Z  DEBUG  window    frame 59 on screen
+09:19:36.280 2026-12-24T09:19:36Z  DEBUG  window    frame 62 on screen
+09:19:36.396 2026-12-24T09:19:36Z  DEBUG  window    frame 65 on screen
+09:19:36.512 2026-12-24T09:19:36Z  DEBUG  window    frame 68 on screen
+09:19:36.640 2026-12-24T09:19:36Z  DEBUG  window    frame 71 on screen
+09:19:36.760 2026-12-24T09:19:36Z  DEBUG  window    frame 74 on screen
+09:19:36.876 2026-12-24T09:19:36Z  DEBUG  window    frame 77 on screen
+09:19:36.991 2026-12-24T09:19:36Z  DEBUG  window    frame 80 on screen
+09:19:37.119 2026-12-24T09:19:37Z  DEBUG  window    frame 83 on screen
+09:19:37.239 2026-12-24T09:19:37Z  DEBUG  window    frame 86 on screen
+09:19:37.355 2026-12-24T09:19:37Z  DEBUG  window    frame 89 on screen
+09:19:37.474 2026-12-24T09:19:37Z  DEBUG  window    frame 92 on screen
+09:19:37.603 2026-12-24T09:19:37Z  DEBUG  window    frame 95 on screen
+09:19:37.719 2026-12-24T09:19:37Z  DEBUG  window    frame 98 on screen
+09:19:37.833 2026-12-24T09:19:37Z  DEBUG  window    frame 101 on screen
+09:19:37.954 2026-12-24T09:19:37Z  DEBUG  window    frame 104 on screen
+09:19:38.082 2026-12-24T09:19:38Z  DEBUG  window    frame 107 on screen
+09:19:38.198 2026-12-24T09:19:38Z  DEBUG  window    frame 110 on screen
+09:19:38.314 2026-12-24T09:19:38Z  DEBUG  window    frame 113 on screen
+09:19:38.434 2026-12-24T09:19:38Z  DEBUG  window    frame 116 on screen
+09:19:38.562 2026-12-24T09:19:38Z  DEBUG  window    frame 119 on screen
+09:19:38.677 2026-12-24T09:19:38Z  DEBUG  window    frame 122 on screen
+09:19:38.797 2026-12-24T09:19:38Z  DEBUG  window    frame 125 on screen
+09:19:38.913 2026-12-24T09:19:38Z  DEBUG  window    frame 128 on screen
+09:19:39.041 2026-12-24T09:19:39Z  DEBUG  window    frame 131 on screen
+09:19:39.157 2026-12-24T09:19:39Z  DEBUG  window    frame 134 on screen
+09:19:39.277 2026-12-24T09:19:39Z  DEBUG  window    frame 137 on screen
+09:19:39.392 2026-12-24T09:19:39Z  DEBUG  window    frame 140 on screen
+09:19:39.519 2026-12-24T09:19:39Z  DEBUG  window    frame 143 on screen
+09:19:39.640 2026-12-24T09:19:39Z  DEBUG  window    frame 146 on screen
+09:19:39.756 2026-12-24T09:19:39Z  DEBUG  window    frame 149 on screen
+09:19:39.884 2026-12-24T09:19:39Z  DEBUG  window    frame 2 on screen
+09:19:39.999 2026-12-24T09:19:39Z  DEBUG  window    frame 5 on screen
+09:19:40.120 2026-12-24T09:19:40Z  DEBUG  window    frame 8 on screen
+09:19:40.248 2026-12-24T09:19:40Z  DEBUG  window    frame 11 on screen
+09:19:40.364 2026-12-24T09:19:40Z  DEBUG  window    frame 14 on screen
+09:19:40.479 2026-12-24T09:19:40Z  DEBUG  window    frame 17 on screen
+09:19:40.599 2026-12-24T09:19:40Z  DEBUG  window    frame 20 on screen
+09:19:40.727 2026-12-24T09:19:40Z  DEBUG  window    frame 23 on screen
+09:19:40.843 2026-12-24T09:19:40Z  DEBUG  window    frame 26 on screen
+09:19:40.959 2026-12-24T09:19:40Z  DEBUG  window    frame 29 on screen
+09:19:41.079 2026-12-24T09:19:41Z  DEBUG  window    frame 32 on screen
+09:19:41.207 2026-12-24T09:19:41Z  DEBUG  window    frame 35 on screen
+09:19:41.323 2026-12-24T09:19:41Z  DEBUG  window    frame 38 on screen
+09:19:41.443 2026-12-24T09:19:41Z  DEBUG  window    frame 41 on screen
+09:19:41.557 2026-12-24T09:19:41Z  DEBUG  window    frame 44 on screen
+09:19:41.687 2026-12-24T09:19:41Z  DEBUG  window    frame 47 on screen
+09:19:41.802 2026-12-24T09:19:41Z  DEBUG  window    frame 50 on screen
+09:19:41.922 2026-12-24T09:19:41Z  DEBUG  window    frame 53 on screen
+09:19:42.037 2026-12-24T09:19:42Z  DEBUG  window    frame 56 on screen
+09:19:42.166 2026-12-24T09:19:42Z  DEBUG  window    frame 59 on screen
+09:19:42.282 2026-12-24T09:19:42Z  DEBUG  window    frame 62 on screen
+09:19:42.402 2026-12-24T09:19:42Z  DEBUG  window    frame 65 on screen
+09:19:42.518 2026-12-24T09:19:42Z  DEBUG  window    frame 68 on screen
+09:19:42.646 2026-12-24T09:19:42Z  DEBUG  window    frame 71 on screen
+09:19:42.766 2026-12-24T09:19:42Z  DEBUG  window    frame 74 on screen
+09:19:42.881 2026-12-24T09:19:42Z  DEBUG  window    frame 77 on screen
+09:19:42.997 2026-12-24T09:19:42Z  DEBUG  window    frame 80 on screen
+09:19:43.125 2026-12-24T09:19:43Z  DEBUG  window    frame 83 on screen
+09:19:43.245 2026-12-24T09:19:43Z  DEBUG  window    frame 86 on screen
+09:19:43.361 2026-12-24T09:19:43Z  DEBUG  window    frame 89 on screen
+09:19:43.476 2026-12-24T09:19:43Z  DEBUG  window    frame 92 on screen
+09:19:43.603 2026-12-24T09:19:43Z  DEBUG  window    frame 95 on screen
+09:19:43.724 2026-12-24T09:19:43Z  DEBUG  window    frame 98 on screen
+09:19:43.840 2026-12-24T09:19:43Z  DEBUG  window    frame 101 on screen
+09:19:43.960 2026-12-24T09:19:43Z  DEBUG  window    frame 104 on screen
+09:19:44.088 2026-12-24T09:19:44Z  DEBUG  window    frame 107 on screen
+09:19:44.204 2026-12-24T09:19:44Z  DEBUG  window    frame 110 on screen
+09:19:44.320 2026-12-24T09:19:44Z  DEBUG  window    frame 113 on screen
+09:19:44.440 2026-12-24T09:19:44Z  DEBUG  window    frame 116 on screen
+09:19:44.563 2026-12-24T09:19:44Z  DEBUG  window    frame 119 on screen
+09:19:44.684 2026-12-24T09:19:44Z  DEBUG  window    frame 122 on screen
+09:19:44.799 2026-12-24T09:19:44Z  DEBUG  window    frame 125 on screen
+09:19:44.919 2026-12-24T09:19:44Z  DEBUG  window    frame 128 on screen
+09:19:45.048 2026-12-24T09:19:45Z  DEBUG  window    frame 131 on screen
+09:19:45.163 2026-12-24T09:19:45Z  DEBUG  window    frame 134 on screen
+09:19:45.279 2026-12-24T09:19:45Z  DEBUG  window    frame 137 on screen
+09:19:45.399 2026-12-24T09:19:45Z  DEBUG  window    frame 140 on screen
+09:19:45.527 2026-12-24T09:19:45Z  DEBUG  window    frame 143 on screen
+09:19:45.642 2026-12-24T09:19:45Z  DEBUG  window    frame 146 on screen
+09:19:45.763 2026-12-24T09:19:45Z  DEBUG  window    frame 149 on screen
+09:19:45.891 2026-12-24T09:19:45Z  DEBUG  window    frame 2 on screen
+09:19:46.007 2026-12-24T09:19:46Z  DEBUG  window    frame 5 on screen
+09:19:46.122 2026-12-24T09:19:46Z  DEBUG  window    frame 8 on screen
+09:19:46.251 2026-12-24T09:19:46Z  DEBUG  window    frame 11 on screen
+09:19:46.370 2026-12-24T09:19:46Z  DEBUG  window    frame 14 on screen
+09:19:46.486 2026-12-24T09:19:46Z  DEBUG  window    frame 17 on screen
+09:19:46.604 2026-12-24T09:19:46Z  DEBUG  window    frame 20 on screen
+09:19:46.730 2026-12-24T09:19:46Z  DEBUG  window    frame 23 on screen
+09:19:56.306 2026-12-24T09:19:56Z  DEBUG  window    frame 25 on screen
+09:19:56.309 2026-12-24T09:19:56Z  INFO   player    opened ~/magplay/fixtures/out/5994-g60.mp4 (360 frames at 60000/1001)
+09:19:56.409 2026-12-24T09:19:56Z  DEBUG  window    frame 5 on screen
+09:19:56.509 2026-12-24T09:19:56Z  DEBUG  window    frame 11 on screen
+09:19:56.626 2026-12-24T09:19:56Z  DEBUG  window    frame 18 on screen
+09:19:56.742 2026-12-24T09:19:56Z  DEBUG  window    frame 25 on screen
+09:19:56.859 2026-12-24T09:19:56Z  DEBUG  window    frame 32 on screen
+09:19:56.959 2026-12-24T09:19:56Z  DEBUG  window    frame 38 on screen
+09:19:57.076 2026-12-24T09:19:57Z  DEBUG  window    frame 45 on screen
+09:19:57.176 2026-12-24T09:19:57Z  DEBUG  window    frame 51 on screen
+09:19:57.292 2026-12-24T09:19:57Z  DEBUG  window    frame 58 on screen
+09:19:57.408 2026-12-24T09:19:57Z  DEBUG  window    frame 65 on screen
+09:19:57.509 2026-12-24T09:19:57Z  DEBUG  window    frame 71 on screen
+09:19:57.626 2026-12-24T09:19:57Z  DEBUG  window    frame 78 on screen
+09:19:57.726 2026-12-24T09:19:57Z  DEBUG  window    frame 84 on screen
+09:19:57.842 2026-12-24T09:19:57Z  DEBUG  window    frame 91 on screen
+09:19:57.942 2026-12-24T09:19:57Z  DEBUG  window    frame 97 on screen
+09:19:58.059 2026-12-24T09:19:58Z  DEBUG  window    frame 104 on screen
+09:19:58.176 2026-12-24T09:19:58Z  DEBUG  window    frame 111 on screen
+09:19:58.292 2026-12-24T09:19:58Z  DEBUG  window    frame 118 on screen
+09:19:58.409 2026-12-24T09:19:58Z  DEBUG  window    frame 125 on screen
+09:19:58.509 2026-12-24T09:19:58Z  DEBUG  window    frame 131 on screen
+09:19:58.626 2026-12-24T09:19:58Z  DEBUG  window    frame 138 on screen
+09:19:58.743 2026-12-24T09:19:58Z  DEBUG  window    frame 145 on screen
+09:19:58.859 2026-12-24T09:19:58Z  DEBUG  window    frame 152 on screen
+09:19:58.976 2026-12-24T09:19:58Z  DEBUG  window    frame 159 on screen
+09:19:59.092 2026-12-24T09:19:59Z  DEBUG  window    frame 166 on screen
+09:19:59.209 2026-12-24T09:19:59Z  DEBUG  window    frame 173 on screen
+09:19:59.325 2026-12-24T09:19:59Z  DEBUG  window    frame 180 on screen
+09:19:59.426 2026-12-24T09:19:59Z  DEBUG  window    frame 186 on screen
+09:19:59.542 2026-12-24T09:19:59Z  DEBUG  window    frame 193 on screen
+09:19:59.659 2026-12-24T09:19:59Z  DEBUG  window    frame 200 on screen
+09:19:59.759 2026-12-24T09:19:59Z  DEBUG  window    frame 206 on screen
+09:19:59.859 2026-12-24T09:19:59Z  DEBUG  window    frame 212 on screen
+09:19:59.975 2026-12-24T09:19:59Z  DEBUG  window    frame 219 on screen
+09:20:00.076 2026-12-24T09:20:00Z  DEBUG  window    frame 225 on screen
+09:20:00.192 2026-12-24T09:20:00Z  DEBUG  window    frame 232 on screen
+09:20:00.308 2026-12-24T09:20:00Z  DEBUG  window    frame 239 on screen
+09:20:00.409 2026-12-24T09:20:00Z  DEBUG  window    frame 245 on screen
+09:20:00.525 2026-12-24T09:20:00Z  DEBUG  window    frame 252 on screen
+09:20:00.626 2026-12-24T09:20:00Z  DEBUG  window    frame 258 on screen
+09:20:00.743 2026-12-24T09:20:00Z  DEBUG  window    frame 265 on screen
+09:20:00.859 2026-12-24T09:20:00Z  DEBUG  window    frame 272 on screen
+09:20:00.975 2026-12-24T09:20:00Z  DEBUG  window    frame 279 on screen
+09:20:01.076 2026-12-24T09:20:01Z  DEBUG  window    frame 285 on screen
+09:20:01.192 2026-12-24T09:20:01Z  DEBUG  window    frame 292 on screen
+09:20:01.309 2026-12-24T09:20:01Z  DEBUG  window    frame 299 on screen
+09:20:01.410 2026-12-24T09:20:01Z  DEBUG  window    frame 305 on screen
+09:20:01.526 2026-12-24T09:20:01Z  DEBUG  window    frame 312 on screen
+09:20:01.642 2026-12-24T09:20:01Z  DEBUG  window    frame 319 on screen
+09:20:01.759 2026-12-24T09:20:01Z  DEBUG  window    frame 326 on screen
+09:20:01.876 2026-12-24T09:20:01Z  DEBUG  window    frame 333 on screen
+09:20:01.976 2026-12-24T09:20:01Z  DEBUG  window    frame 339 on screen
+09:20:02.093 2026-12-24T09:20:02Z  DEBUG  window    frame 346 on screen
+09:20:02.152 2026-12-24T09:20:02Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:20:02.153 2026-12-24T09:20:02Z  DEBUG  sound     the clip's sound has ended
+09:20:02.209 2026-12-24T09:20:02Z  DEBUG  window    frame 353 on screen
+09:20:02.330 2026-12-24T09:20:02Z  DEBUG  window    frame 0 on screen
+09:20:02.434 2026-12-24T09:20:02Z  DEBUG  window    frame 6 on screen
+09:20:02.550 2026-12-24T09:20:02Z  DEBUG  window    frame 13 on screen
+09:20:02.666 2026-12-24T09:20:02Z  DEBUG  window    frame 20 on screen
+09:20:02.786 2026-12-24T09:20:02Z  DEBUG  window    frame 27 on screen
+09:20:02.902 2026-12-24T09:20:02Z  DEBUG  window    frame 34 on screen
+09:20:03.022 2026-12-24T09:20:03Z  DEBUG  window    frame 41 on screen
+09:20:03.138 2026-12-24T09:20:03Z  DEBUG  window    frame 48 on screen
+09:20:03.253 2026-12-24T09:20:03Z  DEBUG  window    frame 55 on screen
+09:20:03.361 2026-12-24T09:20:03Z  DEBUG  window    frame 62 on screen
+09:20:03.468 2026-12-24T09:20:03Z  DEBUG  window    frame 68 on screen
+09:20:03.584 2026-12-24T09:20:03Z  DEBUG  window    frame 75 on screen
+09:20:03.704 2026-12-24T09:20:03Z  DEBUG  window    frame 82 on screen
+09:20:03.820 2026-12-24T09:20:03Z  DEBUG  window    frame 89 on screen
+09:20:03.936 2026-12-24T09:20:03Z  DEBUG  window    frame 96 on screen
+09:20:04.056 2026-12-24T09:20:04Z  DEBUG  window    frame 103 on screen
+09:20:04.172 2026-12-24T09:20:04Z  DEBUG  window    frame 110 on screen
+09:20:04.279 2026-12-24T09:20:04Z  DEBUG  window    frame 117 on screen
+09:20:04.387 2026-12-24T09:20:04Z  DEBUG  window    frame 123 on screen
+09:20:04.503 2026-12-24T09:20:04Z  DEBUG  window    frame 130 on screen
+09:20:04.618 2026-12-24T09:20:04Z  DEBUG  window    frame 137 on screen
+09:20:04.738 2026-12-24T09:20:04Z  DEBUG  window    frame 144 on screen
+09:20:04.854 2026-12-24T09:20:04Z  DEBUG  window    frame 151 on screen
+09:20:04.974 2026-12-24T09:20:04Z  DEBUG  window    frame 158 on screen
+09:20:05.089 2026-12-24T09:20:05Z  DEBUG  window    frame 165 on screen
+09:20:05.205 2026-12-24T09:20:05Z  DEBUG  window    frame 172 on screen
+09:20:05.313 2026-12-24T09:20:05Z  DEBUG  window    frame 179 on screen
+09:20:05.420 2026-12-24T09:20:05Z  DEBUG  window    frame 185 on screen
+09:20:05.525 2026-12-24T09:20:05Z  DEBUG  window    frame 191 on screen
+09:20:05.642 2026-12-24T09:20:05Z  DEBUG  window    frame 198 on screen
+09:20:05.742 2026-12-24T09:20:05Z  DEBUG  window    frame 204 on screen
+09:20:05.859 2026-12-24T09:20:05Z  DEBUG  window    frame 211 on screen
+09:20:05.975 2026-12-24T09:20:05Z  DEBUG  window    frame 218 on screen
+09:20:06.075 2026-12-24T09:20:06Z  DEBUG  window    frame 224 on screen
+09:20:06.175 2026-12-24T09:20:06Z  DEBUG  window    frame 230 on screen
+09:20:06.292 2026-12-24T09:20:06Z  DEBUG  window    frame 237 on screen
+09:20:06.392 2026-12-24T09:20:06Z  DEBUG  window    frame 243 on screen
+09:20:06.492 2026-12-24T09:20:06Z  DEBUG  window    frame 249 on screen
+09:20:06.592 2026-12-24T09:20:06Z  DEBUG  window    frame 255 on screen
+09:20:06.709 2026-12-24T09:20:06Z  DEBUG  window    frame 262 on screen
+09:20:06.826 2026-12-24T09:20:06Z  DEBUG  window    frame 269 on screen
+09:20:06.942 2026-12-24T09:20:06Z  DEBUG  window    frame 276 on screen
+09:20:07.059 2026-12-24T09:20:07Z  DEBUG  window    frame 283 on screen
+09:20:07.175 2026-12-24T09:20:07Z  DEBUG  window    frame 290 on screen
+09:20:07.276 2026-12-24T09:20:07Z  DEBUG  window    frame 296 on screen
+09:20:07.392 2026-12-24T09:20:07Z  DEBUG  window    frame 303 on screen
+09:20:07.492 2026-12-24T09:20:07Z  DEBUG  window    frame 309 on screen
+09:20:07.592 2026-12-24T09:20:07Z  DEBUG  window    frame 315 on screen
+09:20:07.709 2026-12-24T09:20:07Z  DEBUG  window    frame 322 on screen
+09:20:07.825 2026-12-24T09:20:07Z  DEBUG  window    frame 329 on screen
+09:20:07.926 2026-12-24T09:20:07Z  DEBUG  window    frame 335 on screen
+09:20:08.042 2026-12-24T09:20:08Z  DEBUG  window    frame 342 on screen
+09:20:08.159 2026-12-24T09:20:08Z  DEBUG  window    frame 349 on screen
+09:20:08.168 2026-12-24T09:20:08Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:20:08.168 2026-12-24T09:20:08Z  DEBUG  sound     the clip's sound has ended
+09:20:08.259 2026-12-24T09:20:08Z  DEBUG  window    frame 355 on screen
+09:20:08.364 2026-12-24T09:20:08Z  DEBUG  window    frame 1 on screen
+09:20:08.481 2026-12-24T09:20:08Z  DEBUG  window    frame 8 on screen
+09:20:08.596 2026-12-24T09:20:08Z  DEBUG  window    frame 15 on screen
+09:20:08.717 2026-12-24T09:20:08Z  DEBUG  window    frame 22 on screen
+09:20:08.832 2026-12-24T09:20:08Z  DEBUG  window    frame 29 on screen
+09:20:08.948 2026-12-24T09:20:08Z  DEBUG  window    frame 36 on screen
+09:20:09.068 2026-12-24T09:20:09Z  DEBUG  window    frame 43 on screen
+09:20:09.184 2026-12-24T09:20:09Z  DEBUG  window    frame 50 on screen
+09:20:09.304 2026-12-24T09:20:09Z  DEBUG  window    frame 57 on screen
+09:20:09.420 2026-12-24T09:20:09Z  DEBUG  window    frame 64 on screen
+09:20:09.536 2026-12-24T09:20:09Z  DEBUG  window    frame 71 on screen
+09:20:09.643 2026-12-24T09:20:09Z  DEBUG  window    frame 78 on screen
+09:20:09.751 2026-12-24T09:20:09Z  DEBUG  window    frame 84 on screen
+09:20:09.867 2026-12-24T09:20:09Z  DEBUG  window    frame 91 on screen
+09:20:09.987 2026-12-24T09:20:09Z  DEBUG  window    frame 98 on screen
+09:20:10.103 2026-12-24T09:20:10Z  DEBUG  window    frame 105 on screen
+09:20:10.219 2026-12-24T09:20:10Z  DEBUG  window    frame 112 on screen
+09:20:10.335 2026-12-24T09:20:10Z  DEBUG  window    frame 119 on screen
+09:20:10.455 2026-12-24T09:20:10Z  DEBUG  window    frame 126 on screen
+09:20:10.570 2026-12-24T09:20:10Z  DEBUG  window    frame 133 on screen
+09:20:10.678 2026-12-24T09:20:10Z  DEBUG  window    frame 140 on screen
+09:20:10.785 2026-12-24T09:20:10Z  DEBUG  window    frame 146 on screen
+09:20:10.901 2026-12-24T09:20:10Z  DEBUG  window    frame 153 on screen
+09:20:11.020 2026-12-24T09:20:11Z  DEBUG  window    frame 160 on screen
+09:20:11.136 2026-12-24T09:20:11Z  DEBUG  window    frame 167 on screen
+09:20:11.253 2026-12-24T09:20:11Z  DEBUG  window    frame 174 on screen
+09:20:11.372 2026-12-24T09:20:11Z  DEBUG  window    frame 181 on screen
+09:20:11.488 2026-12-24T09:20:11Z  DEBUG  window    frame 188 on screen
+09:20:11.596 2026-12-24T09:20:11Z  DEBUG  window    frame 195 on screen
+09:20:11.704 2026-12-24T09:20:11Z  DEBUG  window    frame 201 on screen
+09:20:11.819 2026-12-24T09:20:11Z  DEBUG  window    frame 208 on screen
+09:20:11.935 2026-12-24T09:20:11Z  DEBUG  window    frame 215 on screen
+09:20:12.055 2026-12-24T09:20:12Z  DEBUG  window    frame 222 on screen
+09:20:12.171 2026-12-24T09:20:12Z  DEBUG  window    frame 229 on screen
+09:20:12.291 2026-12-24T09:20:12Z  DEBUG  window    frame 236 on screen
+09:20:12.392 2026-12-24T09:20:12Z  DEBUG  window    frame 242 on screen
+09:20:12.507 2026-12-24T09:20:12Z  DEBUG  window    frame 249 on screen
+09:20:12.609 2026-12-24T09:20:12Z  DEBUG  window    frame 255 on screen
+09:20:12.725 2026-12-24T09:20:12Z  DEBUG  window    frame 262 on screen
+09:20:12.826 2026-12-24T09:20:12Z  DEBUG  window    frame 268 on screen
+09:20:12.926 2026-12-24T09:20:12Z  DEBUG  window    frame 274 on screen
+09:20:13.042 2026-12-24T09:20:13Z  DEBUG  window    frame 281 on screen
+09:20:13.142 2026-12-24T09:20:13Z  DEBUG  window    frame 287 on screen
+09:20:13.242 2026-12-24T09:20:13Z  DEBUG  window    frame 293 on screen
+09:20:13.342 2026-12-24T09:20:13Z  DEBUG  window    frame 299 on screen
+09:20:13.459 2026-12-24T09:20:13Z  DEBUG  window    frame 306 on screen
+09:20:13.559 2026-12-24T09:20:13Z  DEBUG  window    frame 312 on screen
+09:20:13.676 2026-12-24T09:20:13Z  DEBUG  window    frame 319 on screen
+09:20:13.792 2026-12-24T09:20:13Z  DEBUG  window    frame 326 on screen
+09:20:13.892 2026-12-24T09:20:13Z  DEBUG  window    frame 332 on screen
+09:20:13.992 2026-12-24T09:20:13Z  DEBUG  window    frame 338 on screen
+09:20:14.109 2026-12-24T09:20:14Z  DEBUG  window    frame 345 on screen
+09:20:14.185 2026-12-24T09:20:14Z  DEBUG  media     audio stream 0: nothing more from the resampler: Output changed
+09:20:14.186 2026-12-24T09:20:14Z  DEBUG  sound     the clip's sound has ended
+09:20:14.209 2026-12-24T09:20:14Z  DEBUG  window    frame 351 on screen
+09:20:14.309 2026-12-24T09:20:14Z  DEBUG  window    frame 357 on screen
+09:20:14.412 2026-12-24T09:20:14Z  DEBUG  window    frame 3 on screen
+09:20:14.520 2026-12-24T09:20:14Z  DEBUG  window    frame 9 on screen
+09:20:14.635 2026-12-24T09:20:14Z  DEBUG  window    frame 16 on screen
+09:20:14.743 2026-12-24T09:20:14Z  DEBUG  window    frame 23 on screen
+09:20:14.850 2026-12-24T09:20:14Z  DEBUG  window    frame 29 on screen
+09:20:14.966 2026-12-24T09:20:14Z  DEBUG  window    frame 36 on screen
+09:20:15.082 2026-12-24T09:20:15Z  DEBUG  window    frame 43 on screen
+09:20:15.202 2026-12-24T09:20:15Z  DEBUG  window    frame 50 on screen
+09:20:15.318 2026-12-24T09:20:15Z  DEBUG  window    frame 57 on screen
+09:20:15.434 2026-12-24T09:20:15Z  DEBUG  window    frame 64 on screen
+09:20:15.553 2026-12-24T09:20:15Z  DEBUG  window    frame 71 on screen
+09:20:15.661 2026-12-24T09:20:15Z  DEBUG  window    frame 78 on screen
+09:20:15.764 2026-12-24T09:20:15Z  DEBUG  window    frame 84 on screen
+09:20:15.884 2026-12-24T09:20:15Z  DEBUG  window    frame 91 on screen
+09:20:16.000 2026-12-24T09:20:16Z  DEBUG  window    frame 98 on screen
+09:20:16.117 2026-12-24T09:20:16Z  DEBUG  window    frame 105 on screen
+09:20:16.236 2026-12-24T09:20:16Z  DEBUG  window    frame 112 on screen
+09:20:16.352 2026-12-24T09:20:16Z  DEBUG  window    frame 119 on screen
+09:20:16.472 2026-12-24T09:20:16Z  DEBUG  window    frame 126 on screen
+09:20:16.588 2026-12-24T09:20:16Z  DEBUG  window    frame 133 on screen
+09:20:16.695 2026-12-24T09:20:16Z  DEBUG  window    frame 140 on screen
+09:20:16.803 2026-12-24T09:20:16Z  DEBUG  window    frame 146 on screen
+09:20:16.918 2026-12-24T09:20:16Z  DEBUG  window    frame 153 on screen
+09:20:17.034 2026-12-24T09:20:17Z  DEBUG  window    frame 160 on screen
+09:20:17.154 2026-12-24T09:20:17Z  DEBUG  window    frame 167 on screen
+09:20:17.269 2026-12-24T09:20:17Z  DEBUG  window    frame 174 on screen
+09:20:17.386 2026-12-24T09:20:17Z  DEBUG  window    frame 180 on screen
+09:21:12.872 2026-12-24T09:21:12Z  INFO   player    opened ~/magplay/fixtures/out/2997-g30.mp4 (180 frames at 30000/1001)
+09:21:12.892 2026-12-24T09:21:12Z  DEBUG  window    frame 60 on screen
+09:21:13.839 2026-12-24T09:21:13Z  INFO   main      magplay ended: the host sent quit

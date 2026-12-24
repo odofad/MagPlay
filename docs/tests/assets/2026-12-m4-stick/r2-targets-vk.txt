@@ -1,0 +1,20 @@
+open proxy -> first frame (ms): median 21 of [51.0, 21.0, 19.0]
+open 25-g25 -> first frame (ms): median 18 of [18.0, 19.0, 15.0]
+  round 1: 249:55 120:34 299:28 10:19 200:58
+  round 2: 249:53 120:70 299:21 10:13 200:47
+  round 3: 249:58 120:32 299:29 10:14 200:74
+seek, worst of five on 25-g250 (ms): median 70 of [58.0, 70.0, 74.0]
+  round 1: 9999:39 120:33 5000:34 333:67 7777:34
+  round 2: 9999:32 120:35 5000:20 333:25 7777:25
+  round 3: 9999:32 120:38 5000:22 333:33 7777:30
+seek, worst of five on the proxy (ms): median 38 of [67.0, 35.0, 38.0]
+step back inside the cache after 3 s of play (ms): median 2 of [3.0, 2.0, 2.0]
+CPU 30 s 25-g25, overlay on: 11.3 % of a core
+CPU 30 s 5994-g60, overlay on: 31.8 % of a core
+CPU 30 s 25-g25, overlay off: 9.5 % of a core
+CPU 30 s 5994-g60, overlay off: 27.3 % of a core
+CPU 30 s paused, overlay on: 1.4 % of a core
+underran lines in this run: 0
+249:65 499:75 749:67 999:79
+249:54 499:59 749:58 999:67
+249:62 499:59 749:66 999:68

@@ -16,7 +16,7 @@ The first line MagPlay writes is `hello`, once. It ends on `quit`, or when the h
 ← {"event": "ok", "id": 1}
 ```
 
-A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read. A known command with a field that will not do gets `bad_value`. A field from a later version is ignored. MagPlay never exits over a bad line.
+A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read. A known command with a field that will not do gets `bad_value`. A field MagPlay does not know, in a command it does (one from a later version, or a host's typo), is passed over without a word, so an older MagPlay plays on under a newer host; a host author checks a new field by its effect. MagPlay never exits over a bad line.
 
 ```transcript lines_that_are_not_commands
 → not json

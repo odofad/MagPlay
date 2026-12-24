@@ -29,7 +29,7 @@ from pathlib import Path
 
 TIMEOUT_S = 20
 WAIT_S = 10
-LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ  ")
+LOG_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z  ")
 LOG_VERSION = re.compile(r"\bmagplay \S+ started$")
 
 

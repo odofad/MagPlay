@@ -2,7 +2,8 @@
 //! to a daily file `$XDG_STATE_HOME/magplay/logs/YYYY-MM-DD.log` (UTC days).
 //!
 //! The line format is Magvault's, so the two logs read alike:
-//! `2026-12-18T13:58:03Z  INFO   audio     message`: UTC time, the level padded to 5, the
+//! `2026-12-18T13:58:03.120Z  INFO   audio     message`: UTC time to the millisecond (Magvault's
+//! format with the milliseconds added, PLAN §11, 24 December 2026), the level padded to 5, the
 //! module padded to 8, then the message. Every control character in a message is escaped
 //! (`\n`, `\u{1b}`), so a file name cannot add lines or terminal sequences.
 //!
@@ -79,6 +80,13 @@ pub fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
+/// Milliseconds since 1970 in UTC, now: the log lines' clock (a test reads them to the
+/// millisecond, as the stick's did on 24 December 2026).
+#[must_use]
+pub fn now_millis() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 /// A UTC date and time.
 struct Utc {
     year: i64,
@@ -116,10 +124,11 @@ fn utc_date(secs: i64) -> String {
     format!("{:04}-{:02}-{:02}", t.year, t.month, t.day)
 }
 
-/// `2026-12-18T13:58:03Z`.
-fn iso_utc(secs: i64) -> String {
-    let t = utc(secs);
-    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z", t.year, t.month, t.day, t.hour, t.minute, t.second)
+/// `2026-12-18T13:58:03.120Z`: to the millisecond.
+fn iso_utc_millis(millis: i64) -> String {
+    let t = utc(millis.div_euclid(1000));
+    let ms = millis.rem_euclid(1000);
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{ms:03}Z", t.year, t.month, t.day, t.hour, t.minute, t.second)
 }
 
 /// `text` with every control character escaped, as Magvault's `util::esc`.
@@ -142,10 +151,10 @@ pub fn module_name(path: &str) -> &str {
     path.split("::").nth(1).unwrap_or("main")
 }
 
-/// One entry, as a line with its newline.
+/// One entry, as a line with its newline, at `millis` since 1970.
 #[must_use]
-pub fn entry(secs: i64, level: Level, module: &str, message: &str) -> String {
-    format!("{}  {:<5}  {:<8}  {}\n", iso_utc(secs), level.as_str(), module, escape(message))
+pub fn entry(millis: i64, level: Level, module: &str, message: &str) -> String {
+    format!("{}  {:<5}  {:<8}  {}\n", iso_utc_millis(millis), level.as_str(), module, escape(message))
 }
 
 /// The daily file for the UTC day of `secs`.
@@ -204,7 +213,7 @@ pub struct Logger {
 
 impl Logger {
     /// A logger writing to `stderr` and to daily files in `folder` (none if `None`), with the
-    /// time from `clock` in seconds since 1970.
+    /// time from `clock` in milliseconds since 1970.
     #[must_use]
     pub fn new(folder: Option<PathBuf>, debug: DebugLines, stderr: Box<dyn Write + Send>, clock: fn() -> i64) -> Self {
         Self { folder, debug, stderr, clock }
@@ -220,7 +229,7 @@ impl Logger {
         // Best effort: standard error that cannot be written has nowhere to report to.
         let _ = self.stderr.write_all(line.as_bytes());
         if let Some(folder) = &self.folder {
-            let path = file_for(folder, now);
+            let path = file_for(folder, now.div_euclid(1000));
             let written = std::fs::create_dir_all(folder)
                 .and_then(|()| OpenOptions::new().create(true).append(true).open(&path))
                 .and_then(|mut f| f.write_all(line.as_bytes()));
@@ -245,7 +254,7 @@ fn sink() -> MutexGuard<'static, Option<Logger>> {
 /// Starts the log: standard error, and daily files in `folder` (pruned to [`KEEP_DAYS`]).
 pub fn start(folder: Option<PathBuf>, debug: DebugLines) {
     let pruned = folder.as_deref().map(|f| prune(f, now_secs(), KEEP_DAYS));
-    *sink() = Some(Logger::new(folder, debug, Box::new(std::io::stderr()), now_secs));
+    *sink() = Some(Logger::new(folder, debug, Box::new(std::io::stderr()), now_millis));
     if let Some(Err(e)) = pruned {
         // Old log files stay; MagPlay runs on. Said once the log can say it.
         write(Level::Warn, module_path!(), &format!("cannot remove old log files: {e}"));

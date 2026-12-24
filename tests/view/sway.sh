@@ -46,7 +46,7 @@ export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 
 # The log lines a test may read, whole, as the log module writes them (rulebook §9):
 # "<time>  DEBUG  <module>  <message>", the message as the code gives it.
-log_line() { grep -qE "^[0-9T:Z-]+  $1  [a-z_]+ +$2\$" "$3"; }
+log_line() { grep -qE "^[0-9T:.Z-]+  $1  [a-z_]+ +$2\$" "$3"; }
 on_screen() { log_line DEBUG "frame $1 on screen" "$2"; }
 
 fails=0

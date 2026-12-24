@@ -125,19 +125,27 @@ const PADDING: f32 = 0.4;
 /// Lines are this many text sizes apart.
 const LEADING: f32 = 1.25;
 
-/// One glyph drawn: where its pixels sit from the pen (left, baseline), and its coverage.
+/// One glyph drawn: where its pixels sit from the pen (left, baseline), and its coverage,
+/// a byte a pixel.
 struct Raster {
     left: i32,
     top: i32,
     width: u32,
-    coverage: Vec<f32>,
+    coverage: Vec<u8>,
     advance: f32,
 }
 
-/// Draws lines of text with one font, keeping each glyph it has drawn at each size.
+/// Draws lines of text with one font, keeping each glyph it has drawn at each size. The
+/// block is set anew for every frame while playing (its frame line changes), so this path
+/// is integer work on bytes with nothing allocated but the block itself (the stick's
+/// `perf` of 24 December 2026 found a third of a core in rounding and collecting here).
 pub struct Typesetter {
     font: FontVec,
     cache: HashMap<(u32, char), Raster>,
+    /// The ground's and the text's alpha for each coverage byte.
+    alpha: [u8; 256],
+    /// The block's coverage, kept between blocks.
+    scratch: Vec<u8>,
 }
 
 impl Typesetter {
@@ -147,7 +155,11 @@ impl Typesetter {
     ///
     /// The font's own, when the bytes are not a font.
     pub fn new(font: Vec<u8>) -> Result<Self, ab_glyph::InvalidFont> {
-        Ok(Self { font: FontVec::try_from_vec(font)?, cache: HashMap::new() })
+        let mut alpha = [0u8; 256];
+        for (c, a) in alpha.iter_mut().enumerate() {
+            *a = byte(GROUND + (1.0 - GROUND) * (c as f32 / 255.0));
+        }
+        Ok(Self { font: FontVec::try_from_vec(font)?, cache: HashMap::new(), alpha, scratch: Vec::new() })
     }
 
     /// The glyph for `c` at `px`, drawn once and kept. Tenths of a pixel of size are
@@ -173,27 +185,41 @@ impl Typesetter {
         let widest = lines.iter().map(|l| self.width_of(px, l)).fold(0.0, f32::max);
         let width = pixels(widest + 2.0 * padding).max(1);
         let height = pixels(leading * lines.len() as f32 + 2.0 * padding).max(1);
-        let mut coverage = vec![0.0f32; (width * height) as usize];
+        let (w, h) = (index(width), index(height));
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.clear();
+        scratch.resize(w * h, 0);
         for (row, line) in lines.iter().enumerate() {
             let baseline = padding + leading * row as f32 + ascent;
             let mut pen = padding;
             for c in line.chars() {
                 let raster = self.raster(px, c);
                 let (x0, y0) = (whole(pen) + raster.left, whole(baseline) + raster.top);
-                for (row, columns) in raster.coverage.chunks(raster.width.max(1) as usize).enumerate() {
-                    let Some(y) = u32::try_from(y0 + whole(row as f32)).ok().filter(|&y| y < height) else { continue };
-                    for (column, &c) in columns.iter().enumerate() {
-                        let Some(x) = u32::try_from(x0 + whole(column as f32)).ok().filter(|&x| x < width) else {
+                let gw = index(raster.width).max(1);
+                // The glyph's columns inside the block, once per glyph; then whole rows.
+                let (from, to) = (x0.max(0), (x0 + signed(gw)).min(signed(w)));
+                if from < to {
+                    for (gy, columns) in raster.coverage.chunks(gw).enumerate() {
+                        let y = y0 + signed(gy);
+                        if y < 0 || y >= signed(h) {
                             continue;
-                        };
-                        let p = &mut coverage[(y * width + x) as usize];
-                        *p = p.max(c);
+                        }
+                        let dst = &mut scratch[index(y) * w + index(from)..index(y) * w + index(to)];
+                        let src = &columns[index(from - x0)..index(to - x0)];
+                        for (d, &s) in dst.iter_mut().zip(src) {
+                            *d = (*d).max(s);
+                        }
                     }
                 }
                 pen += raster.advance;
             }
         }
-        Block { width, height, rgba: rgba_of(&coverage) }
+        let mut rgba = Vec::with_capacity(w * h * 4);
+        for &c in &scratch {
+            rgba.extend_from_slice(&[c, c, c, self.alpha[usize::from(c)]]);
+        }
+        self.scratch = scratch;
+        Block { width, height, rgba }
     }
 }
 
@@ -208,10 +234,10 @@ fn raster_of(font: &FontVec, px: f32, c: char) -> Raster {
     };
     let bounds = outlined.px_bounds();
     let (width, height) = (pixels(bounds.width()), pixels(bounds.height()));
-    let mut coverage = vec![0.0; (width * height) as usize];
+    let mut coverage = vec![0; index(width * height)];
     outlined.draw(|x, y, c| {
-        if let Some(p) = coverage.get_mut((y * width + x) as usize) {
-            *p = c;
+        if let Some(p) = coverage.get_mut(index(y * width + x)) {
+            *p = byte(c);
         }
     });
     Raster { left: whole(bounds.min.x), top: whole(bounds.min.y), width, coverage, advance }
@@ -223,15 +249,14 @@ fn byte(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-/// White text over a dark ground, premultiplied: `(c, c, c, GROUND + (1 - GROUND) c)`.
-fn rgba_of(coverage: &[f32]) -> Vec<u8> {
-    coverage
-        .iter()
-        .flat_map(|&c| {
-            let text = byte(c);
-            [text, text, text, byte(GROUND + (1.0 - GROUND) * c)]
-        })
-        .collect()
+/// A pixel count as an index.
+fn index(v: impl TryInto<usize>) -> usize {
+    v.try_into().unwrap_or(0)
+}
+
+/// A pixel count as a signed offset.
+fn signed(v: usize) -> i32 {
+    i32::try_from(v).unwrap_or(i32::MAX)
 }
 
 #[cfg(test)]

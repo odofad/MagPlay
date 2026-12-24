@@ -1,0 +1,8 @@
+{"cmd":"open","path":"@FIXTURES@/mono4.mp4","frame":10,"from_a_later_version":{"deep":[1,{"x":null}]},"Frame":99,"id":1}
+{"cmd":"audio","fade":"in","id":2}
+{"cmd":"audio","volume":0.5,"fade":"in","id":3}
+{"cmd":"seek","frame":20,"frames":30,"id":4}
+{"cmd":"step","frame":1,"id":5}
+{"cmd":"step","frames":"one","later":true,"id":6}
+{"cmd":"dance","frames":1,"id":7}
+{"cmd":"quit","why":"done","id":8}

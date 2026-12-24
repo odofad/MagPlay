@@ -1,0 +1,19 @@
+# exit 0
+# stdout
+{"event": "hello", "protocol": "magplay/1", "version": "<version>", "backend": "<backend>", "software": "<bool>"}
+{"event": "opened", "path": "@FIXTURES@/mono4.mp4", "frames": 150, "fps": "25/1", "duration_s": 6.0, "width": 568, "height": 320, "timecode": null, "audio": [{"stream": 0, "channel": 0, "layout_name": "mono"}, {"stream": 1, "channel": 0, "layout_name": "mono"}, {"stream": 2, "channel": 0, "layout_name": "mono"}, {"stream": 3, "channel": 0, "layout_name": "mono"}], "channels_total": 4}
+{"event": "state", "state": "paused"}
+{"event": "position", "frame": 10, "seconds": 0.4, "tc": null, "rate": 0}
+{"event": "ok", "id": 1}
+{"event": "ok", "id": 2}
+{"event": "ok", "id": 3}
+{"event": "position", "frame": 20, "seconds": 0.8, "tc": null, "rate": 0}
+{"event": "ok", "id": 4}
+{"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 6, "code": "bad_value", "message": "<message>"}
+{"event": "error", "id": 7, "code": "bad_command", "message": "<message>"}
+{"event": "ok", "id": 8}
+# log
+<time>  INFO   main      magplay <version> started
+<time>  INFO   player    opened @FIXTURES@/mono4.mp4 (150 frames at 25/1)
+<time>  INFO   main      magplay ended: the host sent quit

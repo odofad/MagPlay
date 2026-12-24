@@ -62,7 +62,7 @@ Both repositories' measures are kept to zero by the same mechanism (`tests/compl
 
 ## 5. Open points, not defects
 
-- **Unknown fields in a command are passed over** (`{"cmd":"audio","mix":"zz"}` is `ok`). That is the forgiving reading of a contract that only grows: an older MagPlay given a field it does not know plays on. The cost is that a host author's typo is never told. The alternative (`deny_unknown_fields`) would make every addition to `magplay/1` a `bad_value` on an older player. **Owner's choice**; the recommendation is to keep it as it is and say so in `docs/protocol.md` (done in this audit's docs commit).
+- **Unknown fields in a command are passed over** (`{"cmd":"audio","mix":"zz"}` is `ok`). That is the forgiving reading of a contract that only grows: an older MagPlay given a field it does not know plays on. The cost is that a host author's typo is never told. The alternative (`deny_unknown_fields`) would make every addition to `magplay/1` a `bad_value` on an older player. **The owner chose to keep it**, and `docs/protocol.md` section 7 is the rule in full.
 - **Two unmaintained crates** in the tree: `ttf-parser` 0.25 (through `ab_glyph`, the only font crate in use; RUSTSEC-2026-0192, informational) and `xml-rs` (a build-time dependency of `winit`'s Wayland bindings, not in the binary). Neither has a vulnerability. Watch `ab_glyph` for a move to a maintained parser; nothing to do now.
 - **Test helpers ship in the library**: `magplay-core::fixture` and `::blockcode` are `pub` because other crates' tests use them, so their `panic!`s are in the release library (not reached by the binary; the linker drops them). A `test-support` feature would keep them out of the package; **low**, and a change to every test crate's `Cargo.toml`.
 - **A YUV 4:4:4 clip is `decode_failed`** ("cannot show pictures in YUV444P"): the drawing takes 4:2:0 and 4:2:0 10-bit only, which every proxy is (`docs/proxy-spec.md` V1). A camera's original file is not MagPlay's to play (Magvault hands it proxies). Noted so no one is surprised.
@@ -71,7 +71,7 @@ Both repositories' measures are kept to zero by the same mechanism (`tests/compl
 
 ## 6. For the owner to decide
 
-1. Unknown fields: keep passing them over (recommended), or refuse them.
+1. Unknown fields: keep passing them over (recommended), or refuse them. **Decided the same day: kept, and written out in full in `docs/protocol.md` section 7** (the rule, what it does not do, why, what a host author does instead, the mirror rule for hosts, what would be `magplay/2`), with the transcript `unknown_fields`.
 2. Whether `tests/proxy-check.py` and the fuzzing script of section 7 (`tests/hostile-lines.py`, kept) go into the full suite as they are, or stay tools. The hostile-lines script runs in four seconds and is in the full suite from this audit; say if that is not wanted.
 
 ## 7. Checked and fine

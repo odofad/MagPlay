@@ -16,7 +16,7 @@ The first line MagPlay writes is `hello`, once. It ends on `quit`, or when the h
 ← {"event": "ok", "id": 1}
 ```
 
-A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read. A known command with a field that will not do gets `bad_value`. A field MagPlay does not know, in a command it does (one from a later version, or a host's typo), is passed over without a word, so an older MagPlay plays on under a newer host; a host author checks a new field by its effect. MagPlay never exits over a bad line.
+A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read. A known command with a field that will not do gets `bad_value`. A field MagPlay does not know, in a command it does, is passed over (section 7). MagPlay never exits over a bad line.
 
 ```transcript lines_that_are_not_commands
 → not json
@@ -279,3 +279,36 @@ Stable: **0** after `quit`, or when the host closes its side (standard input, or
 ## 6. Switches
 
 `--headless`: no window, no sound device, no `no_device`; the same events on every machine, for a host's own tests. `--debug`: debug lines in the log. `magplay(1)` (`share/magplay.1`) has the rest.
+
+## 7. Fields MagPlay does not know, and how the protocol grows
+
+`magplay/1` only grows: a command, an event, a field or an error code may be added; nothing is removed, renamed, or changes its meaning or type (coding rulebook §15). The owner decided on 24 December 2026 how a MagPlay meets what it does not know, and this section is that rule in full.
+
+**The rule.** In a command MagPlay knows, a field it does not know is passed over: no error, no log line, no change to what the command does. That holds whatever the field's name, type or depth: a string, a number, `null`, a list, an object with objects in it; a known field's name in another case (`Frame` beside `frame`); a field that belongs to another command (`frames` in a `seek`); a field inside a nested object such as `audio`'s. A command made only of fields MagPlay does not know is that command with nothing asked: `audio` with `fade` alone answers `ok` and changes nothing.
+
+**What it does not do.** An unknown field rescues nothing and excuses nothing. A command that is missing a field it needs is `bad_value` however many other fields it carries (`step` with `frame` instead of `frames`). A known field of the wrong type or outside its range is `bad_value` whatever else is in the line. An unknown *command* is `bad_command`, never passed over: a host that sends `rewind` to a MagPlay that lacks it is told at once.
+
+```transcript unknown_fields
+→ {"cmd":"open","path":"@FIXTURES@/mono4.mp4","frame":10,"from_a_later_version":{"deep":[1,{"x":null}]},"Frame":99,"id":1}
+← {"event": "position", "frame": 10, "seconds": 0.4, "tc": null, "rate": 0}
+← {"event": "ok", "id": 1}
+→ {"cmd":"audio","fade":"in","id":2}
+← {"event": "ok", "id": 2}
+→ {"cmd":"seek","frame":20,"frames":30,"id":4}
+← {"event": "position", "frame": 20, "seconds": 0.8, "tc": null, "rate": 0}
+→ {"cmd":"step","frame":1,"id":5}
+← {"event": "error", "id": 5, "code": "bad_value", "message": "<message>"}
+→ {"cmd":"dance","frames":1,"id":7}
+← {"event": "error", "id": 7, "code": "bad_command", "message": "<message>"}
+```
+
+**Why.** Magvault and MagPlay are two packages that are not always upgraded together. When a field is added to `magplay/1` (as `channels_total` and `decode_failed`'s `path` and `frame` were), a newer host sends it to every MagPlay it meets. An older MagPlay that refused the line would stop playing at the first new field; one that passes it over plays on as it did, and the host gets the old behaviour, which is a behaviour it already knows. The price is that a host author's typo (`"frame"` for `"frames"` where both are optional, `"mix"` for `"map"`) is not told. The owner weighed the two and chose playing on.
+
+**For the host author.** Three ways to be sure a field reached MagPlay:
+- *Check the version first.* `hello` carries `protocol` and `version`. Every addition to `magplay/1` is listed in this document with the MagPlay version that brought it (the `(M…)` marks and `docs/host-guide.md`'s dates); a host that needs a field sends it only to a version that has it, or reads the old behaviour as the answer.
+- *Check the effect.* A field that did something shows in the events: `opened` after an `open` with `frame` reports that frame in `position`; `audio` with `volume` is heard; `window` with `size` resizes. A field whose effect is missing was passed over, or is not in this version.
+- *Run a transcript.* `magplay --headless` answers the same lines on every machine (section 6); a host's own test suite can hold its lines with their expected events, as `tests/contract/` does here, and a typo shows as a missing event. Nothing about the field's name is checked otherwise: MagPlay does not warn, so that a newer host does not fill an older MagPlay's log with lines about fields that are right.
+
+**The mirror rule for hosts.** MagPlay may add a field to any event, and may add events, within `magplay/1`. A host passes over a field it does not know in an event it does, and an event it does not know altogether, never refusing a line for them. A host that matches events by their full shape breaks at the next addition; one that reads the fields it needs by name does not.
+
+**What would be `magplay/2`.** Refusing unknown fields; removing or renaming a field; a field that means something else or changes type; an event or error code that goes away. None of that happens in `magplay/1`, and `magplay/2` is the owner's decision.

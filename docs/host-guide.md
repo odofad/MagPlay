@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. `docs/protocol.md` is the protocol `magplay/1` (PLAN §4 points there); this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after the security and maintainability audit.
+Last brought up to date: 24 December 2026, after the audit and the rule on unknown fields.
 
 ## 1. Starting MagPlay
 
@@ -17,7 +17,7 @@ Last brought up to date: 24 December 2026, after the security and maintainabilit
 
 - One JSON object a line, UTF-8, newline-ended. The last line may lack its newline. A line is at most 64 KiB; a longer one is refused whole with `bad_command` (`id` null) and reading goes on. *(M1.6; tests `a_line_over_the_limit_is_dropped_whole_and_reading_goes_on`)*
 - A line that is not UTF-8, not JSON, not an object or not a known command gets `error` `bad_command`, with the line's `id` when one could be read, `id` null otherwise. A known command with a field that will not do (`rate` 3, `step` with text, `open` with no `path`) gets `bad_value`. MagPlay never exits over a bad line. *(M1.6, M3.4; transcripts `lines_that_are_not_commands`, `shuttle_forward`)*
-- Unknown fields are ignored, so a newer host may send fields an older MagPlay does not know. A host should ignore event fields it does not know, for the same reason the other way. *(M0.9)*
+- **A field MagPlay does not know, in a command it does, is passed over**: no error, no log line, whatever its name, type or depth, so a newer host may send fields an older MagPlay lacks and it plays on. It rescues nothing: a missing or wrong known field is still `bad_value`, and an unknown command is `bad_command`. Because a typo in a field's name is not told, a host checks a field by `hello`'s `version`, by its effect in the events, or by a transcript of its own against `--headless`. The host passes over fields and events it does not know, the same way. The full rule, with its reasons, is `docs/protocol.md` section 7 (the owner's decision of 24 December 2026). *(M0.9; transcript `unknown_fields`; test `unknown_fields_are_ignored`)*
 - `id` is a number or a string, echoed as sent. A command without `id` gets no `ok`; its errors still come, with `id` null.
 - **Order of replies:** the events a command causes come first, then its `ok`. A command that fails gives only its `error`, and changes nothing. Example: `open` → `opened`, `state`, `position`, `ok`. *(M1.6; test `a_commands_events_come_before_its_ok`)*
 - Commands are answered in the order sent, one at a time. Between commands MagPlay sends events of its own: `position` while playing, `state` at the end, `key`, and `decode_failed` (section 7).

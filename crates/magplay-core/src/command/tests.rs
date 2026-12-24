@@ -65,12 +65,28 @@ fn seek_audio_keys_and_window_read_and_write_as_plan_4_spells_them() {
     same_command(r#"{"cmd":"window","fullscreen":true,"size":"960x540"}"#, None, Command::Window(window));
 }
 
+/// The rule of `docs/protocol.md` section 7: a field MagPlay does not know, in a command it
+/// does, is passed over, whatever its name, type or depth, so an older MagPlay plays on
+/// under a newer host. It neither rescues a missing field nor excuses a wrong one.
 #[test]
 fn unknown_fields_are_ignored() {
     let r = request(r#"{"cmd":"step","frames":1,"later":"a field from magplay/1.1","n":[1,2]}"#);
     assert_eq!(r.command, Command::Step { frames: 1 });
     let r = request(r#"{"cmd":"quit","id":3,"why":"done"}"#);
     assert_eq!((r.id, r.command), (Some(Id::Number(3)), Command::Quit));
+    // Any type, nested as deep as it likes, a known name in the wrong case, a known
+    // field of another command.
+    let r = request(r#"{"cmd":"play","id":4,"a":null,"b":{"cmd":"quit","frames":{"x":[[]]}},"Frames":2,"path":"x"}"#);
+    assert_eq!((r.id, r.command), (Some(Id::Number(4)), Command::Play));
+    // Inside a nested object too: `audio` keeps its known fields.
+    let r = request(r#"{"cmd":"audio","volume":0.5,"fade":"in","id":5}"#);
+    assert_eq!(r.command, Command::Audio(Audio { channels: None, map: None, volume: Some(0.5), mute: None }));
+    // A command made only of unknown fields is that command with nothing asked.
+    let nothing = Audio { channels: None, map: None, volume: None, mute: None };
+    assert_eq!(request(r#"{"cmd":"audio","fade":"in"}"#).command, Command::Audio(nothing));
+    // Unknown fields rescue nothing: a missing or wrong known field still fails.
+    assert!(serde_json::from_str::<Request>(r#"{"cmd":"step","frame":1,"later":true}"#).is_err());
+    assert!(serde_json::from_str::<Request>(r#"{"cmd":"step","frames":"one","later":true}"#).is_err());
 }
 
 #[test]

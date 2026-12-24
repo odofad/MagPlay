@@ -261,6 +261,26 @@ pub fn start(folder: Option<PathBuf>, debug: DebugLines) {
     }
 }
 
+/// From now on a panic on any thread is written to the log as an error (the thread, the
+/// place, the message) instead of to standard error alone, so a host's log keeps it.
+pub fn panics_to_the_log() {
+    std::panic::set_hook(Box::new(|info| write(Level::Error, module_path!(), &panic_line(info))));
+}
+
+/// What the log says of a panic: the thread, the place and the message.
+#[must_use]
+pub fn panic_line(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let thread = std::thread::current();
+    let payload = info.payload();
+    let message = payload
+        .downcast_ref::<&str>()
+        .copied()
+        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("no message");
+    let place = info.location().map_or_else(String::new, |l| format!(" at {}:{}", l.file(), l.line()));
+    format!("the {} thread panicked{place}: {message}", thread.name().unwrap_or("unnamed"))
+}
+
 /// Writes an entry from `module_path` (use the `log_*!` macros). Before [`start`], nothing.
 pub fn write(level: Level, module_path: &str, message: &str) {
     if let Some(logger) = sink().as_mut() {

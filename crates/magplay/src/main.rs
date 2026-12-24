@@ -52,6 +52,7 @@ fn main() -> ExitCode {
         }
     };
     log::start(log::default_folder(), debug);
+    log::panics_to_the_log();
     magplay_core::log_info!("magplay {} started", env!("CARGO_PKG_VERSION"));
     let (own, lines) = match protocol::spawn_reader(std::io::stdin()) {
         Ok(both) => both,
@@ -65,11 +66,37 @@ fn main() -> ExitCode {
             // Nothing is drawn and nothing is heard, so hello says software GL and no sound
             // device is opened (`docs/host-guide.md` §11 says what differs headless).
             let hello = run::hello(Backend::Gl, Drawing::Software);
-            let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen, run::Sound::Silent);
-            magplay_core::log_info!("magplay ended: {}", ended.why());
-            ExitCode::SUCCESS
+            // On its own thread, as with the window, so a panic in the loop is a plain exit 1.
+            let player = std::thread::Builder::new().name("player".into()).spawn(move || {
+                let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &run::NoScreen, run::Sound::Silent);
+                magplay_core::log_info!("magplay ended: {}", ended.why());
+            });
+            match player.map(std::thread::JoinHandle::join) {
+                Ok(Ok(())) => ExitCode::SUCCESS,
+                Ok(Err(_)) => ExitCode::from(1),
+                Err(e) => {
+                    magplay_core::log_error!("cannot start the player thread: {e}");
+                    ExitCode::from(1)
+                }
+            }
         }
         Mode::Window => with_window(lines, own),
+    }
+}
+
+/// Closes the window when the player thread ends, however it ends: a panic there must not
+/// leave a window open that answers no one, and it makes the exit code 1.
+struct ClosesWindow {
+    handle: magplay_view::window::Handle,
+    failed: Arc<AtomicBool>,
+}
+
+impl Drop for ClosesWindow {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.failed.store(true, Ordering::Relaxed);
+        }
+        self.handle.close();
     }
 }
 
@@ -80,11 +107,12 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
     let failed = Arc::clone(&no_player);
     let on_ready = move |ready: magplay_view::window::Ready, handle: magplay_view::window::Handle| {
         let window = handle.clone();
+        let closes = ClosesWindow { handle: handle.clone(), failed: Arc::clone(&failed) };
         let player = std::thread::Builder::new().name("player".into()).spawn(move || {
+            let _closes = closes;
             let hello = run::hello(ready.backend, ready.drawing);
             let ended = run::run(&lines, &mut protocol::Writer::new(), hello, &handle, run::Sound::Device);
             magplay_core::log_info!("magplay ended: {}", ended.why());
-            handle.close();
         });
         if let Err(e) = player {
             // Without the player nothing answers the host: end, and exit with 1.

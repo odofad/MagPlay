@@ -155,3 +155,19 @@ fn an_old_file_that_cannot_be_deleted_is_an_error_and_the_others_still_go() {
     assert!(prune(&dir, MOMENT, KEEP_DAYS).is_err());
     assert!(!dir.join("2026-11-02.log").exists(), "the file that could be deleted was");
 }
+
+#[test]
+fn a_panic_is_one_line_with_the_thread_the_place_and_the_message() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        // Other tests' expected panics may land here too; the one wanted is found below.
+        let _ = tx.send(panic_line(info));
+    }));
+    let boom = std::thread::Builder::new().name("boom".into()).spawn(|| panic!("the reason {}", 7)).expect("spawns");
+    assert!(boom.join().is_err());
+    std::panic::set_hook(before);
+    let lines: Vec<String> = rx.try_iter().collect();
+    let line = lines.iter().find(|l| l.starts_with("the boom thread panicked at ")).expect("the boom thread's line");
+    assert!(line.contains("log/tests.rs:") && line.ends_with(": the reason 7"), "{line}");
+}

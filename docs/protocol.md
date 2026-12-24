@@ -274,7 +274,7 @@ Stable: `not_found`, `unreadable`, `no_video`, `decode_failed`, `bad_command`, `
 
 ## 5. Exit codes
 
-Stable: **0** after `quit`, or when the host closes its side (standard input, or it stops reading standard output); **1** when MagPlay cannot start (`no_display`, `no_gpu`, a thread that will not start), said as one `error` with `id` null before it exits, with no `hello`; **2** for a switch it does not know, said in the log alone. Nothing else exits MagPlay: a bad line, a bad clip or a decode failure is an `error` and it carries on.
+Stable: **0** after `quit`, or when the host closes its side (standard input, or it stops reading standard output); **1** when MagPlay cannot start (`no_display`, `no_gpu`, a thread that will not start), said as one `error` with `id` null before it exits, with no `hello`, and when a fault inside MagPlay (a panic on its player thread) ends it after `hello`, said in the log alone; **2** for a switch it does not know, said in the log alone. Nothing else exits MagPlay: a bad line, a bad clip or a decode failure is an `error` and it carries on.
 
 ## 6. Switches
 

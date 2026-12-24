@@ -135,6 +135,24 @@ pub struct VideoDecoder {
 /// FFmpeg's choice, one a core.
 const DECODE_THREADS: usize = 0;
 
+/// The most `MAGPLAY_DECODE_THREADS` may ask for: FFmpeg's own cap for its choice. Every
+/// thread holds a frame and a decoder state, so a stray value must not be able to take
+/// the machine's memory.
+const MOST_DECODE_THREADS: usize = 16;
+
+/// The thread count to use: the environment's within its bounds, else the default, with a
+/// warning for a value that will not do.
+fn decode_threads() -> usize {
+    let Some(text) = std::env::var("MAGPLAY_DECODE_THREADS").ok() else { return DECODE_THREADS };
+    match text.parse::<usize>() {
+        Ok(n) if n <= MOST_DECODE_THREADS => n,
+        _ => {
+            crate::log_warn!("MAGPLAY_DECODE_THREADS={text:?} is not 0 to {MOST_DECODE_THREADS}: not used");
+            DECODE_THREADS
+        }
+    }
+}
+
 /// Which frames a decoder opened at a frame gives (build plan M3.1, M4.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
@@ -163,11 +181,9 @@ impl VideoDecoder {
             .map_err(|e| Error::new(ErrorCode::Unreadable, format!("no video decoder for {shown}: {e}")))?;
         // Frames decoded on several threads at once (FFmpeg's frame threading): the run-up
         // to a seek inside a long GOP is decoded as many times faster as there are cores,
-        // which the real proxies' ten-second GOPs need (M4's test, 24 December 2026). The
-        // first frame comes a few frames' decoding later, which the feed's lead covers.
-        // `MAGPLAY_DECODE_THREADS` sets the count for a measurement; 0 is one a core.
-        let threads =
-            std::env::var("MAGPLAY_DECODE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(DECODE_THREADS);
+        // which a ten-second GOP needs. The first frame comes a few frames' decoding
+        // later, which the feed's lead covers.
+        let threads = decode_threads();
         context.set_threading(ff::codec::threading::Config { kind: ff::codec::threading::Type::Frame, count: threads });
         let decoder = context
             .decoder()

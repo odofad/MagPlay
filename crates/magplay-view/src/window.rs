@@ -28,8 +28,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
+use winit::event::{ElementState, StartCause, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::keyboard::{Key, ModifiersState};
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Fullscreen, Window, WindowId};
@@ -69,6 +69,11 @@ pub enum Fresh {
     /// The next frame of play or a step: said when its number changed, at most so often.
     No,
 }
+
+/// How often the window is redrawn for the meters' fall alone, when no frame drives it:
+/// a bar falls a bar a second, so ten steps a second read as a fall. Redrawing at every
+/// vertical blank for it cost ten points of a core on the stick (M3's targets).
+const METERS_FALL_EVERY: Duration = Duration::from_millis(100);
 
 /// How often at most the `frame N on screen` debug line is written while playing.
 const ON_SCREEN_EVERY: Duration = Duration::from_millis(100);
@@ -407,7 +412,16 @@ impl ApplicationHandler<Request> for App {
         }
     }
 
-    fn window_event(&mut self, _event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        // The redraw the meters' fall asked for (`METERS_FALL_EVERY`).
+        if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            if let Some(gpu) = &self.gpu {
+                gpu.window.request_redraw();
+            }
+        }
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         let Some(gpu) = self.gpu.as_mut() else { return };
         match event {
             WindowEvent::Resized(size) => {
@@ -417,7 +431,16 @@ impl ApplicationHandler<Request> for App {
                 let logical: LogicalSize<u32> = size.to_logical(gpu.window.scale_factor());
                 self.resized(logical, full, maximized);
             }
-            WindowEvent::RedrawRequested => gpu.draw(),
+            WindowEvent::RedrawRequested => {
+                gpu.draw();
+                if gpu.meters_falling() {
+                    // The bars fall on their own: a redraw by and by, while they do. A frame
+                    // shown meanwhile redraws them sooner.
+                    event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + METERS_FALL_EVERY));
+                } else {
+                    event_loop.set_control_flow(ControlFlow::Wait);
+                }
+            }
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } => {
                 let is_k = matches!(&event.logical_key, Key::Character(c) if c.as_str() == "k");
@@ -576,10 +599,11 @@ impl Gpu {
         self.window.pre_present_notify();
         self.queue.present(texture);
         self.said_on_screen();
-        if self.overlay_shown == Overlay::Shown && self.meters.is_moving() {
-            // The bars fall on their own: keep drawing until they have.
-            self.window.request_redraw();
-        }
+    }
+
+    /// Whether the bars are falling and need a redraw of their own by and by.
+    fn meters_falling(&self) -> bool {
+        self.overlay_shown == Overlay::Shown && self.meters.is_moving()
     }
 
     /// The debug line `frame N on screen`, the evidence a test waits for: said on the draw

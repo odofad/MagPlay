@@ -3,7 +3,7 @@
 //! text is set as a block of pixels on the CPU (`text.rs`) and drawn as one textured
 //! rectangle.
 
-use crate::overlay::text::{lines_of, px_of, Block, Typesetter, FONT_PATH};
+use crate::overlay::text::{lines_of, px_of, Block, Lines, Typesetter, FONT_PATH};
 use magplay_core::player::readout::Readout;
 
 pub mod text;
@@ -42,9 +42,9 @@ pub struct OverlayDrawer {
     uniform: wgpu::Buffer,
     /// `None` when the font could not be read: the overlay is then the meters alone.
     typesetter: Option<Typesetter>,
-    lines: Vec<String>,
-    /// The size the block was set at, and whether it needs setting again.
-    set_at: Option<f32>,
+    readout: Option<Readout>,
+    /// What the block on the GPU was set from: the lines, at a size; `None` until set.
+    set_from: Option<(Vec<String>, f32)>,
     texture: Option<Texture>,
 }
 
@@ -77,21 +77,21 @@ impl OverlayDrawer {
                 None
             }
         };
-        Self { pipeline, bind_layout, sampler, uniform, typesetter, lines: Vec::new(), set_at: None, texture: None }
+        Self { pipeline, bind_layout, sampler, uniform, typesetter, readout: None, set_from: None, texture: None }
     }
 
-    /// The readout to draw; `None` draws nothing. Returns whether the text changed.
+    /// The readout to draw; `None` draws nothing. Returns whether it changed.
     pub fn show(&mut self, readout: Option<&Readout>) -> bool {
-        let lines = readout.map(lines_of).unwrap_or_default();
-        if lines == self.lines {
+        if readout == self.readout.as_ref() {
             return false;
         }
-        self.lines = lines;
-        self.set_at = None;
+        self.readout = readout.cloned();
         true
     }
 
-    /// Draws the text over a target of `target` pixels. Draws nothing with no readout.
+    /// Draws the text over a target of `target` pixels: every line, or the few of a small
+    /// window. Draws nothing with no readout. The block is set again only when its lines or
+    /// its size change.
     pub fn draw(
         &mut self,
         device: &wgpu::Device,
@@ -100,15 +100,12 @@ impl OverlayDrawer {
         target: (u32, u32),
     ) {
         let px = px_of(target.1);
-        if self.lines.is_empty() || self.typesetter.is_none() {
-            return;
-        }
-        if self.set_at != Some(px) {
-            let block = self.typesetter.as_mut().map(|t| t.block(px, &self.lines));
-            if let Some(block) = block {
-                self.upload(device, queue, &block);
-            }
-            self.set_at = Some(px);
+        let (Some(readout), Some(typesetter)) = (&self.readout, self.typesetter.as_mut()) else { return };
+        let lines = lines_of(readout, Lines::for_height(target.1));
+        if self.set_from.as_ref() != Some(&(lines.clone(), px)) {
+            let block = typesetter.block(px, &lines);
+            self.upload(device, queue, &block);
+            self.set_from = Some((lines, px));
         }
         let Some(texture) = &self.texture else { return };
         let (width, height) = (target.0 as f32, target.1 as f32);

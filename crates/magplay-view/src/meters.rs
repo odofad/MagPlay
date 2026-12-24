@@ -77,7 +77,7 @@ impl MeterDrawer {
         count
     }
 
-    /// Whether any bar is still up: the window keeps redrawing while bars fall.
+    /// Whether any bar is still up: the window redraws by and by while bars fall.
     #[must_use]
     pub fn is_moving(&self) -> bool {
         self.shown.iter().any(|&s| s > 0.0)

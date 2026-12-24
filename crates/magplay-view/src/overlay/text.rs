@@ -17,21 +17,54 @@ pub fn px_of(height: u32) -> f32 {
     (height as f32 / 16.0).clamp(9.0, 32.0)
 }
 
+/// Below this window height (pixels) the overlay shows its few lines (PLAN §11, 24
+/// December 2026: the owner, looking at 160×90 on the stick).
+pub const FEW_LINES_UNDER: u32 = 180;
+
+/// How many of the overlay's lines a window gets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Lines {
+    /// Every line.
+    All,
+    /// A small window: the timecode (the frame when there is none) and the speed.
+    Few,
+}
+
+impl Lines {
+    /// The lines for a window `height` pixels tall.
+    #[must_use]
+    pub fn for_height(height: u32) -> Self {
+        if height < FEW_LINES_UNDER {
+            Self::Few
+        } else {
+            Self::All
+        }
+    }
+}
+
 /// The overlay's lines for a readout, top to bottom: timecode (when there is one), frame
-/// and count, time, speed, title (when there is one).
+/// and count, time, speed, title (when there is one); with `Lines::Few`, the timecode (the
+/// frame when there is none) and the speed.
 #[must_use]
-pub fn lines_of(readout: &Readout) -> Vec<String> {
-    let mut lines = Vec::with_capacity(5);
-    if let Some(tc) = &readout.tc {
-        lines.push(tc.clone());
+pub fn lines_of(readout: &Readout, lines: Lines) -> Vec<String> {
+    let mut out = Vec::with_capacity(5);
+    let frame = format!("frame {} / {}", readout.frame.0, readout.frames);
+    match (&readout.tc, lines) {
+        (Some(tc), Lines::All) => {
+            out.push(tc.clone());
+            out.push(frame);
+        }
+        (Some(tc), Lines::Few) => out.push(tc.clone()),
+        (None, _) => out.push(frame),
     }
-    lines.push(format!("frame {} / {}", readout.frame.0, readout.frames));
-    lines.push(time_of(readout.seconds));
-    lines.push(speed_of(readout.state, readout.rate).to_string());
-    if let Some(title) = &readout.title {
-        lines.push(title.clone());
+    if lines == Lines::All {
+        out.push(time_of(readout.seconds));
     }
-    lines
+    out.push(speed_of(readout.state, readout.rate).to_string());
+    if let (Some(title), Lines::All) = (&readout.title, lines) {
+        out.push(title.clone());
+    }
+    out
 }
 
 /// `H:MM:SS.ff`: hundredths of a second.

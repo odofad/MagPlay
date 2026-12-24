@@ -20,17 +20,32 @@ fn typesetter() -> Typesetter {
 
 #[test]
 fn the_lines_are_timecode_frame_time_speed_and_title() {
-    assert_eq!(lines_of(&readout()), ["10:00:01:05", "frame 30 / 150", "0:00:01.20", "paused", "Ñandú Été"]);
+    assert_eq!(
+        lines_of(&readout(), Lines::All),
+        ["10:00:01:05", "frame 30 / 150", "0:00:01.20", "paused", "Ñandú Été"]
+    );
     let mut playing = readout();
     playing.tc = None;
     playing.title = None;
     playing.state = PlayState::Playing;
     playing.rate = Rate::Forward4;
     playing.seconds = 3661.015;
-    assert_eq!(lines_of(&playing), ["frame 30 / 150", "1:01:01.02", "4×"]);
+    assert_eq!(lines_of(&playing, Lines::All), ["frame 30 / 150", "1:01:01.02", "4×"]);
     let mut ended = readout();
     ended.state = PlayState::Ended;
-    assert_eq!(lines_of(&ended)[3], "end");
+    assert_eq!(lines_of(&ended, Lines::All)[3], "end");
+}
+
+#[test]
+fn a_small_window_gets_the_timecode_or_the_frame_and_the_speed() {
+    assert_eq!(lines_of(&readout(), Lines::Few), ["10:00:01:05", "paused"]);
+    let mut no_tc = readout();
+    no_tc.tc = None;
+    assert_eq!(lines_of(&no_tc, Lines::Few), ["frame 30 / 150", "paused"]);
+    assert_eq!(Lines::for_height(90), Lines::Few);
+    assert_eq!(Lines::for_height(179), Lines::Few);
+    assert_eq!(Lines::for_height(180), Lines::All, "the owner's line: about 180 px");
+    assert_eq!(Lines::for_height(360), Lines::All);
 }
 
 #[test]

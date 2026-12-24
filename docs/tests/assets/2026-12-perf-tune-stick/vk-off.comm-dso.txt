@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cpu/cycles/P'
+# Event count (approx.): 4929741473
+#
+# Overhead  Command        Shared Object
+# ........  .............  ................................
+#
+    11.50%  magplay        [unknown]
+            |
+             --0.58%--0xffffffffbba001c4
+
+     8.19%  magplay        libvulkan_intel.so
+     6.88%  magplay        magplay
+     6.29%  magplay        libc.so.6
+            |
+            |--2.47%--0x70ea04598713
+            |          0x70e9ea266a4e
+            |          0x70e9ea266f06
+            |          |
+            |          |--1.45%--0x70e9ea6f3387
+            |          |          0x70e9ea6f532b
+            |          |          <C as wgpu_hal::dynamic::command::DynCommandEncoder>::reset_all
+            |          |          core::ptr::drop_in_place<wgpu_core::command::InnerCommandEncoder>
+            |          |          core::ptr::drop_in_place<wgpu_core::device::queue::EncoderInFlight>
+            |          |          wgpu_core::device::queue::Queue::maintain
+            |          |          wgpu_core::device::resource::Device::maintain
+            |          |          wgpu_core::device::queue::Queue::submit
+            |          |
+            |           --1.02%--0x70e9ea2d1c12
+            |                     wgpu_hal::vulkan::command::<impl wgpu_hal::CommandEncoder for wgpu_hal::vulkan::CommandEncoder>::begin_encoding
+            |
+            |--0.67%--malloc
+            |
+             --0.59%--0x70ea04597f47
+                       wgpu_core::device::queue::Queue::write_texture_inner
+                       wgpu_core::device::queue::Queue::write_texture
+                       wgpu::api::queue::Queue::write_texture
+                       magplay_view::picture::PictureDrawer::upload
+                       <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::user_event
+                       core::ops::function::impls::<impl core::ops::function::FnMut<A> for &mut F>::call_mut
+                       winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+                       winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+                       magplay_view::window::run
+                       magplay::main
+                       std::sys::backtrace::__rust_begin_short_backtrace
+                       std::rt::lang_start::{{closure}}
+                       std::rt::lang_start_internal
+                       main
+                       0x70ea0442a600
+                       __libc_start_main
+                       _start
+
+     5.98%  av:h264:df0    libavcodec.so.62.11.100
+     5.80%  av:h264:df4    libavcodec.so.62.11.100
+     5.77%  av:h264:df1    libavcodec.so.62.11.100
+     5.68%  av:h264:df2    libavcodec.so.62.11.100

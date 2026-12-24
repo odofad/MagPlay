@@ -1,0 +1,60 @@
+    15.05%     0.16%  [.] winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+    13.74%     0.00%  [.] winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+    13.55%     0.00%  [.] magplay_view::window::run
+    11.18%     0.00%  [.] core::ops::function::impls::<impl core::ops::function::FnMut<A> for &mut F>::call_mut
+     9.59%     0.07%  [.] <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::window_event
+     8.94%     0.00%  [.] magplay::main
+     8.93%     0.04%  [.] 0xffffffffbba0012b
+     8.70%     0.04%  [.] 0xffffffffbd13ab85
+     8.36%     0.00%  [.] std::sys::backtrace::__rust_begin_short_backtrace
+     8.32%     0.00%  [.] std::rt::lang_start::{{closure}}
+     8.32%     0.00%  [.] std::rt::lang_start_internal
+     8.27%     0.00%  [.] main
+     8.27%     0.00%  [.] 0x000070ea0442a600
+     8.14%     0.00%  [.] __libc_start_main
+     8.10%     0.08%  [.] wgpu_core::device::queue::Queue::submit
+     7.90%     0.00%  [.] _start
+     7.04%     0.02%  [.] ioctl
+     5.82%     0.13%  [.] wgpu_core::device::queue::PendingSubmission::submit
+     5.74%     0.00%  [.] 0xffffffffbbd49b5b
+     5.36%     0.00%  [.] 0xffffffffbc310c83
+     5.08%     0.06%  [.] <Q as wgpu_hal::dynamic::queue::DynQueue>::submit
+     5.03%     0.05%  [.] <wgpu_hal::vulkan::Queue as wgpu_hal::Queue>::submit
+     4.97%     0.17%  [.] calloop::loop_logic::EventLoop<Data>::dispatch
+     4.90%     0.00%  [.] 0xffffffffbcb99f29
+     4.89%     0.13%  [.] wgpu_core::present::<impl wgpu_core::device::queue::Queue>::present_with_damage
+     4.82%     0.02%  [.] wgpu::api::queue::Queue::present
+     4.80%     0.00%  [.] <wgpu::backend::wgpu_core::CoreQueue as wgpu::dispatch::QueueInterface>::present_with_damage
+     4.80%     0.00%  [.] wgpu_core::present::<impl wgpu_core::instance::Surface>::present_with_damage
+     4.76%     0.00%  [.] 0xffffffffbcb99bb5
+     4.73%     0.00%  [.] 0x000070e9ea71103d
+     4.24%     0.03%  [.] <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::user_event
+     4.13%     0.08%  [.] magplay_view::picture::PictureDrawer::upload
+     3.93%     0.00%  [.] 0x000070e9ea7075d9
+     3.92%     0.00%  [.] 0x000070e9ea707478
+     3.83%     0.00%  [.] 0x000070e9ea25e539
+     3.47%     0.05%  [.] drmIoctl
+     3.27%     0.19%  [.] wgpu_core::command::render::encode_render_pass
+     3.18%     0.00%  [.] 0x000070e9ea24eb9f
+     3.17%     0.00%  [.] 0x000070e9ea24d4c1
+     2.94%     0.00%  [.] 0xffffffffc1077907
+     2.86%     0.17%  [.] wgpu_core::device::queue::Queue::write_texture_inner
+     2.81%     0.00%  [.] wgpu_core::device::queue::Queue::write_texture
+     2.81%     0.02%  [.] wgpu_core::device::resource::Device::maintain
+     2.79%     0.09%  [.] <wgpu::backend::wgpu_core::CoreSurface as wgpu::dispatch::SurfaceInterface>::get_current_texture
+     2.79%     0.02%  [.] wgpu::api::queue::Queue::write_texture
+     2.74%     0.00%  [.] wgpu::api::surface::Surface::get_current_texture
+     2.71%     0.02%  [.] wgpu_core::present::<impl wgpu_core::instance::Surface>::get_current_texture
+     2.70%     0.09%  [.] calloop::sys::Poll::poll
+     2.60%     0.00%  [.] 0x000070e9ea266f06
+     2.58%     0.03%  [.] wgpu_core::device::queue::Queue::maintain
+     2.56%     0.00%  [.] 0x000070e9ea266a4e
+     2.52%     0.00%  [.] 0x000070ea04598713
+     2.49%     2.49%  [.] 0x0000000000198713
+     2.48%     0.00%  [.] core::ptr::drop_in_place<wgpu_core::device::queue::EncoderInFlight>
+     2.48%     0.02%  [.] <Q as wgpu_hal::dynamic::queue::DynQueue>::present
+     2.44%     0.01%  [.] wgpu_hal::vulkan::instance::<impl wgpu_hal::Surface for wgpu_hal::vulkan::Surface>::acquire_texture
+     2.43%     0.01%  [.] <wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::present
+     2.43%     0.00%  [.] <wgpu_hal::vulkan::Queue as wgpu_hal::Queue>::present
+     2.43%     0.02%  [.] <wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::acquire
+     2.43%     0.00%  [.] <S as wgpu_hal::dynamic::surface::DynSurface>::acquire_texture

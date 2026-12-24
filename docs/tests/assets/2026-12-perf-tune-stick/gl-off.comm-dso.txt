@@ -1,0 +1,60 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cpu/cycles/P'
+# Event count (approx.): 5095816790
+#
+# Overhead  Command        Shared Object
+# ........  .............  .....................................
+#
+    13.11%  magplay        [unknown]
+            |
+            |--0.99%--0xffffffffbba001c4
+            |
+            |--0.76%--0xffffffffc100ebaa
+            |          0xffffffffc100e691
+            |          0xffffffffc101292e
+            |          0xffffffffc102ea49
+            |          0xffffffffc102c146
+            |          0xffffffffc1024b52
+            |          0xffffffffc1025543
+            |          0xffffffffbc0a38d0
+            |          0xffffffffbc0a3948
+            |          0xffffffffbbda9be0
+            |          0xffffffffbd13fd7a
+            |          0xffffffffbba0102b
+            |          0xffffffffbd155711
+            |          0xffffffffbcb098b8
+            |          0xffffffffbcbaddae
+            |          0xffffffffbcbadffb
+            |          0xffffffffbcbaee72
+            |          0xffffffffbcb99bb5
+            |          0xffffffffbcb99f29
+            |          0xffffffffbc310c83
+            |          0xffffffffbbd49b5b
+            |          0xffffffffbd13ab85
+            |          0xffffffffbba0012b
+            |          |
+            |           --0.72%--ioctl
+            |                     0x76e26a2d843d
+            |                     0x76e2692a3b3c
+            |                     0x76e2692a4680
+            |                     <glow::native::Context as glow::HasContext>::get_sync_status
+            |                     wgpu_hal::gles::fence::Fence::get_latest
+            |                     wgpu_hal::gles::device::<impl wgpu_hal::Device for wgpu_hal::gles::Device>::get_fence_value
+            |                     <D as wgpu_hal::dynamic::device::DynDevice>::get_fence_value
+            |                     wgpu_core::device::resource::Device::maintain
+            |                     wgpu_core::device::queue::Queue::submit
+            |                     <wgpu::backend::wgpu_core::CoreQueue as wgpu::dispatch::QueueInterface>::submit
+            |                     wgpu::api::queue::Queue::submit
+            |                     <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::window_event
+            |
+            |--0.60%--0xffffffffbba0010d
+            |
+             --0.56%--0xffffffffbba0014d
+
+     9.71%  magplay        libgallium-26.2.4-1ubuntu1~26.04.1.so
+     6.40%  magplay        magplay
+     5.71%  av:h264:df1    libavcodec.so.62.11.100

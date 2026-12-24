@@ -1,0 +1,40 @@
+    16.22%     0.19%  [.] winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+             --16.05%--winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+                       |          |--7.51%--<magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::window_event
+                       |          |          |--2.57%--wgpu::api::surface::Surface::get_current_texture
+                       |          |          |          <wgpu::backend::wgpu_core::CoreSurface as wgpu::dispatch::SurfaceInterface>::get_current_texture
+                       |          |          |           --2.56%--wgpu_core::present::<impl wgpu_core::instance::Surface>::get_current_texture
+                       |          |          |                      --2.42%--<S as wgpu_hal::dynamic::surface::DynSurface>::acquire_texture
+                       |          |          |                                 --2.40%--wgpu_hal::vulkan::instance::<impl wgpu_hal::Surface for wgpu_hal::vulkan::Surface>::acquire_texture
+                       |          |          |                                           <wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::acquire
+                       |          |          |                                            --0.54%--wgpu_hal::vulkan::device::<impl wgpu_hal::vulkan::DeviceShared>::wait_for_fence
+                       |          |          |--1.92%--wgpu::api::queue::Queue::present
+                       |          |          |          <wgpu::backend::wgpu_core::CoreQueue as wgpu::dispatch::QueueInterface>::present_with_damage
+                       |          |          |          wgpu_core::present::<impl wgpu_core::instance::Surface>::present_with_damage
+                       |          |          |          wgpu_core::present::<impl wgpu_core::device::queue::Queue>::present_with_damage
+                       |          |          |           --1.34%--<Q as wgpu_hal::dynamic::queue::DynQueue>::present
+                       |          |          |                      --1.32%--<wgpu_hal::vulkan::Queue as wgpu_hal::Queue>::present
+                       |          |          |                                <wgpu_hal::vulkan::swapchain::native::NativeSwapchain as wgpu_hal::vulkan::swapchain::Swapchain>::present
+                       |          |           --1.70%--magplay_view::overlay::OverlayDrawer::draw
+                       |          |                     |--0.82%--magplay_view::overlay::text::Typesetter::block
+                       |          |                      --0.52%--wgpu::api::queue::Queue::write_texture
+                       |          |                                wgpu_core::device::queue::Queue::write_texture
+                       |          |                                wgpu_core::device::queue::Queue::write_texture_inner
+                       |           --3.62%--<magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::user_event
+                       |                      --3.40%--magplay_view::picture::PictureDrawer::upload
+                       |                                |--2.23%--wgpu::api::queue::Queue::write_texture
+                       |                                |          wgpu_core::device::queue::Queue::write_texture
+                       |                                |          wgpu_core::device::queue::Queue::write_texture_inner
+                       |                                 --1.04%--wgpu_core::device::queue::Queue::write_buffer
+                       |                                           wgpu_core::device::queue::Queue::write_buffer_inner
+                       |                                            --0.73%--wgpu_core::device::queue::Queue::write_staging_buffer_impl
+                                  |--3.31%--calloop::sys::Poll::poll
+                                  |           --3.13%--polling::Poller::wait
+                                  |                     polling::Poller::wait_impl
+                                  |                      --3.11%--polling::epoll::Poller::wait_deadline
+    14.83%     0.02%  [.] winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+             --14.81%--winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+                       winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+                       |          |--6.25%--<magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::window_event
+                       |          |          |--2.57%--wgpu::api::surface::Surface::get_current_texture
+                       |          |          |          <wgpu::backend::wgpu_core::CoreSurface as wgpu::dispatch::SurfaceInterface>::get_current_texture

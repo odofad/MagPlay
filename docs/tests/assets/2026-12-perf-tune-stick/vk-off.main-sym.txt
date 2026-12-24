@@ -1,0 +1,80 @@
+# To display the perf.data header info, please use --header/--header-only options.
+#
+# comm: magplay
+#
+# Total Lost Samples: 0
+#
+# Samples: 5K of event 'cpu/cycles/P'
+# Event count (approx.): 4929741473
+#
+# Overhead  Symbol
+# ........  ...................................................................................................................................................
+#
+     2.49%  [.] 0x0000000000198713
+            |
+             --2.47%--0x70ea04598713
+                       0x70e9ea266a4e
+                       0x70e9ea266f06
+                       |
+                       |--1.45%--0x70e9ea6f3387
+                       |          0x70e9ea6f532b
+                       |          <C as wgpu_hal::dynamic::command::DynCommandEncoder>::reset_all
+                       |          core::ptr::drop_in_place<wgpu_core::command::InnerCommandEncoder>
+                       |          core::ptr::drop_in_place<wgpu_core::device::queue::EncoderInFlight>
+                       |          wgpu_core::device::queue::Queue::maintain
+                       |          wgpu_core::device::resource::Device::maintain
+                       |          wgpu_core::device::queue::Queue::submit
+                       |
+                        --1.02%--0x70e9ea2d1c12
+                                  wgpu_hal::vulkan::command::<impl wgpu_hal::CommandEncoder for wgpu_hal::vulkan::CommandEncoder>::begin_encoding
+
+     0.67%  [.] malloc
+            |
+            ---malloc
+
+     0.59%  [.] 0x0000000000197f47
+            |
+            ---0x70ea04597f47
+               wgpu_core::device::queue::Queue::write_texture_inner
+               wgpu_core::device::queue::Queue::write_texture
+               wgpu::api::queue::Queue::write_texture
+               magplay_view::picture::PictureDrawer::upload
+               <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::user_event
+               core::ops::function::impls::<impl core::ops::function::FnMut<A> for &mut F>::call_mut
+               winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+               winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+               magplay_view::window::run
+               magplay::main
+               std::sys::backtrace::__rust_begin_short_backtrace
+               std::rt::lang_start::{{closure}}
+               std::rt::lang_start_internal
+               main
+               0x70ea0442a600
+               __libc_start_main
+               _start
+
+     0.58%  [k] 0xffffffffbba001bd
+            |
+            ---0xffffffffbba001c4
+
+     0.38%  [.] 0x0000000000197dab
+     0.36%  [k] 0xffffffffbba0010b
+     0.29%  [k] 0xffffffffbba0009c
+     0.22%  [k] 0xffffffffbba0014b
+     0.20%  [.] wl_display_read_events
+     0.19%  [.] wgpu_core::command::render::encode_render_pass
+     0.17%  [.] wgpu_core::device::queue::Queue::write_texture_inner
+     0.17%  [.] 0000000000000000
+     0.17%  [k] 0xffffffffbba001b4
+     0.17%  [.] calloop::loop_logic::EventLoop<Data>::dispatch
+     0.16%  [.] winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+     0.16%  [.] 0x0000000000197c4d
+     0.15%  [.] 0x00000000004f5307
+     0.14%  [.] 0x0000000000197db1
+     0.14%  [.] 0x0000000000197dc4
+     0.13%  [.] wgpu_core::device::queue::PendingSubmission::submit
+     0.13%  [k] 0xffffffffbbf05997
+     0.13%  [.] pthread_mutex_unlock
+     0.13%  [.] wgpu_core::present::<impl wgpu_core::device::queue::Queue>::present_with_damage
+     0.12%  [.] polling::epoll::Poller::wait_deadline
+     0.12%  [k] 0xffffffffbd14d872

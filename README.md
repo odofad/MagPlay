@@ -6,7 +6,7 @@ MagPlay opens a window, plays one clip at its exact frame rate with every audio 
 
 It was made for the Logging screen of [Magvault](https://github.com/odofad/magvault), the camera-media archive, and is meant to be reused by Magvault's sister projects (the Library, and others listed in `project-scope-features.md` in `odofad/database`).
 
-**Status (24 December 2026):** M0 to M5 built except what needs other hands: the stick's hardware tests of M3 and M4, Magvault's end-to-end test, the PPA upload and the clean install. `docs/build-plan.md` has each step; [PLAN.md](PLAN.md) the requirements, design and decisions.
+**Status (24 December 2026):** M0 to M5 built and tested on real hardware (`docs/tests/`), the targets met: a seek in 70 ms at worst, 11 % of a core at 25 fps. Left for other hands: Magvault's end-to-end test (M4.7), the PPA upload (M5.2) and a clean install (M5.5). `docs/build-plan.md` has each step; [PLAN.md](PLAN.md) the requirements, design and decisions.
 
 ## What it does
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Checks a proxy against docs/proxy-spec.md, rule by rule, with ffprobe.
 
-    tests/proxy-check.py [--type 320p|hq] FILE...
+    tests/proxy-check.py [--type 320p|hq] [--source FILE] PROXY...
 
 One line per rule and file: `ok` or `FAIL`, the rule's number first, then why. Exit 1 when
 any rule fails, 2 when a file cannot be read. Rules the sheet marks as not checkable here
-(closed GOPs) are not listed.
+(closed GOPs) are not listed. With --source, the proxy's shape is checked against the
+source's displayed shape (V3) and the frame counts are compared (V7, reported).
 """
 
 import argparse
@@ -48,7 +49,18 @@ def frac(text):
     return Fraction(int(num), int(den))
 
 
-def check(path, kind):
+def displayed_shape(path):
+    """The source's displayed width over height, and its frame count."""
+    info = probe(path, "-show_streams", "-select_streams", "v:0")
+    v = info["streams"][0]
+    sar = v.get("sample_aspect_ratio", "1:1")
+    if sar in ("0:1", "N/A", ""):
+        sar = "1:1"
+    num, den = (int(x) for x in sar.split(":"))
+    return Fraction(v["width"] * num, v["height"] * den), v.get("nb_frames")
+
+
+def check(path, kind, source=None):
     """Yields (rule, ok, why) for the file."""
     info = probe(path, "-show_format", "-show_streams")
     streams = info["streams"]
@@ -78,10 +90,16 @@ def check(path, kind):
         yield "V2", v.get("height") == 320, f"{v.get('width')}x{v.get('height')}"
     else:
         yield "V1", codec == "hevc" and pix in ("yuv420p", "yuv420p10le"), f"{codec} {pix}"
-        yield "V2", True, f"{v.get('width')}x{v.get('height')} (hq: the source's)"
+        yield "V2", True, f"{v.get('width')}x{v.get('height')} (hq: the source's displayed size)"
     w, h = v.get("width", 1), v.get("height", 1)
     sar = v.get("sample_aspect_ratio", "1:1")
     yield "V3", w % 2 == 0 and h % 2 == 0 and sar in ("1:1", "0:1", "N/A"), f"{w}x{h}, sample aspect {sar}"
+    if source:
+        shape, source_frames = displayed_shape(source)
+        # Even widths round the shape by up to a pixel: one pixel of width is the tolerance.
+        off = abs(Fraction(w, h) - shape) * h
+        yield "V3s", off <= 1, f"shape {w}:{h} against the source's displayed {shape.numerator}:{shape.denominator} " \
+            f"({w}x{h} for a displayed width of {float(shape * h):.1f})"
 
     # V4 constant frame rate, exact
     fps, avg = frac(v["r_frame_rate"]), frac(v.get("avg_frame_rate", "0/1"))
@@ -103,12 +121,16 @@ def check(path, kind):
     steps = {b - a for a, b in zip(pts, pts[1:])}
     yield "V4b", steps <= {int(per_frame)}, f"frame times step by {sorted(steps)[:4]} (one is constant frame rate)"
     yield "V7", int(v.get("nb_frames", 0)) == len(packets) > 0, f"{v.get('nb_frames', 'no')} frames in the index, {len(packets)} packets"
+    if source and source_frames:
+        same = int(source_frames) == len(packets)
+        yield "V7s", True, f"{len(packets)} frames, the source {source_frames}" + ("" if same else " (a gap filled, or frames lost: Magvault logs both counts)")
     start = Fraction(v.get("start_time", "0"))
     yield "V8", start == 0, f"video starts at {float(start):g} s"
 
     # V9 colour tags
     tags = {k: v.get(k, "unknown") for k in ("color_space", "color_primaries", "color_transfer", "color_range")}
-    yield "V9", all(t not in ("unknown", "") for t in tags.values()), " ".join(f"{k.split('_')[1]} {t}" for k, t in tags.items())
+    yield "V9", all(t not in ("unknown", "") for t in tags.values()) and tags["color_range"] == "tv", \
+        " ".join(f"{k.split('_')[1]} {t}" for k, t in tags.items()) + ("" if tags["color_range"] == "tv" else " (the range must be tv)")
 
     # A1 audio: AAC, one channel a stream, one sample rate, from 0
     bad = [f"stream {s['index']}: {s.get('codec_name')} {s.get('channels')} ch" for s in audio
@@ -130,12 +152,13 @@ def check(path, kind):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--type", choices=("320p", "hq"), default="320p")
+    ap.add_argument("--source", help="the source the proxy was made from: its displayed shape and frame count are compared")
     ap.add_argument("files", nargs="+")
     args = ap.parse_args()
     failed = False
     for path in args.files:
         try:
-            for rule, ok, why in check(path, args.type):
+            for rule, ok, why in check(path, args.type, args.source):
                 print(f"{'ok  ' if ok else 'FAIL'} {rule:<4} {path}: {why}")
                 failed |= not ok
         except (OSError, KeyError, ValueError) as e:

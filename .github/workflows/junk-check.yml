@@ -1,0 +1,70 @@
+# Junk check: flags files over 5 MiB, media, archives/packages, database files and dumps,
+# logs/captures, key or .env-like files and build output that a push adds or changes on main or dev.
+name: junk-check
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  junk-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Look for junk files
+        env:
+          BEFORE: ${github.event.before}
+          BASE: ${github.event.pull_request.base.sha}
+        run: |
+          set -u
+          zero=0000000000000000000000000000000000000000
+          head=${GITHUB_SHA}
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            from=$(git merge-base "$BASE" "$head")
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            from=$BEFORE
+          else
+            from=$(git hash-object -t tree /dev/null)
+          fi
+          git diff --diff-filter=AM --name-only -z "$from" "$head" > changed.z
+          fail=0
+          while IFS= read -r -d '' p; do
+            size=$(git cat-file -s "$head:$p" 2>/dev/null || echo 0)
+            base=$(basename -- "$p" | tr 'A-Z' 'a-z')
+            lc=$(printf '%s' "$p" | tr 'A-Z' 'a-z')
+            reason=""
+            if [ "$size" -gt 5242880 ]; then
+              reason="larger than 5 MiB ($size bytes)"
+            else
+              case "$base" in
+                *.png|*.jpg|*.jpeg|*.gif|*.webp|*.bmp|*.tif|*.tiff|*.heic|*.psd|*.mp4|*.m4v|*.mov|*.mkv|*.avi|*.webm|*.wmv|*.mp3|*.wav|*.flac|*.ogg|*.m4a|*.aac) reason="media file";;
+                *.zip|*.tar|*.gz|*.tgz|*.bz2|*.tbz2|*.xz|*.txz|*.7z|*.rar|*.zst|*.deb|*.rpm|*.snap|*.appimage|*.iso) reason="archive or package";;
+                *.sqlite|*.sqlite3|*.sqlitedb|*.db|*.db3|*.dump|*.sql.gz|*.sql.zst|*.sql.bz2|*.mdb) reason="database file or dump";;
+                *.log|*.ansi|*.ans|*.jsonl) reason="log or capture";;
+                *.pem|*.key|*.p12|*.pfx|*.ppk|id_rsa*|id_ed25519*|id_ecdsa*|id_dsa*) reason="key file";;
+                .env|.env.*) [ "$base" = ".env.example" ] || reason="environment/secret file";;
+                *.pyc|*.o|*.a|*.so|*.dylib|*.dll|*.exe|*.class|*.rlib|*.rmeta) reason="build output";;
+              esac
+              if [ -z "$reason" ]; then
+                case "/$lc" in
+                  */node_modules/*|*/__pycache__/*|*/target/debug/*|*/target/release/*|*/.venv/*|*/venv/*) reason="build output or dependency directory";;
+                esac
+              fi
+            fi
+            if [ -n "$reason" ]; then
+              echo "::error file=$p::$reason"
+              fail=1
+            fi
+          done < changed.z
+          if [ "$fail" -ne 0 ]; then
+            echo "junk-check failed: remove these files from main/dev (test evidence belongs in the Forgejo repo odofad/test-evidence)."
+            exit 1
+          fi
+          echo "junk-check passed"

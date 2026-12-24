@@ -3,7 +3,7 @@
 //!
 //! The line format is Magvault's, so the two logs read alike:
 //! `2026-12-18T13:58:03.120Z  INFO   audio     message`: UTC time to the millisecond (Magvault's
-//! format with the milliseconds added, PLAN §11, 24 December 2026), the level padded to 5, the
+//! format with the milliseconds added, PLAN §11), the level padded to 5, the
 //! module padded to 8, then the message. Every control character in a message is escaped
 //! (`\n`, `\u{1b}`), so a file name cannot add lines or terminal sequences.
 //!
@@ -80,8 +80,8 @@ pub fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// Milliseconds since 1970 in UTC, now: the log lines' clock (a test reads them to the
-/// millisecond, as the stick's did on 24 December 2026).
+/// Milliseconds since 1970 in UTC, now: the log lines' clock (a test that measures a
+/// seek or a frame's lateness reads them to the millisecond).
 #[must_use]
 pub fn now_millis() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))

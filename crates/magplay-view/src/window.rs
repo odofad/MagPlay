@@ -41,14 +41,14 @@ pub const APP_ID: &str = "magplay";
 /// state file's (M4.4).
 pub const START_SIZE: LogicalSize<u32> = LogicalSize::new(640, 360);
 
-/// Whose the window's size is (build plan M4.4; PLAN §11, 19 and 24 December 2026: only a
-/// size the person chose is remembered, never one a tiling compositor gave). `winit` does
+/// Whose the window's size is (build plan M4.4; PLAN §11: only a size the person chose is
+/// remembered, never one a tiling compositor gave). `winit` does
 /// not say whether the compositor tiles, so the window's first seconds tell: `winit` first
 /// echoes the size asked for, and the window draws at it; a tiling compositor answers at
 /// once with its own size (sway: within a frame of the first draw); a floating one lets the
 /// window keep the size asked for. After `TILING_TELLS_WITHIN`, every size is the person's
 /// or the host's; a size MagPlay asked for by `window` `size` is its own whenever it comes
-/// (M4's finding 1).
+/// (the compositor echoes it within the first seconds too).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SizeOwner {
     /// Not known until a size other than the one asked for comes, or the first seconds pass.
@@ -76,7 +76,7 @@ pub enum Fresh {
 
 /// How often the window is redrawn for the meters' fall alone, when no frame drives it:
 /// a bar falls a bar a second, so ten steps a second read as a fall. Redrawing at every
-/// vertical blank for it cost ten points of a core on the stick (M3's targets).
+/// vertical blank for it costs ten points of a core.
 const METERS_FALL_EVERY: Duration = Duration::from_millis(100);
 
 /// How often at most the `frame N on screen` debug line is written while playing.
@@ -523,7 +523,7 @@ impl Gpu {
         let mut descriptor =
             wgpu::InstanceDescriptor::new_with_display_handle(Box::new(event_loop.owned_display_handle()));
         descriptor.backends = wgpu::Backends::VULKAN | wgpu::Backends::GL;
-        // `WGPU_BACKEND=gl` (or `vulkan`) holds MagPlay to one backend, for tests on the stick.
+        // `WGPU_BACKEND=gl` (or `vulkan`) holds MagPlay to one backend, for measurements.
         let instance = wgpu::Instance::new(descriptor.with_env());
         let surface =
             instance.create_surface(Arc::clone(&window)).map_err(|e| no_gpu("cannot draw to the window", &e))?;
@@ -623,7 +623,7 @@ impl Gpu {
     /// that presents a frame uploaded since the last, always for the first frame after an
     /// `open` or a `seek` (whatever its number) and after the picture was cleared, else when
     /// the number changed and at most [`ON_SCREEN_EVERY`] apart. Never for a redraw of the
-    /// same picture (the stick's finding 3 of 24 December 2026). The line is a contract
+    /// same picture (a test reading it would count a redraw as a new frame). The line is a contract
     /// (rulebook §9).
     fn said_on_screen(&mut self) {
         if self.picture.frame().is_none() {

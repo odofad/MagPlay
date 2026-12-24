@@ -108,7 +108,7 @@ impl AudioDecoder {
     /// A decoder like [`Self::open`], started at `seconds` into the clip: the file is seeked
     /// to the last point at or before it from which decoding can start, so the first chunk
     /// comes from a little before `seconds` (the mixer drops what is before its position),
-    /// never from the file's start (the stick's finding 1 of 23 December 2026).
+    /// never from the file's start (decoding from the start made every seek's sound late).
     ///
     /// # Errors
     ///

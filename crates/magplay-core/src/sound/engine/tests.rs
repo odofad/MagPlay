@@ -110,8 +110,8 @@ fn a_clip_with_no_audio_plays_silence_and_ends_without_complaint() {
     assert_eq!(sink.available(), 0, "nothing to play");
 }
 
-/// The stick's finding 2 of 24 December 2026: a `Play` while the ring still holds the
-/// sound of the place before must not play that sound, nor count it as played.
+/// A `Play` while the ring still holds the sound of the place before must not play that
+/// sound, nor count it as played.
 #[test]
 fn play_while_playing_passes_over_the_rings_stale_sound_and_the_clock_starts_at_the_new_place() {
     let (engine, sink) = engine_with("sync.mp4");

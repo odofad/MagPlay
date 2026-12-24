@@ -114,8 +114,8 @@ fn every_flash_frame_is_due_within_one_frame_of_its_beep_over_a_minute() {
     assert!(worst > 0.0, "a worst of exactly 0 means nothing was measured");
 }
 
-/// The stick's finding 2 of 24 December 2026: after a seek while playing, the beeps were
-/// 4 to 5 frames behind the flashes until the next pause. Here: two seconds from the start,
+/// After a seek while playing, the beeps must not fall behind the flashes until the next
+/// pause (they were 4 to 5 frames behind). Here: two seconds from the start,
 /// a seek to frame 300 while playing, then three seconds on; at every beep the frame due is
 /// within a frame of a flash frame, after the seek as before it.
 #[test]

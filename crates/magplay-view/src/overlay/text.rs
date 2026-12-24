@@ -17,8 +17,8 @@ pub fn px_of(height: u32) -> f32 {
     (height as f32 / 16.0).clamp(9.0, 32.0)
 }
 
-/// Below this window height (pixels) the overlay shows its few lines (PLAN §11, 24
-/// December 2026: the owner, looking at 160×90 on the stick).
+/// Below this window height (pixels) the overlay shows its few lines (PLAN §11: at 160×90
+/// five lines covered most of the picture).
 pub const FEW_LINES_UNDER: u32 = 180;
 
 /// How many of the overlay's lines a window gets.
@@ -137,8 +137,8 @@ struct Raster {
 
 /// Draws lines of text with one font, keeping each glyph it has drawn at each size. The
 /// block is set anew for every frame while playing (its frame line changes), so this path
-/// is integer work on bytes with nothing allocated but the block itself (the stick's
-/// `perf` of 24 December 2026 found a third of a core in rounding and collecting here).
+/// is integer work on bytes with nothing allocated but the block itself (a rounding a
+/// pixel and an RGBA collected from an iterator here cost a third of a core).
 pub struct Typesetter {
     font: FontVec,
     cache: HashMap<(u32, char), Raster>,

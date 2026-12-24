@@ -32,7 +32,7 @@ pub enum Polled {
     NotYet,
     /// No more: the stream ended.
     Done,
-    /// No more: decoding failed, and the host is to be told (PLAN §11, 20 December 2026).
+    /// No more: decoding failed, and the host is to be told (PLAN §11, Magvault's H5).
     Failed(Error),
 }
 
@@ -346,8 +346,8 @@ impl FrameFeed {
 
     /// Starts the source at `due` when there is none, or when frames come in order and the
     /// due one is behind (gone), far ahead (a seek beats decoding through), or already
-    /// behind the source: playing out of the cache into frames the source went past (the
-    /// stick's finding 1 of 24 December 2026). A source started at `due` that gives a later
+    /// behind the source: playing out of the cache into frames the source went past (else
+    /// the picture freezes at the cache's end). A source started at `due` that gives a later
     /// frame is not started again: `due` is not in the file, and the frame before is shown.
     fn start_if_needed(&mut self, due: FrameNumber) {
         let behind = self.shown.is_some_and(|s| due < s);

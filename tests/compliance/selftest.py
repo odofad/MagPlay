@@ -53,6 +53,10 @@ BREACHES = {
     "text_decisions": [(VIEW + "a.rs", "fn f() {\n    if title.starts_with(\"x\") {}\n}\n"),
                        (CORE + "a.rs", "fn f() {\n    if self.status == \"x\" {}\n}\n"),
                        (CORE + "a.rs", "fn f() {\n    if adapter.name.contains(\"x\") {}\n}\n")],
+    "dated_comments": [(CORE + "a.rs", "/// Why (the stick's finding 2 of 24 December 2026).\nfn f() {}\n"),
+                       (CORE + "a.rs", TEST.replace("#[test]", "// M3's targets: 4 % of a core\n    #[test]"))],
+    "programs_started": [(CORE + "a.rs", "fn f() { std::process::Command::new(\"ffmpeg\"); }\n"),
+                         (BIN + "a.rs", TEST.replace("fn t() {}", "fn t() { Command::new(\"x\"); }"))],
     "unexplained_suppressions": [(CORE + "a.rs", "#[allow(dead_code)]\nfn f() {}\n"),
                                  (CORE + "a.rs", "#[expect(\n    dead_code\n)]\nfn f() {}\n")],
 }
@@ -65,6 +69,7 @@ ALSO = {"functions_over_100_lines": {"functions_over_60_lines"},
 # Look like breaches and are not: none of these is counted by any measure.
 CLEAN = [
     (CORE + "a.rs", "fn f() {\n" + lines(58) + "}\n"),
+    (CORE + "a.rs", "/// Waking every 2 ms while paused costs 4 % of a core (PLAN §11, the window's size rule).\nconst A: u8 = 1;\nconst B: &str = \"24 December 2026 Command::new\";\n"),
     (CORE + "a.rs", "// g().unwrap() unsafe println!(\"open\")\n/* /* static */ let _ = 1; */\n"),
     (CORE + "a.rs", "const A: &str = \"x.unwrap() unsafe { println!() } // not a comment\";\n"),
     (CORE + "a.rs", "fn f<'a>(x: &'a str) -> char { '\"' }\nconst B: &str = \"static \\\" bool\";\n"),

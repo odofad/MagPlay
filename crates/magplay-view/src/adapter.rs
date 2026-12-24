@@ -1,4 +1,4 @@
-//! Choosing the graphics adapter (coding rulebook §19; PLAN §11, 19 December 2026).
+//! Choosing the graphics adapter (coding rulebook §19; PLAN §11, the adapter).
 //!
 //! MagPlay chooses it itself, in this order: a real GPU on Vulkan, a real GPU on GL, then
 //! software rendering (Vulkan before GL). `wgpu`'s own choice would take software Vulkan over
@@ -92,7 +92,7 @@ pub fn choose(instance: &wgpu::Instance, surface: &wgpu::Surface<'_>) -> Result<
 /// Video is already gamma-encoded, so a non-sRGB surface passes the shader's values as they
 /// are. 8 bits a channel, because a float surface (which Vulkan offers first on a real
 /// screen) leaves it to the compositor to read the values as sRGB-encoded, and takes twice
-/// the memory per frame (coding rulebook §19; the stick's finding 2 of 23 December 2026).
+/// the memory per frame (coding rulebook §19; a float surface showed washed-out colour).
 #[must_use]
 pub fn surface_format(offered: &[wgpu::TextureFormat], offered_first: wgpu::TextureFormat) -> wgpu::TextureFormat {
     let not_srgb = |f: &&wgpu::TextureFormat| f.remove_srgb_suffix() == **f;
@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn an_8_bit_surface_is_chosen_over_a_float_one_vulkan_offers_first() {
         use wgpu::TextureFormat::{Bgra8Unorm, Bgra8UnormSrgb, Rgba16Float, Rgba8Unorm};
-        // Intel's anv on a real screen (the stick, 23 December 2026).
+        // What Intel's anv offers on a real screen.
         assert_eq!(surface_format(&[Rgba16Float, Bgra8Unorm, Bgra8UnormSrgb], Rgba16Float), Bgra8Unorm);
         assert_eq!(surface_format(&[Bgra8UnormSrgb, Rgba8Unorm], Bgra8UnormSrgb), Rgba8Unorm);
         // Only sRGB and float offered: not sRGB wins; only sRGB: wgpu's choice stands.

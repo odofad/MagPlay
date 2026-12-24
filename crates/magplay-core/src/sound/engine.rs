@@ -27,7 +27,7 @@ const RING_SECONDS: f64 = 0.2;
 const CHUNK_FRAMES: usize = 1024;
 /// How long the thread waits for a control message before filling the ring again, while
 /// sound plays: a fifth of a chunk, a fortieth of the ring. Stopped, it waits for a message
-/// alone (the 2 ms wake-ups of before cost 4 % of a core while paused: the stick, M3's targets).
+/// alone (waking every 2 ms while paused costs 4 % of a core).
 const FILL_EVERY: Duration = Duration::from_millis(5);
 /// How often underruns are logged, at most.
 const UNDERRUNS_EVERY: Duration = Duration::from_secs(1);
@@ -267,7 +267,7 @@ impl SoundThread {
         // The ring may still hold the sound of the place before (a seek while playing): the
         // callback passes over it. The playhead starts counting at the first new samples
         // (`fill`), so neither the stale sound nor the silence until then is counted as
-        // played; before that, the clock says nothing (M3's finding 2, 24 December 2026).
+        // played; before that, the clock says nothing (counting them put the sound behind).
         self.producer.discard();
         self.playhead.playing.store(false, Ordering::Release);
         self.playhead.base.store(position, Ordering::Release);

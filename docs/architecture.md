@@ -80,4 +80,5 @@ The other compliance measures of coding rulebook §1 (`tests/compliance.sh --exp
 - Sizes: measure `functions_over_60_lines`, measure `functions_over_100_lines`, measure `files_over_800_lines`.
 - Errors: measure `unwrap_calls`, measure `ignored_results`, measure `read_errors_as_defaults`, measure `text_decisions` (rulebook §4's two rules from Magvault's audit).
 - Style and state: measure `bool_parameters`, measure `global_statics`, measure `unexplained_suppressions`.
-- Docs and tests: measure `modules_without_docs`, measure `modules_without_unit_tests`, measure `fixed_sleeps_in_tests`.
+- Docs and tests: measure `modules_without_docs`, measure `modules_without_unit_tests`, measure `fixed_sleeps_in_tests`, measure `dated_comments` (rulebook §6: a comment says why, never which test or date found it; PLAN §11 and the reports hold the history).
+- What MagPlay never does: measure `programs_started` (rulebook §10: a player starts no other program; FFmpeg is a library).

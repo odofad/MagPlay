@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn opening_gives_a_device_or_no_device_never_another_error() {
-        // Headless there is no device; on the stick there is one. Either way, no other code.
+        // With no sound device there is `no_device`; with one, a sink. Either way, no other code.
         match DeviceSink::open(|_| ring::ring(1024)) {
             Ok((sink, _producer)) => assert!(sink.rate() >= 8_000, "a real rate"),
             Err(e) => assert_eq!(e.code(), ErrorCode::NoDevice, "{}", e.message()),

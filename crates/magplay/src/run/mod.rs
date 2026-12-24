@@ -32,7 +32,7 @@ use std::time::Duration;
 /// well under a frame at 60 fps.
 const TICK: Duration = Duration::from_millis(4);
 /// How often when paused with the frame on screen: nothing moves but the host's lines,
-/// which wake the loop on their own (the stick's targets: a paused player took 4 % of a core).
+/// which wake the loop on their own (waking every 4 ms while paused costs 4 % of a core).
 const TICK_AT_REST: Duration = Duration::from_millis(50);
 
 /// Where the frames go: the window, or nowhere when headless.

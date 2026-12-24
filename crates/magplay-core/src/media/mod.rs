@@ -87,7 +87,7 @@ pub struct VideoInfo {
 /// The most audio channels MagPlay plays from one clip. Magvault's D54 writes one mono
 /// stream per source channel, and 16 covers every camera format it knows (Sony XAVC MXF and
 /// Panasonic P2 allow 16); a clip with more opens with the first 16, never refused (PLAN §11,
-/// Magvault's H1, 20 December 2026).
+/// Magvault's H1).
 pub const MAX_CHANNELS: usize = 16;
 
 /// One audio stream.

@@ -115,7 +115,7 @@ As Magvault §6:
 - `//!` module docs for any non-trivial module: what it does, its invariants, and when not to use it.
 - Public items: a first sentence of about 15 words or fewer.
 - `# Errors`, `# Panics` and `# Safety` where they apply.
-- Comments explain **why**, not what, and not history. No test dates in comments.
+- Comments explain **why**, not what, and not history. No test dates in comments: not which test, finding, report or session found the reason, and no date; the reason itself stays ("waking every 2 ms while paused costs 4 % of a core"), and PLAN §11 and `docs/tests/` hold what happened when. The compliance measure `dated_comments` counts breaches.
 - Especially worth a comment here: which clock is master and why, rounding in time conversions, ordering between threads, what may not happen in the audio callback, and why a frame is dropped.
 
 ## 7. Testing
@@ -158,7 +158,7 @@ As Magvault §8:
 - Minimise `unsafe`. Use `ffmpeg-next`'s safe API first.
 - Every `unsafe` block lives in a module named `sys` (as Magvault's `sys` / `db`), has a `// SAFETY:` comment stating the invariant, and is wrapped by a safe function. Clippy `undocumented_unsafe_blocks` checks the comments; the compliance measure counts `unsafe` outside `sys`.
 - No panic may cross an FFI boundary (FFmpeg callbacks, the audio callback).
-- MagPlay starts no external programs at runtime. The fixture script and tests that run `ffmpeg` or `ffprobe` keep Magvault's rules: no shell interpolation of names, `LC_ALL=C` when output is parsed, a timeout on every run.
+- MagPlay starts no external programs at runtime (the compliance measure `programs_started` counts any). The fixture script and tests that run `ffmpeg` or `ffprobe` keep Magvault's rules: no shell interpolation of names, `LC_ALL=C` when output is parsed, a timeout on every run.
 
 ## 11. Dependencies
 

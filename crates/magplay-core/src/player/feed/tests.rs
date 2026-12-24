@@ -383,8 +383,8 @@ fn backwards_a_group_still_being_decoded_is_waited_for_and_frames_gone_by_are_pa
     assert_eq!(feed.take_due(FrameNumber(25)).map(|f| f.number().0), Some(25), "the group's keyframe is in the cache");
 }
 
-/// The stick's finding 1 of 24 December 2026 (`docs/tests/2026-12-m3-stick.md`): playing
-/// out of the cache into frames the decoder has gone past must start the decoder again.
+/// Playing out of the cache into frames the decoder has gone past must start the decoder
+/// again: without that the picture froze at the cache's end on a real screen.
 #[test]
 fn playing_past_the_end_of_the_cache_starts_decoding_there_instead_of_freezing() {
     let (mut player, clock, mut feed, _, rate) = playing("25-g250.mp4");

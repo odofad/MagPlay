@@ -285,6 +285,24 @@ def fixed_sleeps(tree):
     return hits
 
 
+# A comment that carries history: a test, a finding, a date, a report (rulebook §6). The
+# why stays in the comment; what happened and when is PLAN §11's and the reports'.
+HISTORY = re.compile(r"(?i)hardware[- ]test|\bretest\b|\baudit\b|\bthe stick\b|\bon the stick\b|\bM\d'?s? (test|finding|targets)|"
+                     r"\bfinding \d|\b\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d|"
+                     r"\(20\d\d-\d\d-\d\d|\bperf\b|\btest session\b|\bcloud session\b")
+
+
+def dated_comments(tree):
+    """Comments (`//` and `//!`, tests included) that tell history instead of why."""
+    hits = []
+    for s in tree.rust:
+        for n, line in enumerate(s.lines):
+            comment = line.split("//", 1)[1] if "//" in line and line.lstrip().startswith("//") else ""
+            if comment and HISTORY.search(comment):
+                hits.append(f"{s.path}:{n + 1}: {line.strip()}")
+    return hits
+
+
 def modules_without_docs(tree):
     return [f"{s.path}: no //! module doc" for s in tree.production() if not s.raw.lstrip().startswith("//!")]
 
@@ -370,6 +388,9 @@ MEASURES = {
     "ignored_results": ("§4", "`let _ =` or `.ok();` with no comment saying why", ignored_results),
     "fixed_sleeps_in_tests": ("§7", "fixed sleeps in tests and test scripts (poll instead)", fixed_sleeps),
     "modules_without_docs": ("§6", "modules without a `//!` doc", modules_without_docs),
+    "dated_comments": ("§6", "comments that tell history (a test, a finding, a date, a report) instead of why", dated_comments),
+    "programs_started": ("§10", "external programs started (`Command::new`, `process::Command`): MagPlay starts none",
+                         lambda t: grep(t, r"\bprocess::Command\b|\bCommand::new\(", tests=True)),
     "modules_without_unit_tests": ("§7", "modules over 100 lines with no unit test", modules_without_unit_tests),
     "read_errors_as_defaults": ("§4", "a read whose error becomes a default, with no comment saying why",
                                 read_errors_as_defaults),

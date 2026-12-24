@@ -15,7 +15,7 @@ struct Shared {
     /// Samples read so far, ever.
     read: AtomicU64,
     /// Samples written before this count are stale: the reader skips to it (a `Play` while
-    /// the ring still holds the sound of the place before, M3's finding 2).
+    /// the ring still holds the sound of the place before).
     discard_before: AtomicU64,
 }
 

@@ -306,7 +306,7 @@ impl Player {
 
     /// Playing backwards (build plan M4.1): the frame due is as many frames before the
     /// anchor's as the clock has run, times the speed. At frame 0 playback pauses there
-    /// (PLAN §11, 24 December 2026), or goes round to the last frame when looping.
+    /// (PLAN §11, reverse at the start), or goes round to the last frame when looping.
     fn tick_back(&mut self, now: Duration, anchor: Anchor) -> Vec<Event> {
         let Some(clip) = &self.clip else { return Vec::new() };
         let timeline = clip.info.video.timeline;

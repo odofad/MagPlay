@@ -13,6 +13,8 @@ error_text_matches 0
 ignored_results 0
 fixed_sleeps_in_tests 0
 modules_without_docs 0
+dated_comments 0
+programs_started 0
 modules_without_unit_tests 0
 read_errors_as_defaults 0
 text_decisions 0

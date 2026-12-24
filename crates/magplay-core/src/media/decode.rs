@@ -131,6 +131,10 @@ pub struct VideoDecoder {
     last_wanted: Option<FrameNumber>,
 }
 
+/// Threads a decoder uses for frames at once, unless `MAGPLAY_DECODE_THREADS` says: 0 is
+/// FFmpeg's choice, one a core.
+const DECODE_THREADS: usize = 0;
+
 /// Which frames a decoder opened at a frame gives (build plan M3.1, M4.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Span {
@@ -155,8 +159,19 @@ impl VideoDecoder {
         let index = info.video.index;
         let stream =
             input.stream(index).ok_or_else(|| Error::new(ErrorCode::Unreadable, format!("{shown} changed")))?;
-        let decoder = ff::codec::context::Context::from_parameters(stream.parameters())
-            .and_then(|c| c.decoder().video())
+        let mut context = ff::codec::context::Context::from_parameters(stream.parameters())
+            .map_err(|e| Error::new(ErrorCode::Unreadable, format!("no video decoder for {shown}: {e}")))?;
+        // Frames decoded on several threads at once (FFmpeg's frame threading): the run-up
+        // to a seek inside a long GOP is decoded as many times faster as there are cores,
+        // which the real proxies' ten-second GOPs need (M4's test, 24 December 2026). The
+        // first frame comes a few frames' decoding later, which the feed's lead covers.
+        // `MAGPLAY_DECODE_THREADS` sets the count for a measurement; 0 is one a core.
+        let threads =
+            std::env::var("MAGPLAY_DECODE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(DECODE_THREADS);
+        context.set_threading(ff::codec::threading::Config { kind: ff::codec::threading::Type::Frame, count: threads });
+        let decoder = context
+            .decoder()
+            .video()
             .map_err(|e| Error::new(ErrorCode::Unreadable, format!("no video decoder for {shown}: {e}")))?;
         Ok(Self {
             input,

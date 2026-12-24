@@ -163,6 +163,10 @@ Where the log and the state file go (see
 Limits the graphics backends tried
 .RB ( vulkan " or " gl );
 for tests.
+.TP
+.B MAGPLAY_DECODE_THREADS
+How many threads the video decoder uses for frames at once; unset, one a core.
+For measurements.
 .SH EXAMPLE
 A sway rule that puts the player on the right of a logging terminal:
 .PP

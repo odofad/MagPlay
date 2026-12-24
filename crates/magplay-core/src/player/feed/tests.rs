@@ -364,23 +364,63 @@ fn backwards_a_group_still_being_decoded_is_waited_for_and_frames_gone_by_are_pa
     }
     assert_eq!(got.map(|f| f.number().0), Some(60));
     assert_eq!(opens.load(Ordering::Relaxed), 1);
-    // 59 down to 50 are in the cache at once, in any order asked.
+    // 59 down to 50 are in the cache at once, in any order asked; meanwhile the group
+    // before (25 to 49) is decoded ahead, once the first group has ended.
     for n in (50..60).rev() {
         assert_eq!(feed.take_due(FrameNumber(n)).map(|f| f.number().0), Some(n), "frame {n} from the cache");
     }
-    assert_eq!(opens.load(Ordering::Relaxed), 1, "no new decoder inside the group");
-    // 49 is in the group before: a new decoder; meanwhile the frame due moves on to 45,
-    // and 46 to 49 are passed over.
-    assert!(feed.take_due(FrameNumber(49)).is_none(), "not decoded yet");
-    assert_eq!(opens.load(Ordering::Relaxed), 2);
-    let mut got = None;
-    while got.is_none() && std::time::Instant::now() < deadline {
-        got = feed.take_due(FrameNumber(45));
+    while opens.load(Ordering::Relaxed) < 2 && std::time::Instant::now() < deadline {
+        assert_eq!(feed.take_due(FrameNumber(50)).map(|f| f.number().0), Some(50));
         std::thread::yield_now();
     }
-    assert_eq!(got.map(|f| f.number().0), Some(45));
-    assert_eq!(opens.load(Ordering::Relaxed), 2, "the same group holds 45");
+    assert_eq!(opens.load(Ordering::Relaxed), 2, "the group before is decoded ahead");
+    // 49 comes from that group, when it is decoded; 45 and the keyframe 25 with it.
+    let mut got = None;
+    while got.is_none() && std::time::Instant::now() < deadline {
+        got = feed.take_due(FrameNumber(49));
+        std::thread::yield_now();
+    }
+    assert_eq!(got.map(|f| f.number().0), Some(49));
+    assert_eq!(opens.load(Ordering::Relaxed), 2, "no new decoder: the group ahead holds 49");
+    assert_eq!(feed.take_due(FrameNumber(45)).map(|f| f.number().0), Some(45), "from the cache");
     assert_eq!(feed.take_due(FrameNumber(25)).map(|f| f.number().0), Some(25), "the group's keyframe is in the cache");
+    // And the group before that is being decoded ahead in turn.
+    while opens.load(Ordering::Relaxed) < 3 && std::time::Instant::now() < deadline {
+        assert_eq!(feed.take_due(FrameNumber(25)).map(|f| f.number().0), Some(25));
+        std::thread::yield_now();
+    }
+    assert_eq!(opens.load(Ordering::Relaxed), 3, "the next group is decoded ahead in turn");
+}
+
+/// A steady reverse at one frame every 40 ms never waits at a group's edge: the group
+/// before is decoded (a few milliseconds) while the cache serves the one it is in.
+#[test]
+fn backwards_at_a_steady_pace_the_edge_of_a_group_shows_no_wait() {
+    let manifest = Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g25.mp4"));
+    let info = media::probe(&path).expect("probe");
+    let opener: Opener = Box::new(move |from, span| {
+        Ok(Box::new(decode::spawn_span(path.clone(), &info, from, span, AHEAD)?) as Box<dyn FrameSource>)
+    });
+    let mut feed = FrameFeed::new(opener);
+    feed.set_direction(Direction::Back);
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let mut got = None;
+    while got.is_none() && std::time::Instant::now() < deadline {
+        got = feed.take_due(FrameNumber(74));
+        std::thread::yield_now();
+    }
+    assert_eq!(got.map(|f| f.number().0), Some(74));
+    // 73 down to 1: every frame at once, across the edges at 50 and 25.
+    let mut missed = Vec::new();
+    for n in (1..74).rev() {
+        // §7 allowed: the pace itself is the test; polling would give the group ahead no time
+        std::thread::sleep(Duration::from_millis(40));
+        if feed.take_due(FrameNumber(n)).map(|f| f.number().0) != Some(n) {
+            missed.push(n);
+        }
+    }
+    assert!(missed.is_empty(), "frames not ready at their time: {missed:?}");
 }
 
 /// Playing out of the cache into frames the decoder has gone past must start the decoder

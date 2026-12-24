@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. `docs/protocol.md` is the protocol `magplay/1` (PLAN §4 points there); this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after the audit and the rule on unknown fields.
+Last brought up to date: 24 December 2026, after the performance tune run.
 
 ## 1. Starting MagPlay
 
@@ -61,7 +61,7 @@ Last brought up to date: 24 December 2026, after the audit and the rule on unkno
 
 - `rate` 1, 2, 4 or 8 plays forward at that speed from where the picture is (after the end, from frame 0); 0 pauses; 1 is `play`. Reply: `state` `playing` if it was not, then `position`, whose `rate` names the speed, then `ok`. Already playing, a new rate counts from the frame due now with no `state` event. *(M3.4; transcript `shuttle_forward`)*
 - Above 1× frames are skipped so the picture keeps up with the clock, and there is no sound; back at 1×, sound starts again from the picture. At the end, `position` says `rate` 0, then `state` `ended`.
-- `rate` −1 or −2 plays backwards at that speed from where the picture is (at frame 0, from the last frame; after the end, from the last frame). No sound backwards. Frames come out of the cache; when it runs out, the group of pictures the frame is in is decoded whole, and the frames that went by meanwhile are skipped (a long GOP shows fewer frames at −2×, PLAN §2). Into frame 0: `position` with `rate` 0, then `state` `paused` (not `ended`: that is the clip's end); with `loop` on, round to the last frame instead. *(M4.1; transcript `shuttle_back`; PLAN §11, 24 December 2026)*
+- `rate` −1 or −2 plays backwards at that speed from where the picture is (at frame 0, from the last frame; after the end, from the last frame). No sound backwards. Frames come out of the cache; when it runs out, the group of pictures the frame is in is decoded whole, and the frames that went by meanwhile are skipped (a long GOP shows fewer frames at −2×, PLAN §2). While the cache serves one group, the group before it is decoded ahead when the cache has room for it (72 MB: some ten one-second groups at 320p), so a steady reverse on a proxy never waits at a group's edge (it waited four to five frames at each, once a second, on a real screen; test `backwards_at_a_steady_pace_the_edge_of_a_group_shows_no_wait`). *(24 December 2026)* Into frame 0: `position` with `rate` 0, then `state` `paused` (not `ended`: that is the clip's end); with `loop` on, round to the last frame instead. *(M4.1; transcript `shuttle_back`; PLAN §11, 24 December 2026)*
 - The window's `l` plays forward and each further press doubles the speed to 8×; `j` plays backwards, and pressed again goes to −2× and stays; `k` pauses (and held, makes `j` / `l` step). *(M3.4, M4.1)*
 
 ## 5. Sound

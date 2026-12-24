@@ -73,6 +73,12 @@ impl FrameCache {
         self.bytes
     }
 
+    /// The bytes that could be kept besides, without dropping any.
+    #[must_use]
+    pub fn room(&self) -> usize {
+        self.limit.saturating_sub(self.bytes)
+    }
+
     /// Forgets every frame.
     pub fn clear(&mut self) {
         self.frames.clear();

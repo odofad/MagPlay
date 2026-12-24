@@ -9,7 +9,10 @@
 //!
 //! Playing backwards (build plan M4.1), frames come out of the cache; when it runs out, the
 //! group of pictures the frame due is in is decoded whole into the cache, and the frames
-//! that went by meanwhile are passed over (PLAN §2: reverse may show fewer frames).
+//! that went by meanwhile are passed over (PLAN §2: reverse may show fewer frames). While
+//! the cache serves one group, the group before it is decoded ahead when the cache has
+//! room for it, so a steady reverse never waits at a group's edge (each wait was four to
+//! five frames on a real screen, once a second).
 
 use crate::error::{Error, ErrorCode};
 use crate::media::decode::{self, Decoded, Span, VideoDecoder, VideoFrame};
@@ -126,7 +129,29 @@ pub struct FrameFeed {
     asked: Option<FrameNumber>,
     /// Playing backwards: the group of pictures being decoded into the cache, through the
     /// frame it was asked for.
-    group: Option<(FrameNumber, Box<dyn FrameSource>)>,
+    group: Option<Group>,
+    /// Playing backwards: the first frame and the bytes of the last group decoded whole,
+    /// from which the group before it is decoded ahead.
+    last_group: Option<(FrameNumber, usize)>,
+}
+
+/// One poll of a group: as [`Polled`], the frame shared and in the cache.
+enum Got {
+    Frame(Arc<VideoFrame>),
+    NotYet,
+    Done,
+    Failed(Error),
+}
+
+/// A group of pictures being decoded into the cache, backwards.
+struct Group {
+    /// The frame it was asked for: its last.
+    through: FrameNumber,
+    source: Box<dyn FrameSource>,
+    /// The lowest frame decoded so far: the keyframe, once the group has ended.
+    first: Option<FrameNumber>,
+    /// The bytes of its frames so far.
+    bytes: usize,
 }
 
 impl FrameFeed {
@@ -158,6 +183,7 @@ impl FrameFeed {
             direction: Direction::Forward,
             asked: None,
             group: None,
+            last_group: None,
         }
     }
 
@@ -174,33 +200,34 @@ impl FrameFeed {
         self.last_decoded = None;
         self.started_at = None;
         self.group = None;
+        self.last_group = None;
     }
 
     /// Playing backwards: the frame due out of the cache, or `None` while its group of
     /// pictures is being decoded. A group is decoded whole, through the frame that asked
     /// for it; the frames due meanwhile are passed over, and the next one asked for that the
-    /// group does not hold starts the group before.
+    /// group does not hold starts the group before. Out of the cache, the group before the
+    /// last one decoded is started ahead when the cache has room for one of that size, and
+    /// what it has decoded so far is taken in.
     fn take_due_back(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
         if let Some(frame) = self.cache.get(due) {
             self.shown = Some(due);
+            self.decode_ahead_back(due);
             return Some(frame);
         }
         // A group being decoded through a frame at or after `due` may hold it: wait for
         // it. One through an earlier frame cannot; nor can one that turns out to start
         // after `due`, or to have ended without it: then the group through `due` is started,
         // once.
-        let holds_due = self.group.as_ref().is_some_and(|(through, _)| *through >= due);
+        let holds_due = self.group.as_ref().is_some_and(|g| g.through >= due);
         let mut started = !holds_due;
         if started {
             self.start_group(due);
         }
         loop {
-            let (_, source) = self.group.as_mut()?;
-            match source.poll() {
-                Polled::Frame(frame) => {
-                    let frame = Arc::new(frame);
+            match self.poll_group(due) {
+                Some(Got::Frame(frame)) => {
                     let number = frame.number();
-                    self.cache.insert(&frame, due);
                     if number == due {
                         // The group goes on being decoded on later calls only if asked.
                         self.shown = Some(due);
@@ -210,9 +237,9 @@ impl FrameFeed {
                         continue;
                     }
                 }
-                Polled::NotYet => return None,
-                Polled::Done => {}
-                Polled::Failed(e) => {
+                Some(Got::NotYet) | None => return None,
+                Some(Got::Done) => {}
+                Some(Got::Failed(e)) => {
                     crate::log_warn!("decoding stopped: {}", e.message());
                     self.failure = Some(e);
                     self.group = None;
@@ -229,10 +256,55 @@ impl FrameFeed {
         }
     }
 
+    /// One poll of the group being decoded: its frame goes into the cache (kept around
+    /// `due`) and comes back; when the group has ended, what it was is kept for decoding
+    /// ahead. `None` with no group.
+    fn poll_group(&mut self, due: FrameNumber) -> Option<Got> {
+        let group = self.group.as_mut()?;
+        Some(match group.source.poll() {
+            Polled::Frame(frame) => {
+                let frame = Arc::new(frame);
+                group.first = Some(group.first.map_or(frame.number(), |f| f.min(frame.number())));
+                group.bytes += frame.bytes();
+                self.cache.insert(&frame, due);
+                Got::Frame(frame)
+            }
+            Polled::Done => {
+                if let Some(first) = group.first {
+                    self.last_group = Some((first, group.bytes));
+                }
+                Got::Done
+            }
+            Polled::NotYet => Got::NotYet,
+            Polled::Failed(e) => Got::Failed(e),
+        })
+    }
+
+    /// Out of the cache: takes in what the group being decoded ahead has, and when none is,
+    /// starts the group before the last one decoded, if there is one and the cache has
+    /// room for a group of that size without dropping what it serves.
+    fn decode_ahead_back(&mut self, due: FrameNumber) {
+        if self.group.is_some() {
+            loop {
+                match self.poll_group(due) {
+                    Some(Got::Frame(_)) => {}
+                    Some(Got::NotYet) => return,
+                    Some(Got::Done | Got::Failed(_)) | None => break,
+                }
+            }
+            self.group = None;
+            return;
+        }
+        let Some((first, bytes)) = self.last_group.take() else { return };
+        if first.0 > 0 && first.0 - 1 < due.0 && self.cache.room() >= bytes {
+            self.start_group(FrameNumber(first.0 - 1));
+        }
+    }
+
     /// Starts decoding the group of pictures through `through` into the cache.
     fn start_group(&mut self, through: FrameNumber) {
         self.group = match (self.open)(through, Span::GopThrough) {
-            Ok(source) => Some((through, source)),
+            Ok(source) => Some(Group { through, source, first: None, bytes: 0 }),
             Err(e) => {
                 crate::log_warn!("cannot start decoding the clip: {}", e.message());
                 self.failure = Some(e);

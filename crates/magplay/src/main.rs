@@ -130,11 +130,16 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             magplay_core::log_debug!("a key came after the player had ended");
         }
     };
-    let started = magplay_view::window::run(magplay_view::state::default_path(), on_ready, on_key);
+    // A panic in the window's loop (a drawing fault) is exit 1 like any other, said by the
+    // panic hook; nothing of MagPlay's is used after it.
+    let started = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        magplay_view::window::run(magplay_view::state::default_path(), on_ready, on_key)
+    }));
     match started {
-        Ok(()) if no_player.load(Ordering::Relaxed) => ExitCode::from(1),
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
+        Err(_) => ExitCode::from(1),
+        Ok(Ok(())) if no_player.load(Ordering::Relaxed) => ExitCode::from(1),
+        Ok(Ok(())) => ExitCode::SUCCESS,
+        Ok(Err(error)) => {
             magplay_core::log_error!("cannot start: {}", error.message());
             // Best effort: if the host has gone, there is no one to tell.
             let _ = protocol::Writer::new().send(&Event::error(None, &error));

@@ -59,7 +59,7 @@ fn the_text_size_follows_the_window_between_9_and_32() {
 #[test]
 fn a_block_has_dark_ground_white_text_and_grows_with_its_lines() {
     let mut t = typesetter();
-    let one = t.block(20.0, &["10:00:01:05".to_string()]);
+    let one = t.block(20.0, &["10:00:01:05".to_string()], 4096);
     assert!(one.width > 100 && one.width < 200, "eleven mono glyphs at 20 px: {}", one.width);
     assert!(one.height >= 20 && one.height <= 50, "{}", one.height);
     assert_eq!(one.rgba.len(), (one.width * one.height * 4) as usize);
@@ -67,26 +67,38 @@ fn a_block_has_dark_ground_white_text_and_grows_with_its_lines() {
     assert_eq!(&one.rgba[..4], &[0, 0, 0, 153]);
     // Somewhere there is full white text.
     assert!(one.rgba.chunks(4).any(|p| p == [255, 255, 255, 255]), "no white pixel");
-    let two = t.block(20.0, &["10:00:01:05".to_string(), "x".to_string()]);
+    let two = t.block(20.0, &["10:00:01:05".to_string(), "x".to_string()], 4096);
     assert_eq!(two.width, one.width, "the widest line sets the width");
     assert!(two.height > one.height);
-    let accented = t.block(20.0, &["Ñandú Été".to_string()]);
+    let accented = t.block(20.0, &["Ñandú Été".to_string()], 4096);
     assert!(accented.rgba.chunks(4).filter(|p| p[0] > 200).count() > 50, "accented letters drawn");
-    assert_eq!(t.block(20.0, &[]).rgba.len(), 0);
+    assert_eq!(t.block(20.0, &[], 4096).rgba.len(), 0);
 }
 
 #[test]
 fn glyphs_are_drawn_once_per_size() {
     let mut t = typesetter();
-    t.block(12.0, &["aaa bbb".to_string()]);
+    t.block(12.0, &["aaa bbb".to_string()], 4096);
     assert_eq!(t.cache.len(), 3, "a, b and space");
-    t.block(12.0, &["abab".to_string()]);
+    t.block(12.0, &["abab".to_string()], 4096);
     assert_eq!(t.cache.len(), 3);
-    t.block(24.0, &["a".to_string()]);
+    t.block(24.0, &["a".to_string()], 4096);
     assert_eq!(t.cache.len(), 4);
 }
 
 #[test]
 fn a_bad_font_is_refused() {
     assert!(Typesetter::new(vec![0; 16]).is_err());
+}
+
+#[test]
+fn a_line_longer_than_the_window_is_cut_to_what_fits_and_costs_only_those_glyphs() {
+    let mut t = typesetter();
+    let long: String = (0..60_000).map(|i| char::from_u32(0x4E00 + (i % 20_000)).unwrap_or('x')).collect();
+    let block = t.block(20.0, &[long.clone(), "short".to_string()], 640);
+    assert!(block.width <= 640 && block.width > 600, "{}", block.width);
+    assert!(t.cache.len() < 100, "{} glyphs drawn for a line that shows about 30", t.cache.len());
+    // Nothing fits in no room: a block of the padding alone, not a panic.
+    let none = t.block(20.0, &[long], 1);
+    assert!(none.width <= 20, "{}", none.width);
 }

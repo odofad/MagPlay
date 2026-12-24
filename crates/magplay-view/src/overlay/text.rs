@@ -169,30 +169,45 @@ impl Typesetter {
         self.cache.entry((pixels(px * 10.0), c)).or_insert_with(|| raster_of(font, px, c))
     }
 
-    /// The width of `line` at `px`.
-    fn width_of(&mut self, px: f32, line: &str) -> f32 {
-        line.chars().map(|c| self.raster(px, c).advance).sum()
+    /// How much of `line` fits in `room` pixels at `px`: the characters, and their width.
+    /// Stops at the first that does not fit, so a line of any length costs only the glyphs
+    /// that are drawn.
+    fn fitted(&mut self, px: f32, line: &str, room: f32) -> (usize, f32) {
+        let (mut chars, mut width) = (0, 0.0);
+        for c in line.chars() {
+            let advance = self.raster(px, c).advance;
+            if width + advance > room {
+                break;
+            }
+            chars += c.len_utf8();
+            width += advance;
+        }
+        (chars, width)
     }
 
-    /// `lines` as a block at `px`, the text left-aligned; an empty block for no lines.
-    pub fn block(&mut self, px: f32, lines: &[String]) -> Block {
+    /// `lines` as a block at `px`, the text left-aligned, at most `max_width` pixels wide:
+    /// a line that does not fit is cut where it stops fitting, so a title of any length
+    /// gives a block the screen can hold. An empty block for no lines.
+    pub fn block(&mut self, px: f32, lines: &[String], max_width: u32) -> Block {
         if lines.is_empty() {
             return Block { width: 0, height: 0, rgba: Vec::new() };
         }
         let padding = (px * PADDING).round();
         let leading = (px * LEADING).round();
         let ascent = self.font.as_scaled(PxScale::from(px)).ascent();
-        let widest = lines.iter().map(|l| self.width_of(px, l)).fold(0.0, f32::max);
+        let room = (max_width as f32 - 2.0 * padding).max(0.0);
+        let fitted: Vec<(usize, f32)> = lines.iter().map(|l| self.fitted(px, l, room)).collect();
+        let widest = fitted.iter().map(|f| f.1).fold(0.0, f32::max);
         let width = pixels(widest + 2.0 * padding).max(1);
         let height = pixels(leading * lines.len() as f32 + 2.0 * padding).max(1);
         let (w, h) = (index(width), index(height));
         let mut scratch = std::mem::take(&mut self.scratch);
         scratch.clear();
         scratch.resize(w * h, 0);
-        for (row, line) in lines.iter().enumerate() {
+        for (row, (line, &(chars, _))) in lines.iter().zip(&fitted).enumerate() {
             let baseline = padding + leading * row as f32 + ascent;
             let mut pen = padding;
-            for c in line.chars() {
+            for c in line[..chars].chars() {
                 let raster = self.raster(px, c);
                 let (x0, y0) = (whole(pen) + raster.left, whole(baseline) + raster.top);
                 let gw = index(raster.width).max(1);

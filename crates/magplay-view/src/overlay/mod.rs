@@ -103,7 +103,7 @@ impl OverlayDrawer {
         let (Some(readout), Some(typesetter)) = (&self.readout, self.typesetter.as_mut()) else { return };
         let lines = lines_of(readout, Lines::for_height(target.1));
         if self.set_from.as_ref() != Some(&(lines.clone(), px)) {
-            let block = typesetter.block(px, &lines);
+            let block = typesetter.block(px, &lines, target.0);
             self.upload(device, queue, &block);
             self.set_from = Some((lines, px));
         }

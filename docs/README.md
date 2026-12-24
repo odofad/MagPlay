@@ -16,6 +16,7 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 - `host-guide.md` — how a host drives MagPlay and what it sees, as built: the behaviour around the protocol, step by step, with the test that checks each
 - `magvault-questions.md` — questions for the Magvault team, and which build steps wait on them
 - `protocol.md` — the protocol `magplay/1` for host authors: the commands, events, error and exit codes, each with an example from a contract transcript (M5.4; PLAN §4 points here)
+- `proxy-spec.md` — what a proxy must be for MagPlay, rule by rule with the reason and the check, and the ffmpeg lines that meet it; `tests/proxy-check.py` checks a file (M5.6)
 
 ## Subfolders (made when first used)
 

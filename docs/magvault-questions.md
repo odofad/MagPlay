@@ -201,3 +201,10 @@ Written by the cloud session with M3 to M5 built (M3 on the stick for its hardwa
 - **Timecode** (host guide §3 and §4a): the file's tag wins over `start_tc`; `tc` in `position` is written with `;` before the frames on a drop-frame clip, and `seek` by `tc` takes that form.
 - **Reverse** stops paused at frame 0 and `loop` is a setting kept across clips (host guide §4 and §4c); the overlay is on from the start and `overlay` with `on` false hides it, meters included (host guide §6).
 - **The package** builds offline (`debian/`), and `magplay(1)` is in it. The PPA upload waits for the owner (maintainer's address, version in line with Magvault's) and the lawyer's answers of 19 December.
+
+## J. Fifth round (24 December 2026): the proxy sheet
+
+**Q23. Will Magvault's Phase 8 proxies follow `docs/proxy-spec.md`?**
+M4's hardware test found the real proxies keep a keyframe every ten seconds (x264's default: Q1 said Phase 8 would set one a second, and it is not built yet), so a seek inside a GOP decodes up to 250 frames, 130 to 185 ms on the test machine against a 100 ms target. The owner had Magvault adjust the proxies; the sheet is MagPlay's side: each rule with its reason and its check, the ffmpeg lines in the profiles' terms (`default-320p`, `default-320p-gpu`, `hevc-hq`), and `tests/proxy-check.py`, which checks a file with ffprobe alone, for Magvault's encoder tests. Beyond what Q1 and D54 already plan it asks for: closed GOPs in HEVC (`open-gop=0`: x265's default is open), `-fps_mode cfr`, `setsar=1`, and the start timecode carried on purpose (`-timecode` from ffprobe's tag). One thing found writing it: `channelsplit`'s outputs are labelled `FL`, `FR` and the AAC encoder refuses them; each needs `aformat=channel_layouts=mono` (the sheet's line has it).
+*Blocks:* the seek target on real proxies (M3.8); every 320p proxy's re-encode (D53).
+

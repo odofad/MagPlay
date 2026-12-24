@@ -19,7 +19,7 @@ How MagPlay gets built, step by step. `PLAN.md` says **what** MagPlay is (requir
 | M2 sound | ✓ | ✓ (23 December, `docs/tests/2026-12-m2-stick.md`) |
 | M3 seek, step, shuttle, timecode, overlay, loop | ✓ | tested 24 December (`docs/tests/2026-12-m3-stick.md`): works, three findings fixed the same day, two targets missed and worked on; the targets again with M4 |
 | M4 reverse, keys, window, state file, errors, headless | ✓ | tested 24 December (`docs/tests/2026-12-m4-stick.md`): reverse, keys and the package pass; the state file's finding fixed the same day; a second round for it, the seeks and the CPU (`docs/prompts/m4b-stick-check.md`); M4.7 is Magvault's |
-| M5 package, manual page, protocol doc | ✓ M5.1, M5.3, M5.4 | M5.5's install, use and removal passed on the stick (24 December); a clean VM still wanted; M5.2 upload is the owner's |
+| M5 package, manual page, protocol doc, proxy sheet | ✓ M5.1, M5.3, M5.4, M5.6 | M5.5's install, use and removal passed on the stick (24 December); a clean VM still wanted; M5.2 upload is the owner's |
 
 ## Order and why
 
@@ -155,6 +155,7 @@ A throwaway branch, `spike/s0`. Its code is **not merged**. What it finds is wri
 | M5.3 ✓ | Manual page `magplay(1)`: switches, files, the log, exit codes, the app id, and an example sway rule for hosts that place it | `man ./magplay.1` reads correctly | S |
 | M5.4 ✓ | `docs/protocol.md` for host authors: PLAN §4 moved there, with examples from the transcripts | The transcripts and the doc agree (a check script) | M |
 | M5.5 | Clean install on Ubuntu 26.04 (a fresh install on the roaming stick, or a clean VM), play a Magvault proxy, uninstall | Hardware test report | S |
+| M5.6 ✓ | `docs/proxy-spec.md`, what a proxy must be for MagPlay (container, picture, keyframes, sound, timecode), each rule with its reason and its check, and the ffmpeg lines that meet it in Magvault's profiles' terms; `tests/proxy-check.py FILE` checks a file against the rules with ffprobe, for Magvault's encoder tests and for a proxy that plays badly. Written 24 December 2026 when M4's test found the real proxies keep a keyframe every ten seconds and the owner had Magvault adjust them | `tests/proxy-check.sh`: the sheet's line makes a proxy the checker passes, and the checker fails a long GOP and a stereo stream | S |
 
 **Done when:** installs on a clean Ubuntu 26.04 and plays a Magvault proxy (PLAN §7).
 **Magvault can:** depend on the `magplay` package (Q15).

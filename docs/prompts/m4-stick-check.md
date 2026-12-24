@@ -11,7 +11,7 @@ For the Claude Code session on the roaming stick. Written 24 December 2026 by th
 | M3 finding 3: `frame N on screen` not said for an open at the same number, or said with the old clip's number | said on the draw that presents each upload, always for the first frame of an `open` or `seek` (`5ea17f5`) | open two clips both at frame 0: a line each; the open times can be measured at frame 0 now |
 | The owner's decision: fewer overlay lines in a small window | under 180 px of window height: the timecode (or the frame) and the speed (`5614538`) | a floating window at 160×90 and 240×135: two lines; at 320×180 and up: every line |
 | The CPU with the overlay (and M2's 21 to 24 % with sound) | the meters asked for a redraw at every vertical blank while a bar fell; now every 100 ms (`5614538`) | the targets table below |
-| 4 % paused | the sound thread waits for a message while stopped; the loop ticks every 50 ms at rest (`b0d1b4d`) | paused CPU well under 1 % |
+| 4 % paused | the sound thread waits for a message while stopped; the loop ticks every 50 ms at rest (`6bc9e08`) | paused CPU well under 1 % |
 | The log's time | to the millisecond (`a867347`): `2026-12-24T09:46:49.120Z` | the open and seek times straight from the log; the stamper is no longer needed |
 | M4.1 reverse | `rate` −1 and −2; `j`; frames out of the cache, the previous GOP decoded whole when it runs out; into frame 0 paused there | §2 |
 | M4.2 keys | every key MagPlay does not keep goes to the host as a `key` event; `keys` turns MagPlay's own off | §3 |

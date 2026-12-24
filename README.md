@@ -6,7 +6,9 @@ MagPlay opens a window, plays one clip at its exact frame rate with every audio 
 
 It was made for the Logging screen of [Magvault](https://github.com/odofad/magvault), the camera-media archive, and is meant to be reused by Magvault's sister projects (the Library, and others listed in `project-scope-features.md` in `odofad/database`).
 
-**Status (24 December 2026):** M0 to M5 built and tested on real hardware (`docs/tests/`), the targets met: a seek in 70 ms at worst, 11 % of a core at 25 fps. Left for other hands: Magvault's end-to-end test (M4.7), the PPA upload (M5.2) and a clean install (M5.5). `docs/build-plan.md` has each step; [PLAN.md](PLAN.md) the requirements, design and decisions.
+**Status (24 December 2026):** version 1 is built and tested on real hardware, with its targets met: a clip opens in 21 ms, a seek takes 70 ms at worst, and playing a 320p proxy with sound and the overlay takes 11 % of one core. The Ubuntu package is being prepared.
+
+This branch is the released program and its documentation for host authors. Development (the plan, the house rules, the build plan, the hardware test reports and the audits) happens on the `dev` branch.
 
 ## What it does
 
@@ -43,7 +45,7 @@ A host's own tests run `magplay --headless`: no window, no sound device, the sam
 
 ## Design principles
 
-From [docs/design-philosophy.md](docs/design-philosophy.md), which follows Magvault's:
+Following Magvault's:
 
 - **A player, not an editor.** It never writes the media it plays.
 - **The host decides** what plays. MagPlay reports what the person sees.
@@ -54,12 +56,20 @@ From [docs/design-philosophy.md](docs/design-philosophy.md), which follows Magva
 
 ## Building
 
-Not yet. The target is Ubuntu 26.04 LTS, as for the whole Magvault suite, with FFmpeg 8.0's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback. Rust edition 2021; minimum Rust version **1.93**, the Rust that Ubuntu 26.04 ships and the PPA builds with.
+The target is Ubuntu 26.04 LTS, as for the whole Magvault suite: FFmpeg 8.0's libraries from the system (`libavcodec-dev`, `libavformat-dev`, `libswresample-dev`, `libswscale-dev`, `libavutil-dev`), ALSA (`libasound2-dev`), a GPU with Vulkan or GL, and the DejaVu fonts for the overlay. Rust edition 2021, minimum Rust **1.93** (the Rust Ubuntu 26.04 ships).
+
+```sh
+cargo build --release --locked
+target/release/magplay --headless   # then type {"cmd":"quit"}
+```
+
+`cargo test` runs the unit tests; `tests/run.sh fast` the whole fast suite, once `fixtures/make.sh` has made the test clips (it needs `ffmpeg`). The Debian package is built by `debian/make-source.sh`; the manual page is `share/magplay.1`.
 
 ## Documentation
 
-- [PLAN.md](PLAN.md) — requirements, design, the protocol, milestones and decisions.
-- [docs/coding-rulebook.md](docs/coding-rulebook.md), [docs/commit-rulebook.md](docs/commit-rulebook.md), [docs/testing-guidelines.md](docs/testing-guidelines.md) — the house rules, adapted from Magvault's.
+- [docs/protocol.md](docs/protocol.md) — the protocol `magplay/1`, every command and event with an example.
+- [docs/host-guide.md](docs/host-guide.md) — what MagPlay does with each command, as built.
+- [docs/proxy-spec.md](docs/proxy-spec.md) — what a proxy must be, with `tests/proxy-check.py` to check one.
 - [docs/README.md](docs/README.md) — every other document.
 
 ## Licence

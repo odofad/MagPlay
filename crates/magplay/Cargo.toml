@@ -14,5 +14,8 @@ magplay-view.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+magplay-core = { workspace = true, features = ["test-support"] }
+
 [lints]
 workspace = true

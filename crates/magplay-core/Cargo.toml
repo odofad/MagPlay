@@ -8,6 +8,11 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# The fixture manifest and the block-code reader, for the other crates' tests: not in
+# the binary (the audit of 24 December 2026).
+test-support = []
+
 [dependencies]
 cpal.workspace = true
 ffmpeg-next.workspace = true

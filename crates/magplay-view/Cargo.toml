@@ -14,5 +14,8 @@ magplay-core.workspace = true
 wgpu.workspace = true
 winit.workspace = true
 
+[dev-dependencies]
+magplay-core = { workspace = true, features = ["test-support"] }
+
 [lints]
 workspace = true

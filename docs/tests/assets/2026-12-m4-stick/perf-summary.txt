@@ -1,0 +1,88 @@
+# perf profiles, 24 December 2026: 5994-g60.mp4 looping at 1x with sound, Vulkan, the window tiled, 20 s each (perf record -g -p PID). kernel.perf_event_paranoid=1 for the test.
+
+## overlay off (# Total Lost Samples: 0)
+### by thread
+    48.51%  decode
+    35.32%  magplay
+     6.63%  sound
+     4.51%  player
+     2.53%  cpal_alsa_out
+     2.49%  data-loop.0
+### by library
+    41.96%  libavcodec.so.62.11.100
+    25.21%  [unknown]
+    10.66%  magplay
+     9.65%  libc.so.6
+     7.88%  libvulkan_intel.so
+     1.18%  libavutil.so.60.8.100
+     0.80%  libwayland-client.so.0.24.0
+     0.69%  libavformat.so.62.3.100
+### top 15 functions
+     3.66%  libc.so.6                          [.] 0x0000000000198713
+     1.14%  [unknown]                          [k] 0xffffffffbba001bd
+     0.78%  magplay                            [.] magplay_core::sound::mixer::Mixer::mix_into
+     0.73%  [unknown]                          [k] 0xffffffffbba0014b
+     0.59%  [unknown]                          [k] 0xffffffffbba0010b
+     0.56%  libc.so.6                          [.] malloc
+     0.54%  libc.so.6                          [.] 0x0000000000197f47
+     0.49%  libavcodec.so.62.11.100            [.] 0x000000000048bce4
+     0.48%  magplay                            [.] magplay_core::sound::engine::SoundThread::fill
+     0.44%  magplay                            [.] magplay_core::sound::device::callback
+     0.41%  [unknown]                          [k] 0xffffffffbba011b2
+     0.40%  [unknown]                          [k] 0xffffffffbba0009c
+     0.38%  [unknown]                          [k] 0xffffffffbba001b4
+     0.37%  libavcodec.so.62.11.100            [.] 0x000000000048a781
+     0.33%  libavcodec.so.62.11.100            [.] 0x000000000048a6d6
+
+## overlay on (# Total Lost Samples: 0)
+### by thread
+    59.37%  magplay
+    20.90%  decode
+     8.42%  :357787
+     4.46%  sound
+     3.45%  player
+     1.85%  cpal_alsa_out
+     1.54%  data-loop.0
+### by library
+    39.63%  magplay
+    27.66%  libavcodec.so.62.11.100
+    15.63%  [unknown]
+     7.77%  libc.so.6
+     6.28%  libvulkan_intel.so
+     0.91%  libavutil.so.60.8.100
+     0.51%  libwayland-client.so.0.24.0
+     0.37%  libavformat.so.62.3.100
+### top 15 functions
+    17.29%  magplay                            [.] <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+    11.79%  magplay                            [.] roundf
+     2.53%  libc.so.6                          [.] 0x0000000000198713
+     1.86%  magplay                            [.] magplay_view::overlay::text::Typesetter::block
+     0.95%  [unknown]                          [k] 0xffffffffbba001bd
+     0.53%  magplay                            [.] magplay_core::sound::mixer::Mixer::mix_into
+     0.48%  [unknown]                          [k] 0xffffffffbba0014b
+     0.45%  libc.so.6                          [.] malloc
+     0.37%  libc.so.6                          [.] 0x0000000000197f47
+     0.37%  magplay                            [.] magplay_core::sound::engine::SoundThread::fill
+     0.36%  [unknown]                          [k] 0xffffffffbba0010b
+     0.33%  libc.so.6                          [.] 0x0000000000197dab
+     0.32%  [unknown]                          [k] 0xffffffffbba001b4
+     0.32%  [unknown]                          [k] 0xffffffffbba0009c
+     0.31%  magplay                            [.] magplay_core::sound::device::callback
+
+## overlay on: the callers of the top two
+    17.29%  [.] <alloc::vec::Vec<T> as alloc::vec::spec_from_iter_nested::SpecFromIterNested<T,I>>::from_iter
+            |
+            ---__libc_start_main
+               0x75c77422a601
+               main
+               std::rt::lang_start_internal
+               std::rt::lang_start::{{closure}}
+               std::sys::backtrace::__rust_begin_short_backtrace
+               magplay::main
+               magplay_view::window::run
+               winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::run_on_demand
+               winit::platform_impl::linux::wayland::event_loop::EventLoop<T>::pump_events
+               core::ops::function::impls::<impl core::ops::function::FnMut<A> for &mut F>::call_mut
+               <magplay_view::window::App as winit::application::ApplicationHandler<magplay_view::window::Request>>::window_event
+               magplay_view::overlay::OverlayDrawer::draw
+               magplay_view::overlay::text::Typesetter::block

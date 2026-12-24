@@ -25,8 +25,10 @@ use std::time::{Duration, Instant};
 const RING_SECONDS: f64 = 0.2;
 /// Frames mixed in one go.
 const CHUNK_FRAMES: usize = 1024;
-/// How long the thread waits for a control message before filling the ring again.
-const FILL_EVERY: Duration = Duration::from_millis(2);
+/// How long the thread waits for a control message before filling the ring again, while
+/// sound plays: a fifth of a chunk, a fortieth of the ring. Stopped, it waits for a message
+/// alone (the 2 ms wake-ups of before cost 4 % of a core while paused: the stick, M3's targets).
+const FILL_EVERY: Duration = Duration::from_millis(5);
 /// How often underruns are logged, at most.
 const UNDERRUNS_EVERY: Duration = Duration::from_secs(1);
 
@@ -195,7 +197,13 @@ struct SoundThread {
 impl SoundThread {
     fn run(&mut self, commands: &Receiver<Control>) {
         loop {
-            match commands.recv_timeout(FILL_EVERY) {
+            let playing = self.clip.as_ref().is_some_and(|c| c.playing);
+            let next = if playing {
+                commands.recv_timeout(FILL_EVERY)
+            } else {
+                commands.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            };
+            match next {
                 Ok(control) => self.control(control),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return,

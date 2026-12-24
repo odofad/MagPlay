@@ -28,8 +28,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
 
-/// How often the player is ticked when nothing comes: well under a frame at 60 fps.
+/// How often the player is ticked when nothing comes, while playing or a frame is awaited:
+/// well under a frame at 60 fps.
 const TICK: Duration = Duration::from_millis(4);
+/// How often when paused with the frame on screen: nothing moves but the host's lines,
+/// which wake the loop on their own (the stick's targets: a paused player took 4 % of a core).
+const TICK_AT_REST: Duration = Duration::from_millis(50);
 
 /// Where the frames go: the window, or nowhere when headless.
 pub trait Screen {
@@ -200,7 +204,7 @@ fn run_on(
         fresh: Fresh::Yes,
     };
     loop {
-        let (mut events, ended) = match inputs.recv_timeout(TICK) {
+        let (mut events, ended) = match inputs.recv_timeout(state.tick_every()) {
             Ok(input) => state.input(input),
             Err(RecvTimeoutError::Timeout) => (Vec::new(), None),
             Err(RecvTimeoutError::Disconnected) => (Vec::new(), Some(Ended::HostGone)),
@@ -369,6 +373,17 @@ impl Loop<'_> {
         if overlay != self.overlay {
             self.screen.show_overlay(overlay.0, overlay.1.clone());
             self.overlay = overlay;
+        }
+    }
+
+    /// How long to wait for a line before ticking: often while playing or a frame is on its
+    /// way, seldom at rest.
+    fn tick_every(&self) -> Duration {
+        let awaiting = self.feed.as_ref().is_some_and(|(feed, _)| feed.is_awaiting());
+        if self.player.state() == PlayState::Playing || awaiting {
+            TICK
+        } else {
+            TICK_AT_REST
         }
     }
 

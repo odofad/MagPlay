@@ -122,6 +122,8 @@ pub struct FrameFeed {
     /// Frames seen, around the position: a step back inside it decodes nothing.
     cache: FrameCache,
     direction: Direction,
+    /// The frame last asked for, whether it came or not.
+    asked: Option<FrameNumber>,
     /// Playing backwards: the group of pictures being decoded into the cache, through the
     /// frame it was asked for.
     group: Option<(FrameNumber, Box<dyn FrameSource>)>,
@@ -154,6 +156,7 @@ impl FrameFeed {
             started_at: None,
             cache: FrameCache::new(cache::DEFAULT_BYTES),
             direction: Direction::Forward,
+            asked: None,
             group: None,
         }
     }
@@ -241,6 +244,7 @@ impl FrameFeed {
     /// The frame to show for `due`, once: the frame due, or the newest before it when the one
     /// due does not exist. `None` while it has not been decoded yet, or once handed out.
     pub fn take_due(&mut self, due: FrameNumber) -> Option<Arc<VideoFrame>> {
+        self.asked = Some(due);
         if self.shown == Some(due) {
             return None;
         }
@@ -353,6 +357,13 @@ impl FrameFeed {
         if behind || far_ahead || source_past || self.source.is_none() {
             self.restart(due);
         }
+    }
+
+    /// Whether a frame is awaited: the one due was asked for and has not come yet (a
+    /// source is decoding towards it). The loop ticks often while it is.
+    #[must_use]
+    pub fn is_awaiting(&self) -> bool {
+        self.asked.is_some_and(|due| self.shown != Some(due))
     }
 
     /// How many frames the cache holds, for tests and the log.

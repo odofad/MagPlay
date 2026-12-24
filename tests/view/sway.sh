@@ -136,9 +136,7 @@ check "overlay: the corner is darker with the overlay ($with_overlay) than witho
 printf '%-7s' "player"
 python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
 echo '{"cmd":"overlay","on":true,"id":11}' >&3
-# The size the host asks for is the window's (floating): sway reports the inner size. A
-# size in the window's first two seconds would count as a tiling compositor's (M4.4).
-sleep 2  # §7 allowed: the window must have been open two seconds for a size to be its own
+# The size the host asks for is the window's (floating): sway reports the inner size.
 echo '{"cmd":"window","size":"480x270","id":12}' >&3
 inner=""
 for _ in $(seq 100); do

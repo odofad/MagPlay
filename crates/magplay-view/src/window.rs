@@ -41,13 +41,17 @@ pub const APP_ID: &str = "magplay";
 /// state file's (M4.4).
 pub const START_SIZE: LogicalSize<u32> = LogicalSize::new(640, 360);
 
-/// Whose the window's size is (build plan M4.4; PLAN §11, 19 December 2026: only a size
-/// the person chose is remembered, never one a tiling compositor gave). `winit` does not
-/// say whether the compositor tiles, so the window's first second tells: `winit` first
-/// echoes the size asked for, then a tiling compositor answers at once with its own.
+/// Whose the window's size is (build plan M4.4; PLAN §11, 19 and 24 December 2026: only a
+/// size the person chose is remembered, never one a tiling compositor gave). `winit` does
+/// not say whether the compositor tiles, so the window's first seconds tell: `winit` first
+/// echoes the size asked for, and the window draws at it; a tiling compositor answers at
+/// once with its own size (sway: within a frame of the first draw); a floating one lets the
+/// window keep the size asked for. After `TILING_TELLS_WITHIN`, every size is the person's
+/// or the host's; a size MagPlay asked for by `window` `size` is its own whenever it comes
+/// (M4's finding 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SizeOwner {
-    /// Not known until a size other than the one asked for comes, or the first second passes.
+    /// Not known until a size other than the one asked for comes, or the first seconds pass.
     Unknown,
     /// The compositor let the window open at the size asked for: later sizes are the
     /// person's (or the host's) and are remembered.
@@ -238,6 +242,7 @@ pub fn run(
         overlay: Overlay::Shown,
         own: crate::keys::OWN.into_iter().collect(),
         asked,
+        asked_by_host: None,
         opened: Instant::now(),
         size_owner: SizeOwner::Unknown,
         chosen: remembered.size,
@@ -288,8 +293,11 @@ struct App {
     overlay: Overlay,
     /// The keys MagPlay keeps (`keys::OWN` unless the host says otherwise).
     own: HashSet<KeyName>,
-    /// The size asked for when the window opened, and when that was.
+    /// The size asked for when the window opened.
     asked: LogicalSize<u32>,
+    /// The size the host last asked for with `window` `size`.
+    asked_by_host: Option<LogicalSize<u32>>,
+    /// When the window opened: a compositor's own size comes within `TILING_TELLS_WITHIN`.
     opened: Instant,
     size_owner: SizeOwner,
     /// The size to remember: the last one that was ours, not full screen or maximized.
@@ -297,13 +305,17 @@ struct App {
 }
 
 impl App {
-    /// A resize from the compositor: the first says whose the size is; later ones that are
-    /// ours are remembered.
+    /// A resize from the compositor: before the first draw it says whose the size is; the
+    /// host's own size, and later ones when ours, are remembered.
     fn resized(&mut self, logical: LogicalSize<u32>, full: FullScreen, maximized: Maximized) {
-        if self.size_owner == SizeOwner::Unknown {
-            let close = |a: u32, b: u32| a.abs_diff(b) <= 1;
-            let as_asked = close(logical.width, self.asked.width) && close(logical.height, self.asked.height);
-            if as_asked {
+        let close = |a: LogicalSize<u32>, b: LogicalSize<u32>| {
+            a.width.abs_diff(b.width) <= 1 && a.height.abs_diff(b.height) <= 1
+        };
+        if self.asked_by_host.is_some_and(|asked| close(logical, asked)) {
+            // The size the host asked for, granted: ours, whatever came before.
+            self.size_owner = SizeOwner::Ours;
+        } else if self.size_owner == SizeOwner::Unknown {
+            if close(logical, self.asked) {
                 // winit's echo of the size asked for, or a compositor agreeing: not yet told.
                 return;
             }
@@ -398,6 +410,7 @@ impl ApplicationHandler<Request> for App {
             Request::Size(size) => {
                 let wanted = LogicalSize::new(size.width.max(MIN_SIZE.width), size.height.max(MIN_SIZE.height));
                 magplay_core::log_debug!("window size asked {}x{}", wanted.width, wanted.height);
+                self.asked_by_host = Some(wanted);
                 // The compositor answers with a resize event, or at once (then there is no
                 // event), or keeps its own size.
                 let at_once = self.gpu.as_ref().and_then(|gpu| {

@@ -3,3 +3,9 @@
 /fixtures/out.new-*
 /vendor
 __pycache__/
+# debhelper's leftovers from a package build (M4's test on the stick)
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/magplay/

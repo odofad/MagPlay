@@ -341,11 +341,16 @@ impl FrameFeed {
     }
 
     /// Starts the source at `due` when there is none, or when frames come in order and the
-    /// due one is behind (gone) or far ahead (a seek beats decoding through).
+    /// due one is behind (gone), far ahead (a seek beats decoding through), or already
+    /// behind the source: playing out of the cache into frames the source went past (the
+    /// stick's finding 1 of 24 December 2026). A source started at `due` that gives a later
+    /// frame is not started again: `due` is not in the file, and the frame before is shown.
     fn start_if_needed(&mut self, due: FrameNumber) {
         let behind = self.shown.is_some_and(|s| due < s);
         let far_ahead = self.last_decoded.is_some_and(|d| due.0 > d.0.saturating_add(DECODE_THROUGH));
-        if behind || far_ahead || self.source.is_none() {
+        let source_past = self.started_at != Some(due)
+            && self.held.as_ref().map_or_else(|| self.last_decoded.is_some_and(|d| due <= d), |h| h.number() > due);
+        if behind || far_ahead || source_past || self.source.is_none() {
             self.restart(due);
         }
     }

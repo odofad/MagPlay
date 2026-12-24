@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::clock::ManualClock;
-use crate::command::{Command, Open};
+use crate::command::{Command, Open, Seek};
 use crate::fixture::Manifest;
 use crate::media;
 use crate::player::Player;
@@ -381,4 +381,38 @@ fn backwards_a_group_still_being_decoded_is_waited_for_and_frames_gone_by_are_pa
     assert_eq!(got.map(|f| f.number().0), Some(45));
     assert_eq!(opens.load(Ordering::Relaxed), 2, "the same group holds 45");
     assert_eq!(feed.take_due(FrameNumber(25)).map(|f| f.number().0), Some(25), "the group's keyframe is in the cache");
+}
+
+/// The stick's finding 1 of 24 December 2026 (`docs/tests/2026-12-m3-stick.md`): playing
+/// out of the cache into frames the decoder has gone past must start the decoder again.
+#[test]
+fn playing_past_the_end_of_the_cache_starts_decoding_there_instead_of_freezing() {
+    let (mut player, clock, mut feed, _, rate) = playing("25-g250.mp4");
+    let mut now = 0;
+    // Plays `count` frames from where the picture is (that frame is on screen already).
+    let play_through = |player: &mut Player, feed: &mut FrameFeed, now: &mut u64, from: u64, count: u64| {
+        let start = *now;
+        let mut got = Vec::new();
+        for n in 1..=count {
+            move_to(&clock, now, start + start_of(n, rate));
+            player.tick();
+            got.extend(feed.take_due(player.frame().expect("open")).map(|f| f.number().0));
+        }
+        assert_eq!(got, (from + 1..=from + count).collect::<Vec<_>>(), "from {from}");
+    };
+    assert_eq!(feed.take_due(FrameNumber(0)).map(|f| f.number().0), Some(0));
+    // 1. Play a second from frame 0, pause: frames 0 to 24 are in the cache.
+    play_through(&mut player, &mut feed, &mut now, 0, 25);
+    player.apply(&Command::Pause).expect("pause");
+    // 2. Seek to 150, play a second, pause: the decoder is at about 175.
+    player.apply(&Command::Seek(Seek { frame: Some(FrameNumber(150)), seconds: None, tc: None })).expect("seek");
+    assert_eq!(feed.take_due(FrameNumber(150)).map(|f| f.number().0), Some(150));
+    player.apply(&Command::Play).expect("play");
+    play_through(&mut player, &mut feed, &mut now, 150, 25);
+    player.apply(&Command::Pause).expect("pause");
+    // 3. Seek to 10 and play on: out of the cache to 24, and the decoder must give 25 on.
+    player.apply(&Command::Seek(Seek { frame: Some(FrameNumber(10)), seconds: None, tc: None })).expect("seek");
+    assert_eq!(feed.take_due(FrameNumber(10)).map(|f| f.number().0), Some(10));
+    player.apply(&Command::Play).expect("play");
+    play_through(&mut player, &mut feed, &mut now, 10, 60);
 }

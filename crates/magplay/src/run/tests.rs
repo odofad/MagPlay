@@ -1,6 +1,7 @@
 use super::*;
 use magplay_core::command::key::{Modifier, NamedKey};
 use magplay_core::command::Id;
+use magplay_view::window::Fresh;
 use std::io::Write;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
@@ -83,8 +84,9 @@ fn a_line_too_long_is_bad_command_without_an_id() {
 struct Noted(Mutex<Vec<String>>);
 
 impl Screen for Noted {
-    fn show(&self, frame: Arc<VideoFrame>, _colour: Colour) {
-        self.0.lock().expect("lock").push(format!("show {}", frame.number().0));
+    fn show(&self, frame: Arc<VideoFrame>, _colour: Colour, fresh: Fresh) {
+        let mark = if fresh == Fresh::Yes { " fresh" } else { "" };
+        self.0.lock().expect("lock").push(format!("show {}{mark}", frame.number().0));
     }
     fn clear(&self) {
         self.0.lock().expect("lock").push("clear".into());
@@ -135,6 +137,7 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
         choice: SoundChoice::default(),
         rate: Rate::Pause,
         overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -156,7 +159,7 @@ fn a_clip_opened_paused_shows_its_frame_once_and_close_clears_it() {
             "second 25",
             "meters none",
             "overlay Shown frame 3 Paused",
-            "show 3",
+            "show 3 fresh",
             "clear",
             "meters none",
             "second 0",
@@ -223,6 +226,7 @@ fn a_decode_failure_mid_clip_goes_to_the_host_once_with_the_clip_and_the_frame()
         choice: SoundChoice::default(),
         rate: Rate::Pause,
         overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -323,6 +327,7 @@ fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
         choice: SoundChoice::default(),
         rate: Rate::Pause,
         overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
     };
     let (events, _) = state.input(Input::Line(open.into_bytes()));
     state.follow(&events);
@@ -364,6 +369,7 @@ fn above_1x_sound_stops_and_the_window_hears_the_rate() {
         choice: SoundChoice::default(),
         rate: Rate::Pause,
         overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
     };
     let playing = |state: &Loop<'_>| state.sound.as_ref().and_then(SoundEngine::playhead).is_some();
     let wait_until = |state: &Loop<'_>, want: bool| {

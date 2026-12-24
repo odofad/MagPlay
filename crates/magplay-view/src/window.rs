@@ -60,6 +60,16 @@ enum SizeOwner {
 /// How long after opening a size other than the one asked for means a tiling compositor.
 const TILING_TELLS_WITHIN: Duration = Duration::from_secs(2);
 
+/// Whether a frame is the first of a new place in a clip: after `open` or `seek`, or the
+/// first of a clip, the `frame N on screen` line is always said, whatever the number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fresh {
+    /// The first frame after an `open` or a `seek`: said whatever its number.
+    Yes,
+    /// The next frame of play or a step: said when its number changed, at most so often.
+    No,
+}
+
 /// How often at most the `frame N on screen` debug line is written while playing.
 const ON_SCREEN_EVERY: Duration = Duration::from_millis(100);
 
@@ -158,8 +168,8 @@ impl Handle {
     }
 
     /// Shows `frame`, drawn with `colour`, from the next screen refresh on.
-    pub fn show(&self, frame: Arc<VideoFrame>, colour: Colour) {
-        if self.proxy.send_event(Request::Show(frame, colour)).is_err() {
+    pub fn show(&self, frame: Arc<VideoFrame>, colour: Colour, fresh: Fresh) {
+        if self.proxy.send_event(Request::Show(frame, colour, fresh)).is_err() {
             magplay_core::log_debug!("the window's loop had ended already");
         }
     }
@@ -169,7 +179,7 @@ impl Handle {
 #[derive(Debug)]
 enum Request {
     Close,
-    Show(Arc<VideoFrame>, Colour),
+    Show(Arc<VideoFrame>, Colour, Fresh),
     Clear,
     Fullscreen(FullScreen),
     Size(WindowSize),
@@ -341,9 +351,10 @@ impl ApplicationHandler<Request> for App {
     fn user_event(&mut self, event_loop: &ActiveEventLoop, request: Request) {
         match request {
             Request::Close => event_loop.exit(),
-            Request::Show(frame, colour) => {
+            Request::Show(frame, colour, fresh) => {
                 if let Some(gpu) = self.gpu.as_mut() {
                     gpu.picture.upload(&gpu.device, &gpu.queue, &frame, colour);
+                    gpu.unsaid = Some((frame.number(), fresh));
                     gpu.window.request_redraw();
                 }
             }
@@ -449,6 +460,8 @@ struct Gpu {
     overlay_shown: Overlay,
     /// The last `frame N on screen` line: its frame and when.
     last_said: Option<(FrameNumber, Instant)>,
+    /// A frame uploaded and not yet on screen: said on the draw that presents it.
+    unsaid: Option<(FrameNumber, Fresh)>,
 }
 
 impl Gpu {
@@ -512,6 +525,7 @@ impl Gpu {
             overlay,
             overlay_shown: Overlay::Shown,
             last_said: None,
+            unsaid: None,
         };
         Ok((gpu, ready))
     }
@@ -568,17 +582,23 @@ impl Gpu {
         }
     }
 
-    /// The debug line `frame N on screen`, the evidence a test waits for: for every frame
-    /// whose number changed, at most [`ON_SCREEN_EVERY`] apart, and always for the first
-    /// after the picture was cleared. The line is a contract (rulebook §9).
+    /// The debug line `frame N on screen`, the evidence a test waits for: said on the draw
+    /// that presents a frame uploaded since the last, always for the first frame after an
+    /// `open` or a `seek` (whatever its number) and after the picture was cleared, else when
+    /// the number changed and at most [`ON_SCREEN_EVERY`] apart. Never for a redraw of the
+    /// same picture (the stick's finding 3 of 24 December 2026). The line is a contract
+    /// (rulebook §9).
     fn said_on_screen(&mut self) {
-        let Some(frame) = self.picture.frame() else {
+        if self.picture.frame().is_none() {
             self.last_said = None;
+            self.unsaid = None;
             return;
-        };
+        }
+        let Some((frame, fresh)) = self.unsaid.take() else { return };
         let now = Instant::now();
         let say = match self.last_said {
             None => true,
+            Some(_) if fresh == Fresh::Yes => true,
             Some((last, at)) => last != frame && now.duration_since(at) >= ON_SCREEN_EVERY,
         };
         if say {

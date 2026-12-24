@@ -23,7 +23,7 @@ use magplay_core::sound::engine::{self, Control, SoundEngine};
 use magplay_core::sound::meters::Meters;
 use magplay_core::sound::mixer::SoundChoice;
 use magplay_core::sound::Muted;
-use magplay_view::window::FullScreen;
+use magplay_view::window::{Fresh, FullScreen};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
@@ -33,8 +33,8 @@ const TICK: Duration = Duration::from_millis(4);
 
 /// Where the frames go: the window, or nowhere when headless.
 pub trait Screen {
-    /// Shows a frame.
-    fn show(&self, frame: Arc<VideoFrame>, colour: Colour);
+    /// Shows a frame; `Fresh::Yes` for the first after an `open` or a `seek`.
+    fn show(&self, frame: Arc<VideoFrame>, colour: Colour, fresh: Fresh);
     /// Shows nothing.
     fn clear(&self);
     /// Fills the screen, or stops filling it.
@@ -60,7 +60,7 @@ pub trait Screen {
 pub struct NoScreen;
 
 impl Screen for NoScreen {
-    fn show(&self, _frame: Arc<VideoFrame>, _colour: Colour) {}
+    fn show(&self, _frame: Arc<VideoFrame>, _colour: Colour, _fresh: Fresh) {}
     fn clear(&self) {}
     fn set_fullscreen(&self, _full: FullScreen) {}
     fn set_muted(&self, _muted: Muted) {}
@@ -73,8 +73,8 @@ impl Screen for NoScreen {
 }
 
 impl Screen for magplay_view::window::Handle {
-    fn show(&self, frame: Arc<VideoFrame>, colour: Colour) {
-        magplay_view::window::Handle::show(self, frame, colour);
+    fn show(&self, frame: Arc<VideoFrame>, colour: Colour, fresh: Fresh) {
+        magplay_view::window::Handle::show(self, frame, colour, fresh);
     }
     fn clear(&self) {
         magplay_view::window::Handle::clear(self);
@@ -197,6 +197,7 @@ fn run_on(
         choice: SoundChoice::default(),
         rate: Rate::Pause,
         overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
     };
     loop {
         let (mut events, ended) = match inputs.recv_timeout(TICK) {
@@ -238,6 +239,8 @@ struct Loop<'a> {
     rate: Rate,
     /// The overlay the window was last told.
     overlay: (Overlay, Option<Readout>),
+    /// Whether the next frame shown is the first after an `open` or a `seek`.
+    fresh: Fresh,
 }
 
 impl Loop<'_> {
@@ -277,6 +280,10 @@ impl Loop<'_> {
         match applied {
             Ok(mut events) => {
                 let moved = matches!(request.command, Command::Seek(_) | Command::Play | Command::Rate { .. });
+                if matches!(request.command, Command::Seek(_) | Command::Open(_)) {
+                    // The next frame shown is the first of a new place: said whatever its number.
+                    self.fresh = Fresh::Yes;
+                }
                 if moved && self.sound_wanted() {
                     // Sound starts again from where the picture is, at 1×.
                     self.sound_from_the_frame_due();
@@ -355,7 +362,7 @@ impl Loop<'_> {
         }
         if let (Some((feed, colour)), Some(due)) = (self.feed.as_mut(), self.player.frame()) {
             if let Some(frame) = feed.take_due(due) {
-                self.screen.show(frame, *colour);
+                self.screen.show(frame, *colour, std::mem::replace(&mut self.fresh, Fresh::No));
             }
         }
         let overlay = (self.player.overlay_shown(), self.player.readout());

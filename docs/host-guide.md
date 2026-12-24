@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. `docs/protocol.md` is the protocol `magplay/1` (PLAN §4 points there); this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after M4.6.
+Last brought up to date: 24 December 2026, after M3's stick findings.
 
 ## 1. Starting MagPlay
 
@@ -105,7 +105,7 @@ Last brought up to date: 24 December 2026, after M4.6.
 
 ## 10. The log
 
-MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magplay/logs/` (`~/.local/state/magplay/logs/`), kept 30 days, in Magvault's format: `<time>  <LEVEL>  <module>  <message>`. With `--debug`, some lines are a contract a test may read (coding rulebook §9): `frame N on screen` after a frame is presented (at most ten a second while playing, always the first after a clip opens), `key … : …` for each key pressed in the window (its command, or the `key` event it becomes), `full screen On|Off`, `surface …` once the window can draw. A test that needs the first frame on screen waits for `frame N on screen`, as `tests/view/sway.sh` does. *(M1.1, M1.7 and after)*
+MagPlay logs to standard error and to a daily file under `$XDG_STATE_HOME/magplay/logs/` (`~/.local/state/magplay/logs/`), kept 30 days, in Magvault's format: `<time>  <LEVEL>  <module>  <message>`. With `--debug`, some lines are a contract a test may read (coding rulebook §9): `frame N on screen` on the draw that presents a frame (at most ten a second while playing; always the first frame after `open` or `seek`, whatever its number, so a test can wait on it; never for a redraw of the same picture), `key … : …` for each key pressed in the window (its command, or the `key` event it becomes), `full screen On|Off`, `surface …` once the window can draw. A test that needs the first frame on screen waits for `frame N on screen`, as `tests/view/sway.sh` does. *(M1.1, M1.7 and after)*
 
 ## 11. Headless mode
 

@@ -147,6 +147,12 @@ for _ in $(seq 100); do
   sleep 0.1  # §7 allowed: polling for the compositor's resize
 done
 check "window: size 480x270 asked for is the window's inner size ($inner)" "[ '$inner' = '480x270' ]"
+# The same clip opened again at the same frame says "frame 1 on screen" again: the line
+# comes for the first frame of every open, whatever its number (M3's finding 3).
+said_before=$(grep -c 'frame 1 on screen' "$work/host.err")
+echo "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":13}" >&3
+for _ in $(seq 100); do [ "$(grep -c 'frame 1 on screen' "$work/host.err")" -gt "$said_before" ] && break; sleep 0.1; done  # §7 allowed: polling for the line
+check "player: opening again at the same frame says the frame is on screen again" "[ \"\$(grep -c 'frame 1 on screen' '$work/host.err')\" -gt $said_before ]"
 echo '{"cmd":"play","id":2}' >&3
 for _ in $(seq 150); do grep -q '"state":"ended"' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the end
 check "player: the clip plays to its end in the window" "grep -q '\"state\":\"ended\"' '$work/host.out'"

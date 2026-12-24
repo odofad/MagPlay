@@ -47,7 +47,7 @@ fn main() -> ExitCode {
         None,
         move |ready, handle| {
             magplay_core::log_info!("showing {frame:?} on {:?}, {:?}", ready.backend, ready.drawing);
-            handle.show(std::sync::Arc::new(frame), colour);
+            handle.show(std::sync::Arc::new(frame), colour, magplay_view::window::Fresh::Yes);
             let ending = std::thread::spawn(move || {
                 // Standard input closing is the signal to end; what it holds does not matter.
                 let _ = std::io::stdin().read_to_end(&mut Vec::new());

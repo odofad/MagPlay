@@ -131,9 +131,12 @@ pub struct VideoDecoder {
     last_wanted: Option<FrameNumber>,
 }
 
-/// Threads a decoder uses for frames at once, unless `MAGPLAY_DECODE_THREADS` says: 0 is
-/// FFmpeg's choice, one a core.
-const DECODE_THREADS: usize = 0;
+/// Threads a decoder uses for frames at once, unless `MAGPLAY_DECODE_THREADS` says (0 is
+/// FFmpeg's choice, one a core). One: on a proxy with a keyframe every second, a seek
+/// decodes at most a second of frames and is well under its target on one thread, while
+/// more threads cost up to 1.6 points of a core at 1× and buy only the first frame after
+/// a seek a few frames' delay. More help only on a long GOP, which a proxy does not have.
+const DECODE_THREADS: usize = 1;
 
 /// The most `MAGPLAY_DECODE_THREADS` may ask for: FFmpeg's own cap for its choice. Every
 /// thread holds a frame and a decoder state, so a stray value must not be able to take
@@ -179,10 +182,9 @@ impl VideoDecoder {
             input.stream(index).ok_or_else(|| Error::new(ErrorCode::Unreadable, format!("{shown} changed")))?;
         let mut context = ff::codec::context::Context::from_parameters(stream.parameters())
             .map_err(|e| Error::new(ErrorCode::Unreadable, format!("no video decoder for {shown}: {e}")))?;
-        // Frames decoded on several threads at once (FFmpeg's frame threading): the run-up
-        // to a seek inside a long GOP is decoded as many times faster as there are cores,
-        // which a ten-second GOP needs. The first frame comes a few frames' decoding
-        // later, which the feed's lead covers.
+        // FFmpeg's frame threading, when asked for: the run-up to a seek inside a long GOP
+        // is decoded as many times faster as there are threads, and the first frame comes
+        // a few frames' decoding later, which the feed's lead covers.
         let threads = decode_threads();
         context.set_threading(ff::codec::threading::Config { kind: ff::codec::threading::Type::Frame, count: threads });
         let decoder = context

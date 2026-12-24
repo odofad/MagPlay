@@ -165,8 +165,9 @@ Limits the graphics backends tried
 for tests.
 .TP
 .B MAGPLAY_DECODE_THREADS
-How many threads the video decoder uses for frames at once, 0 to 16 (0, or unset: one a
-core). For measurements; a value outside that is a warning in the log and not used.
+How many threads the video decoder uses for frames at once, 0 to 16 (0: one a core;
+unset: 1, enough for a proxy with a keyframe every second). For measurements; a value
+outside that is a warning in the log and not used.
 .SH EXAMPLE
 A sway rule that puts the player on the right of a logging terminal:
 .PP

@@ -21,6 +21,8 @@ serde.workspace = true
 # For the protocol types' tests only: the JSON itself is the binary's (coding rulebook §11).
 [dev-dependencies]
 serde_json.workspace = true
+# The crate's own integration tests need its test support.
+magplay-core = { path = ".", features = ["test-support"] }
 
 [lints]
 workspace = true

@@ -11,3 +11,11 @@
 - Test fixtures are made by script (PLAN §5). Never commit media files.
 - The protocol is a contract with other programs, written in `docs/protocol.md` with an example from a transcript for everything in it (`tests/protocol-doc.sh` checks them). Change it only by adding, with the doc and a transcript in the same commit. Removing or changing the meaning of anything is `magplay/2`, and that is the owner's decision.
 - Decisions go into `PLAN.md` with their date. Open points (PLAN §10) are the owner's to decide: ask, don't guess.
+
+## Bug reports and test results
+
+- Bots report bugs as Forgejo issues labelled `bot` + `bug`, never as GitHub issues.
+- Each failed test step becomes one Forgejo issue labelled `test-failure`, with the plan step id, commit and host, and a link to the evidence.
+- Full test reports, screenshots and logs go to odofad/test-evidence, never into the code repo or the issue.
+- Fixes reference the issue (`fixes #N`).
+- Work happens on dev2, never directly on dev or main.

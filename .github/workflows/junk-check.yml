@@ -20,8 +20,8 @@ jobs:
           fetch-depth: 0
       - name: Look for junk files
         env:
-          BEFORE: ${github.event.before}
-          BASE: ${github.event.pull_request.base.sha}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -u
           zero=0000000000000000000000000000000000000000

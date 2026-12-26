@@ -37,7 +37,7 @@ Examples:
 ## 4. What belongs in the same commit
 
 - Code and the docs that describe its observable behaviour (`PLAN.md`, `docs/`).
-- A protocol addition, its contract transcript, its tests and `PLAN.md` §4 (later `docs/protocol.md`).
+- A protocol addition, its contract transcript, its tests and `PLAN.md` §4 and `docs/protocol.md`.
 - A log-wording, error-code or exit-code change and the tests and reference copies that check it.
 - A state-file format change, its version bump, its round-trip test and `docs/formats.md`.
 - A new key, its command and `docs/key-command-parity.md`.
@@ -53,7 +53,7 @@ Examples:
 - Secrets, keys, tokens, or paths that identify a real machine beyond the documented test hosts.
 - A drive-by reformat of unrelated files.
 - Comments that record history or test dates (coding rulebook §6).
-- Screenshots or captures outside `docs/tests/assets/`.
+- Test reports, screenshots, captures and logs: they go to `odofad/test-evidence`.
 
 ## 6. Co-authors and trailers
 
@@ -63,16 +63,17 @@ Examples:
 
 ## 7. Before the commit
 
-- `tests/run.sh fast` passes (testing guidelines §9). Before the first Rust code exists, a docs-only commit needs no suite.
+- `tests/run.sh fast` passes (testing guidelines §9).
 - No new string literals for protocol words, states or codes.
 - Relevant `PLAN.md` sections or docs updated if observable behaviour changed.
 - A decision made in this commit is written into `PLAN.md` with its date.
 
 ## 8. Push
 
-- Push to `main` only when `tests/run.sh full` has passed, or the change is docs only.
-- Do not force-push `main`.
-- No commits to `main` while a hardware test is open (testing guidelines §10).
+- Work goes to `dev2` on Forgejo, with a normal push after each tested batch: `tests/run.sh full` has passed, or the change is docs only.
+- `dev` takes stable code only: one squashed commit from `dev2` through a pull request on Forgejo, once the full suite has passed, with no test evidence in it.
+- Nothing goes to `main` or to GitHub unless the owner asks. No force-push and no deleted branch, on any branch, unless the owner asks.
+- No commits to the branch under test (`dev2`, unless the prompt names another) while a hardware test is open (testing guidelines §10).
 - A hardware test is required before the next milestone when the commit touched decoding, the clocks, sound, drawing, the window or keys (testing guidelines §10).
 - A milestone closes with its hardware test report committed.
 

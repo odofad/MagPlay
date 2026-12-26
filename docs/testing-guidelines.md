@@ -117,7 +117,7 @@ Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): 
 - Make the fixtures with `fixtures/make.sh` from the same commit. Bring at least one real Magvault 320p proxy and, when the step needs it, an HQ proxy.
 
 **During**
-- **No commits to `main` while a hardware test is open** (as Magvault). The test runs on a named commit; the coding session waits, or works on a branch, until the report is committed.
+- **No commits to the branch under test (`dev2`, unless the prompt names another) while a hardware test is open** (as Magvault). The test runs on a named commit; the coding session waits, or works on another branch, until the report is committed.
 - Passwords (for `sudo` when installing on the stick) are typed by the owner only, never into a file, a command line, the report or a capture.
 - Drive MagPlay through a small host script that records every line in both directions with a timestamp (`host-transcript.txt`). That transcript is the main evidence, as tmux text captures are for Magvault.
 - Run each step on Vulkan and on the GL fallback (forced with the backend switch), as the prompt says. MagPlay runs on Wayland only.
@@ -127,7 +127,7 @@ Hardware tests follow Magvault's test stages (its PLAN D43; MagPlay PLAN §11): 
 
 **After**
 - Put the machine back as the prompt says: MagPlay and its test windows closed, nothing installed or changed without the owner's yes.
-- Write the report to `docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md`, with captures in `docs/tests/assets/<same name>/`.
+- Write the report to `MagPlay/docs/tests/<area>-<what>-<commit>-<YYYYMMDD>.md` in the repo `odofad/test-evidence`, with captures in `MagPlay/docs/tests/assets/<same name>/` there. Nothing of it goes into this repo.
 - The report has: the status line; the machine; the rules kept (and any broken); a PASS / FAIL / SKIPPED table, one row per step; each step's evidence (transcript lines with timestamps, log lines, captures); the timing table against PLAN §2; the screen review (section 11); numbered findings, each with a suggested fix; the sha256.
 - Captures and transcripts must not hold media beyond single frames, nor real people's names from a real proxy's title: use the clip's file name or a test title.
 

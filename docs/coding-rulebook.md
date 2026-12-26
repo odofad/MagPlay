@@ -215,7 +215,7 @@ Magvault's "the TUI and the CLI run the same code", for a player:
 - One line in, at most one command. One event out, exactly one line. The writer flushes after every line.
 - Input is untrusted (§20): a line that is too long, not UTF-8 or not JSON is a `bad_command` error, and MagPlay keeps reading.
 - `position` events while playing are limited to 10 a second (PLAN §4); the limit lives in one place.
-- Any change to the protocol updates `PLAN.md` §4 (later `docs/protocol.md`), the contract transcripts and the tests in the same commit.
+- Any change to the protocol updates `PLAN.md` §4 and `docs/protocol.md`, the contract transcripts and the tests in the same commit.
 
 ## 16. Time and Frames
 

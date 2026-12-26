@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The quick checks before a push (coding rulebook §1). The full suite (tests/run.sh full)
-# still runs before a push to main. They check the files as they are in the clone, so
+# still runs before every push of code. They check the files as they are in the clone, so
 # commit or stash changes first.
 #
 # Install once per clone:  git config core.hooksPath tests/hooks

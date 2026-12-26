@@ -1,6 +1,6 @@
 # CI (build plan M0.4; coding rulebook §1): the suites on Ubuntu 26.04 with Ubuntu's own Rust
 # and FFmpeg, as the PPA builds. Fast on every push; full, and an offline build from
-# `cargo vendor` as Launchpad's, on main.
+# `cargo vendor` as Launchpad's, on main and on dev, so what main will meet is met on dev first.
 name: CI
 
 on:
@@ -27,18 +27,22 @@ jobs:
           apt-get install -y -qq --no-install-recommends \
             sway grim mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libwayland-egl1 libxkbcommon0 libvulkan1
       - uses: actions/checkout@v4
+      # The container runs as root but the checkout is the runner's, so git calls it dubious
+      # ownership and refuses (tests/debian.sh reads the tree with git ls-files; issue #4).
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Crates, once (everything after builds offline)
         run: cargo fetch --locked
       - name: Fast suite
-        if: github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev'
         run: tests/run.sh fast
       - name: Full suite
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
         run: tests/run.sh full
       - name: The window in a headless sway (software Vulkan and GL)
         run: tests/view/sway.sh
       - name: Offline build from cargo vendor, as Launchpad's
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'
         run: |
           mkdir -p .cargo
           # Not --quiet: that also drops the config cargo vendor prints.

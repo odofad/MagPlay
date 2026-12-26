@@ -2,7 +2,7 @@
 
 How a host program (Magvault's Logging screen, a test script, anything that starts the `magplay` binary) connects to MagPlay and what it sees, **as built**. `docs/protocol.md` is the protocol `magplay/1` (PLAN §4 points there); this page is the behaviour around it: what happens in which order, what a host must do, and what is not built yet. Every change a host can see updates this page in the same commit (`CLAUDE.md`). Each statement names the build step that made it so, and the test that holds it.
 
-Last brought up to date: 24 December 2026, after the performance tune run.
+Last brought up to date: 26 December 2026, the decoder's threads.
 
 ## 1. Starting MagPlay
 
@@ -49,7 +49,7 @@ Last brought up to date: 24 December 2026, after the performance tune run.
 - `seek` by `tc` takes the clip's own timecode, written as `position` shows it (`;` on a drop-frame clip, `:` otherwise; the other mark is `bad_value`, as is a dropped label or a frame past the rate). A timecode before the clip's start is taken as the next day's (a clip across midnight); past the end, the last frame. A clip with no timecode answers `bad_value`. Timecode counts at the nominal rate (24 at 23.976, 30 at 29.97, 60 at 59.94) and wraps at 24 hours. *(M3.5; test `seek_by_timecode`; transcript `seek_by_timecode`)*
 - Past the last frame is the last frame; `seconds` gives the frame showing at that time (rounded down: 3.5 s at 25 fps is frame 87, which shows from 3.48 s; the time a `position` gave reads back as its frame); a negative time or two targets at once is `bad_value` and nothing changes.
 - A seek decodes from the keyframe at or before the frame; on a Magvault proxy (a keyframe each second) that is under a second of decoding. The frame reaches the screen a little after `ok`, as on `open`.
-- The video decoder runs on one thread: on a proxy with a keyframe every second (`docs/proxy-spec.md` V6) a seek decodes at most a second of frames, 30 to 44 ms at worst on the test machine, and more threads cost up to 1.6 points of a core at 1× for nothing a proxy needs. `MAGPLAY_DECODE_THREADS` sets FFmpeg's frame threading for a measurement, 0 to 16 (`0` is one a core; outside that is a warning and not used): on a ten-second GOP, which a proxy does not have, six threads make a seek 126 → 53 ms. What a proxy must be for the targets to hold is `docs/proxy-spec.md`, with `tests/proxy-check.py` to check one. *(24 December 2026)*
+- The video decoder decodes frames on several threads at once (FFmpeg's frame threading, one thread a core), so the run-up to a seek inside a long GOP goes faster with more cores: on the test machine's six, a seek in a ten-second GOP took 53 ms against 126 ms on one thread. On a proxy with a keyframe every second (`docs/proxy-spec.md` V6) both are well under the target (33 and 44 ms at worst), and the threads cost 0.7 to 1.6 points of a core at 1×. `MAGPLAY_DECODE_THREADS` sets the count for a measurement, 0 to 16 (`0` is one a core, the default; `1` is a single thread; outside that is a warning and not used). What a proxy must be for the targets to hold is `docs/proxy-spec.md`, with `tests/proxy-check.py` to check one. *(26 December 2026)*
 
 ## 4b. Stepping
 

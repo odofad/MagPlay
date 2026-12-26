@@ -22,7 +22,7 @@ Living documents stay in this folder. Test reports and reviews go in subfolders,
 ## Subfolders (made when first used)
 
 - `prompts/` — instructions for a Claude Code session run on another machine (such as the roaming stick), started with one line: "Follow docs/prompts/<file>"
-- `tests/` — hardware test reports, captures in `tests/assets/`
+- `tests/` — moved: hardware test reports and their captures are in the repo `odofad/test-evidence`, under `MagPlay/docs/tests/`, at the same names the documents here cite
 - `audits/` — code audits and reviews
 
 `PLAN.md` at the repo root remains the source of truth for behaviour and decisions; the protocol's text is `protocol.md`, which PLAN §4 points to.

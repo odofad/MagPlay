@@ -1,5 +1,6 @@
 # Working on MagPlay
 
+- A new session starts with `docs/handover.md`: what MagPlay is, who is who, where everything is, how to work, what is next and what trips people up.
 - Start with `PLAN.md`: the requirements, the design, the protocol `magplay/1` and the milestones (M0–M5). Build in the order of `docs/build-plan.md` (S0, then M0–M5 step by step), and mark each step done (✓) in the commit that finishes it. A step blocked by a question in `docs/magvault-questions.md` waits for its answer.
 - Before writing code, read the **Owners table** in `docs/architecture.md`. Go through each thing's owner; never around it. A change that adds or moves an owned thing updates its row in the same commit (coding rulebook §2).
 - House style is Magvault's, adapted in this repo's `docs/`: `design-philosophy.md`, `coding-rulebook.md`, `commit-rulebook.md`, `testing-guidelines.md`. Read them before the first commit. Where they differ from Magvault's (`odofad/magvault`), this repo's win.

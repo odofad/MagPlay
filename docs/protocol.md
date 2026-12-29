@@ -245,7 +245,7 @@ Each field left out is left as it is. `channels` are flat channel numbers from `
 | `ok` / `error` | `id`; `error` also has `code` and `message`; `decode_failed` during playback also has `path` and `frame` (where playback was) | Reply to a command with an `id`; `error` also for problems without one (`id` null) |
 | `opened` | `path`, `frames`, `fps` (rational string), `duration_s`, `width`, `height`, `timecode` (start, or null), `audio`: a list of `{stream, channel, layout_name}`, at most 16; `channels_total`: every channel in the file, more than the list when over 16 | After `open` succeeds |
 | `position` | `frame`, `seconds`, `tc` (or null), `rate` | On every change while paused, and at most 10 times a second while playing |
-| `state` | `state`: `playing` / `paused` / `ended` | On change |
+| `state` | `state`: `playing` / `paused` / `ended` | On change, whether by a command, a key, the end, or the window being hidden (a playing clip then pauses) |
 | `key` | `key`: MagPlay's own name (below), `mods`: a list of `"shift"`, `"ctrl"`, `"alt"` | A key pressed in the window that MagPlay does not handle |
 | `closed` | | After `close` |
 

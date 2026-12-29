@@ -54,7 +54,13 @@ From [docs/design-philosophy.md](docs/design-philosophy.md), which follows Magva
 
 ## Building
 
-Not yet. The target is Ubuntu 26.04 LTS, as for the whole Magvault suite, with FFmpeg 8.0's libraries from the system (`libavcodec`, `libavformat`, `libswresample`) and a GPU with Vulkan, or GL as the fallback. Rust edition 2021; minimum Rust version **1.93**, the Rust that Ubuntu 26.04 ships and the PPA builds with.
+There is no package yet: you build it from source. You need Ubuntu 26.04 LTS, its Rust (**1.93** or newer), FFmpeg 8.0's libraries, and a GPU with Vulkan, or GL as the fallback.
+
+```sh
+sudo apt install cargo rustc clang pkgconf libasound2-dev libavcodec-dev libavformat-dev libavutil-dev libswresample-dev
+cargo build --release
+sudo install -m 0755 target/release/magplay /usr/local/bin/magplay
+```
 
 ## Documentation
 

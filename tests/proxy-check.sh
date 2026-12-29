@@ -38,6 +38,19 @@ ffmpeg -v error -y -i "$work/anamorphic.mp4" -map 0:v -vf "scale=-2:320,setsar=1
 if out=$(python3 -I tests/proxy-check.py --source "$work/anamorphic.mp4" "$work/squeezed.mp4"); then fail "$out" "a squeezed proxy should fail"; fi
 grep -q "^FAIL V3s .*426x320" <<<"$out" || fail "$out" "expected V3s to fail at 426x320"
 
+# An HQ proxy is H.264 or HEVC, whichever the project chose; ten-bit H.264 is not one.
+for codec in "libx264 yuv420p" "libx265 yuv420p" "libx265 yuv420p10le"; do
+  read -r enc pix <<<"$codec"
+  x265=(); [ "$enc" = libx265 ] && x265=(-x265-params log-level=error:open-gop=0)
+  ffmpeg -v error -y -i "$src" -map 0:v -t 2 -c:v "$enc" -preset ultrafast -pix_fmt "$pix" -g 25 "${x265[@]}" \
+    -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv "$work/hq.mp4"
+  out=$(python3 -I tests/proxy-check.py --type hq "$work/hq.mp4") || true
+  grep -q "^ok   V1 " <<<"$out" || fail "$out" "expected V1 to pass an HQ proxy of $codec"
+done
+ffmpeg -v error -y -i "$src" -map 0:v -t 1 -c:v libx264 -preset ultrafast -pix_fmt yuv420p10le -g 25 "$work/hq10.mp4"
+if out=$(python3 -I tests/proxy-check.py --type hq "$work/hq10.mp4"); then fail "$out" "ten-bit H.264 should fail"; fi
+grep -q "^FAIL V1 " <<<"$out" || fail "$out" "expected V1 to fail ten-bit H.264"
+
 # A long GOP and a stereo stream fail, and nothing else does.
 if out=$(python3 -I tests/proxy-check.py "$src"); then fail "$out" "$src should fail"; fi
 fails=$(grep '^FAIL' <<<"$out" | awk '{print $2}' | sort | tr '\n' ' ')

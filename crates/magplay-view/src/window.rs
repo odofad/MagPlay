@@ -12,6 +12,7 @@ use crate::meters::MeterDrawer;
 use crate::overlay::OverlayDrawer;
 use crate::picture::PictureDrawer;
 use crate::state::{self, WindowState};
+use crate::unseen::{self, Seen};
 use magplay_core::command::event::{Backend, Drawing};
 use magplay_core::command::key::Key as KeyName;
 use magplay_core::command::{Rate, WindowSize};
@@ -202,10 +203,12 @@ enum Request {
 
 type OnReady = Box<dyn FnOnce(Ready, Handle)>;
 type OnKey = Box<dyn Fn(Pressed)>;
+type OnUnseen = Box<dyn Fn()>;
 
 /// Opens the window and runs its loop on this thread until [`Handle::close`]. A key pressed
 /// in the window goes to `on_key`: MagPlay's own as its command, the rest for the host (the
-/// key map, `keys.rs`).
+/// key map, `keys.rs`). `on_unseen` is called when frames shown have waited undrawn so long
+/// that nobody can see the window (`unseen.rs`).
 ///
 /// # Errors
 ///
@@ -215,6 +218,7 @@ pub fn run(
     state_path: Option<PathBuf>,
     on_ready: impl FnOnce(Ready, Handle) + 'static,
     on_key: impl Fn(Pressed) + 'static,
+    on_unseen: impl Fn() + 'static,
 ) -> Result<(), Error> {
     // winit's text names its own source files, which differ by machine: it goes to the debug
     // lines, and the error says what is wrong in MagPlay's words.
@@ -231,6 +235,7 @@ pub fn run(
     let mut app = App {
         on_ready: Some(Box::new(on_ready)),
         on_key: Box::new(on_key),
+        on_unseen: Box::new(on_unseen),
         proxy,
         gpu: None,
         failed: None,
@@ -282,6 +287,7 @@ fn remember(path: Option<&Path>, state: WindowState) {
 struct App {
     on_ready: Option<OnReady>,
     on_key: OnKey,
+    on_unseen: OnUnseen,
     proxy: EventLoopProxy<Request>,
     gpu: Option<Gpu>,
     failed: Option<Error>,
@@ -305,6 +311,23 @@ struct App {
 }
 
 impl App {
+    /// The size the host asks for with `window` `size`.
+    fn size_asked(&mut self, size: WindowSize) {
+        let wanted = LogicalSize::new(size.width.max(MIN_SIZE.width), size.height.max(MIN_SIZE.height));
+        magplay_core::log_debug!("window size asked {}x{}", wanted.width, wanted.height);
+        self.asked_by_host = Some(wanted);
+        // The compositor answers with a resize event, or at once (then there is no
+        // event), or keeps its own size.
+        let at_once = self.gpu.as_ref().and_then(|gpu| {
+            let now = gpu.window.request_inner_size(wanted)?;
+            Some((now.to_logical(gpu.window.scale_factor()), gpu.standing()))
+        });
+        if let Some((logical, (full, maximized))) = at_once {
+            magplay_core::log_debug!("window size given at once: {}x{}", logical.width, logical.height);
+            self.resized(logical, full, maximized);
+        }
+    }
+
     /// A resize from the compositor: before the first draw it says whose the size is; the
     /// host's own size, and later ones when ours, are remembered.
     fn resized(&mut self, logical: LogicalSize<u32>, full: FullScreen, maximized: Maximized) {
@@ -370,13 +393,14 @@ impl ApplicationHandler<Request> for App {
             Request::Close => event_loop.exit(),
             Request::Show(frame, colour, fresh) => {
                 if let Some(gpu) = self.gpu.as_mut() {
-                    gpu.picture.upload(&gpu.device, &gpu.queue, &frame, colour);
-                    gpu.unsaid = Some((frame.number(), fresh));
-                    gpu.window.request_redraw();
+                    if gpu.give(frame, colour, fresh) == Seen::No {
+                        (self.on_unseen)();
+                    }
                 }
             }
             Request::Clear => {
                 if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.waiting = None;
                     gpu.picture.clear();
                     gpu.window.request_redraw();
                 }
@@ -384,7 +408,12 @@ impl ApplicationHandler<Request> for App {
             Request::Muted(muted) => self.muted = muted,
             Request::OwnKeys(keys) => self.own = keys.into_iter().collect(),
             Request::FramesInASecond(frames) => self.frames_in_a_second = frames,
-            Request::Rate(rate) => self.rate = rate,
+            Request::Rate(rate) => {
+                self.rate = rate;
+                if let Some(gpu) = self.gpu.as_mut() {
+                    gpu.undrawn.rate_changed();
+                }
+            }
             Request::Meters(meters) => {
                 if let Some(gpu) = self.gpu.as_mut() {
                     gpu.meters.follow(meters);
@@ -407,27 +436,16 @@ impl ApplicationHandler<Request> for App {
                     gpu.window.set_fullscreen((full == FullScreen::On).then_some(Fullscreen::Borderless(None)));
                 }
             }
-            Request::Size(size) => {
-                let wanted = LogicalSize::new(size.width.max(MIN_SIZE.width), size.height.max(MIN_SIZE.height));
-                magplay_core::log_debug!("window size asked {}x{}", wanted.width, wanted.height);
-                self.asked_by_host = Some(wanted);
-                // The compositor answers with a resize event, or at once (then there is no
-                // event), or keeps its own size.
-                let at_once = self.gpu.as_ref().and_then(|gpu| {
-                    let now = gpu.window.request_inner_size(wanted)?;
-                    Some((now.to_logical(gpu.window.scale_factor()), gpu.standing()))
-                });
-                if let Some((logical, (full, maximized))) = at_once {
-                    magplay_core::log_debug!("window size given at once: {}x{}", logical.width, logical.height);
-                    self.resized(logical, full, maximized);
-                }
-            }
+            Request::Size(size) => self.size_asked(size),
         }
     }
 
-    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
-        // The redraw the meters' fall asked for (`METERS_FALL_EVERY`).
+    fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
+        // The redraw the meters' fall asked for (`METERS_FALL_EVERY`). The time is used up
+        // here and set again by the draw: a hidden window gets no draw until the compositor
+        // wants a frame, and a time left in the past would wake the loop without rest.
         if matches!(cause, StartCause::ResumeTimeReached { .. }) {
+            event_loop.set_control_flow(ControlFlow::Wait);
             if let Some(gpu) = &self.gpu {
                 gpu.window.request_redraw();
             }
@@ -496,8 +514,11 @@ struct Gpu {
     overlay_shown: Overlay,
     /// The last `frame N on screen` line: its frame and when.
     last_said: Option<(FrameNumber, Instant)>,
-    /// A frame uploaded and not yet on screen: said on the draw that presents it.
-    unsaid: Option<(FrameNumber, Fresh)>,
+    /// The newest frame not drawn yet, uploaded by the draw that shows it. Only one is kept:
+    /// a hidden window is not drawn, and `wgpu` holds every upload until the next submit.
+    waiting: Option<(Arc<VideoFrame>, Colour, Fresh)>,
+    /// How long frames have waited, which tells whether the window is seen.
+    undrawn: unseen::Waiting,
 }
 
 impl Gpu {
@@ -520,11 +541,7 @@ impl Gpu {
                 .map_err(|e| Error::new(ErrorCode::NoDisplay, format!("cannot open a window: {e}")))?,
         );
         let no_gpu = |what: &str, e: &dyn std::fmt::Display| Error::new(ErrorCode::NoGpu, format!("{what}: {e}"));
-        let mut descriptor =
-            wgpu::InstanceDescriptor::new_with_display_handle(Box::new(event_loop.owned_display_handle()));
-        descriptor.backends = wgpu::Backends::VULKAN | wgpu::Backends::GL;
-        // `WGPU_BACKEND=gl` (or `vulkan`) holds MagPlay to one backend, for measurements.
-        let instance = wgpu::Instance::new(descriptor.with_env());
+        let instance = wgpu::Instance::new(adapter::instance_of(Box::new(event_loop.owned_display_handle())));
         let surface =
             instance.create_surface(Arc::clone(&window)).map_err(|e| no_gpu("cannot draw to the window", &e))?;
         let chosen = adapter::choose(&instance, &surface)?;
@@ -561,9 +578,17 @@ impl Gpu {
             overlay,
             overlay_shown: Overlay::Shown,
             last_said: None,
-            unsaid: None,
+            waiting: None,
+            undrawn: unseen::Waiting::default(),
         };
         Ok((gpu, ready))
+    }
+
+    /// Takes the frame to draw next, and says whether the window is seen.
+    fn give(&mut self, frame: Arc<VideoFrame>, colour: Colour, fresh: Fresh) -> Seen {
+        self.waiting = Some((frame, colour, fresh));
+        self.window.request_redraw();
+        self.undrawn.given(Instant::now())
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -590,6 +615,10 @@ impl Gpu {
                 return;
             }
         };
+        let unsaid = self.waiting.take().map(|(frame, colour, fresh)| {
+            self.picture.upload(&self.device, &self.queue, &frame, colour);
+            (frame.number(), fresh)
+        });
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -611,7 +640,8 @@ impl Gpu {
         self.queue.submit([encoder.finish()]);
         self.window.pre_present_notify();
         self.queue.present(texture);
-        self.said_on_screen();
+        self.undrawn.drawn();
+        self.said_on_screen(unsaid);
     }
 
     /// Whether the bars are falling and need a redraw of their own by and by.
@@ -620,18 +650,17 @@ impl Gpu {
     }
 
     /// The debug line `frame N on screen`, the evidence a test waits for: said on the draw
-    /// that presents a frame uploaded since the last, always for the first frame after an
+    /// that presents a frame not drawn before (`unsaid`), always for the first frame after an
     /// `open` or a `seek` (whatever its number) and after the picture was cleared, else when
     /// the number changed and at most [`ON_SCREEN_EVERY`] apart. Never for a redraw of the
     /// same picture (a test reading it would count a redraw as a new frame). The line is a contract
     /// (rulebook §9).
-    fn said_on_screen(&mut self) {
+    fn said_on_screen(&mut self, unsaid: Option<(FrameNumber, Fresh)>) {
         if self.picture.frame().is_none() {
             self.last_said = None;
-            self.unsaid = None;
             return;
         }
-        let Some((frame, fresh)) = self.unsaid.take() else { return };
+        let Some((frame, fresh)) = unsaid else { return };
         let now = Instant::now();
         let say = match self.last_said {
             None => true,

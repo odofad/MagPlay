@@ -267,6 +267,12 @@ impl Loop<'_> {
             }
             Input::Own(command) => (self.answer(&Request { id: None, command }), None),
             Input::Key { key, mods } => (vec![Event::Key { key, mods }], None),
+            // As the `Space` key would: it stays paused when the window is seen again.
+            Input::Unseen if self.player.state() == PlayState::Playing => {
+                magplay_core::log_info!("paused: the window is hidden");
+                (self.answer(&Request { id: None, command: Command::Pause }), None)
+            }
+            Input::Unseen => (Vec::new(), None),
             Input::Closed => (Vec::new(), Some(Ended::HostGone)),
         }
     }
@@ -283,7 +289,10 @@ impl Loop<'_> {
         };
         match applied {
             Ok(mut events) => {
-                let moved = matches!(request.command, Command::Seek(_) | Command::Play | Command::Rate { .. });
+                let moved = matches!(
+                    request.command,
+                    Command::Seek(_) | Command::Play | Command::Toggle | Command::Rate { .. }
+                );
                 if matches!(request.command, Command::Seek(_) | Command::Open(_)) {
                     // The next frame shown is the first of a new place: said whatever its number.
                     self.fresh = Fresh::Yes;

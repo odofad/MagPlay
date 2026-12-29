@@ -34,6 +34,8 @@ pub enum Input {
         /// The modifiers held.
         mods: Vec<Modifier>,
     },
+    /// Nobody can see the window: a playing clip pauses.
+    Unseen,
 }
 
 /// Reads lines from `reader` on a thread named `host-lines`, sending each to the receiver.

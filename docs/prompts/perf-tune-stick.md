@@ -8,7 +8,7 @@ Pull `main`; `tests/run.sh full` and `DRAWING=gpu tests/view/sway.sh` must pass.
 
 ## 1. Proxies
 
-Use the new proxies made to `docs/proxy-spec.md` (Magvault's D58) if Courage has put them on the stick: `tests/proxy-check.py` on each must say `ok` on every rule (paste one output into the report). If they are not there, say so and use the old ones for everything but §4; the fixtures (`fixtures/out/`) serve for the rest either way.
+Use the new proxies made to `docs/proxy-spec.md` (Magvault's D58) if they have been put on the stick: `tests/proxy-check.py` on each must say `ok` on every rule (paste one output into the report). If they are not there, say so and use the old ones for everything but §4; the fixtures (`fixtures/out/`) serve for the rest either way.
 
 ## 2. Where the window's thread spends its time
 

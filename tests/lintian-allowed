@@ -1,3 +1,7 @@
 # lintian tags tests/debian.sh passes over, each with its reason (build plan M5.1).
-# None today: the maintainer's address (example.invalid until the owner's is set, M5.2)
-# raises no tag.
+# A first Debian upload closes the request for the package; there is no such request here.
+initial-upload-closes-no-bugs
+# debian/copyright is written during the build, from the crates that the package site's tool
+# adds, as Magvault's is; the package has it. The source holds LICENSE and NOTICE, and each
+# crate its own licence.
+no-debian-copyright-in-source

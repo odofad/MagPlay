@@ -26,7 +26,11 @@ Depends:
  ${shlibs:Depends},
  ${misc:Depends},
  fonts-dejavu-core,
+ libegl1,
  libvulkan1,
+ libwayland-client0,
+ libwayland-egl1,
+ libxkbcommon0,
 Recommends:
  pipewire-alsa,
  mesa-vulkan-drivers,

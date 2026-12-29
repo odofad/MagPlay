@@ -7,6 +7,8 @@
 # opened by protocol shows its frame, plays to its end, and quits. Then the overlay (M3.6):
 # drawn, the window's top-left corner is darker than the bar under it; hidden, it is the bar.
 # Then `window` `size` (M4.3): a floating window takes the size asked for.
+# Then a hidden window: the compositor asks for no frames, and MagPlay pauses, rests, and holds
+# no more than the last frame.
 # Run on the stick for the real GPUs.
 #
 #   tests/view/sway.sh              needs sway, swaymsg, grim, and Mesa's Vulkan and GL drivers
@@ -49,6 +51,11 @@ export WAYLAND_DISPLAY="$sock" SWAYSOCK="$ipc"
 log_line() { grep -qE "^[0-9T:.Z-]+  $1  [a-z_]+ +$2\$" "$3"; }
 on_screen() { log_line DEBUG "frame $1 on screen" "$2"; }
 
+# A line for MagPlay. When MagPlay has died the write fails, which the checks then say; without
+# this the broken pipe ended the script with no word of what failed.
+trap '' PIPE
+say() { echo "$1" >&3 2>/dev/null || true; }
+
 fails=0
 check() { if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; fails=$((fails + 1)); fi; }
 
@@ -65,7 +72,7 @@ for backend in vulkan gl; do
     grep -q '"app_id": "magplay"' <<<"$tree" && break
     sleep 0.1  # §7 allowed: polling for the window
   done
-  echo '{"cmd":"quit","id":1}' >&3
+  say '{"cmd":"quit","id":1}'
   exec 3>&-
   status=0; wait "$pid" || status=$?
   first=$(head -1 "$work/out-$backend")
@@ -116,49 +123,49 @@ timeout 60 target/debug/magplay --debug <"$work/host" >"$work/host.out" 2>"$work
 pid=$!
 exec 3>"$work/host"
 clip="$PWD/fixtures/out/colour-bt709.mp4"
-echo "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":1}" >&3
+say "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":1}"
 for _ in $(seq 100); do on_screen 1 "$work/host.err" && break; sleep 0.1; done  # §7 allowed: polling for the frame on screen
 check "player: frame 1 of the clip opened is on screen" "on_screen 1 '$work/host.err'"
 swaymsg -t get_tree >"$work/tree.json"
 grim -t ppm "$work/shot.ppm"
 # The overlay is on from the start: its block darkens the corner over the first bar; off,
 # the bar shows, and the bars are checked without it.
-with_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm")
-echo '{"cmd":"overlay","on":false,"id":10}' >&3
+with_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm" || echo 0)
+say '{"cmd":"overlay","on":false,"id":10}'
 without_overlay=$with_overlay
 for _ in $(seq 100); do
   grim -t ppm "$work/shot.ppm"
-  without_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm")
+  without_overlay=$(python3 -I tests/view/corner.py "$work/tree.json" "$work/shot.ppm" || echo 0)
   [ $((without_overlay - with_overlay)) -ge 30 ] && break
   sleep 0.1  # §7 allowed: polling for the redraw without the overlay
 done
 check "overlay: the corner is darker with the overlay ($with_overlay) than without ($without_overlay)" "[ $((without_overlay - with_overlay)) -ge 30 ]"
 printf '%-7s' "player"
 python3 -I tests/view/bars.py "$work/tree.json" "$work/shot.ppm" fixtures/out/manifest.txt colour-bt709.mp4 || fails=$((fails + 1))
-echo '{"cmd":"overlay","on":true,"id":11}' >&3
+say '{"cmd":"overlay","on":true,"id":11}'
 # The size the host asks for is the window's (floating): sway reports the inner size.
-echo '{"cmd":"window","size":"480x270","id":12}' >&3
+say '{"cmd":"window","size":"480x270","id":12}'
 inner=""
 for _ in $(seq 100); do
-  inner=$(swaymsg -t get_tree | python3 -I tests/view/inner_size.py)
+  inner=$(swaymsg -t get_tree | python3 -I tests/view/inner_size.py || true)
   [ "$inner" = "480x270" ] && break
   sleep 0.1  # §7 allowed: polling for the compositor's resize
 done
 check "window: size 480x270 asked for is the window's inner size ($inner)" "[ '$inner' = '480x270' ]"
 # The same clip opened again at the same frame says "frame 1 on screen" again: the line
 # comes for the first frame of every open, whatever its number (M3's finding 3).
-said_before=$(grep -c 'frame 1 on screen' "$work/host.err")
-echo "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":13}" >&3
+said_before=$(grep -c 'frame 1 on screen' "$work/host.err" || true)
+say "{\"cmd\":\"open\",\"path\":\"$clip\",\"frame\":1,\"id\":13}"
 for _ in $(seq 100); do [ "$(grep -c 'frame 1 on screen' "$work/host.err")" -gt "$said_before" ] && break; sleep 0.1; done  # §7 allowed: polling for the line
 check "player: opening again at the same frame says the frame is on screen again" "[ \"\$(grep -c 'frame 1 on screen' '$work/host.err')\" -gt $said_before ]"
-echo '{"cmd":"play","id":2}' >&3
+say '{"cmd":"play","id":2}'
 for _ in $(seq 150); do grep -q '"state":"ended"' "$work/host.out" && break; sleep 0.1; done  # §7 allowed: polling for the end
 check "player: the clip plays to its end in the window" "grep -q '\"state\":\"ended\"' '$work/host.out'"
-echo '{"cmd":"quit","id":3}' >&3
+say '{"cmd":"quit","id":3}'
 exec 3>&-
 status=0; wait "$pid" || status=$?
 check "player: quit ends MagPlay with 0" "[ $status -eq 0 ]"
-[ "$fails" -eq 0 ] || { echo "--- stdout"; cat "$work/host.out"; echo "--- stderr"; grep -v '^MESA' "$work/host.err"; }
+[ "$fails" -eq 0 ] || { echo "--- stdout"; cat "$work/host.out"; echo "--- stderr"; grep -v '^MESA' "$work/host.err" || true; }
 # The floating window's size is remembered (M4.4), and the next run opens at it.
 check "state: the file holds the size the window had" "grep -qx 'size: 480x270' '$state'"
 mkfifo "$work/again"
@@ -172,7 +179,60 @@ for _ in $(seq 100); do
   sleep 0.1  # §7 allowed: polling for the window to open
 done
 check "state: the next run opens at the remembered size ($inner)" "[ '$inner' = '480x270' ]"
-echo '{"cmd":"quit","id":1}' >&3
+say '{"cmd":"quit","id":1}'
+exec 3>&-
+wait "$pid" || true
+
+# Hidden (another workspace is shown, as when a desktop minimises the window): no frames are
+# asked for, and the window's thread must not spin on the meters' fall nor queue pictures for
+# the GPU that nothing draws. ALSA's null device plays the sound, so the meters move here too;
+# it takes sound faster than time passes, so the clip loops to keep playing.
+printf 'pcm.!default { type null }\nctl.!default { type null }\n' >"$work/asound.conf"
+mkfifo "$work/hidden"
+ALSA_CONFIG_PATH="$work/asound.conf" target/debug/magplay --debug <"$work/hidden" >"$work/hidden.out" 2>"$work/hidden.err" &
+pid=$!
+exec 3>"$work/hidden"
+# The window's thread is the process's first: its CPU time in ticks (100 a second), and the
+# process's memory in kilobytes.
+# A dead process rests and does not grow either: each check asks first whether it lives.
+lives() { kill -0 "$pid" 2>/dev/null; }
+window_ticks() { awk '{print $14 + $15}' "/proc/$pid/task/$pid/stat" 2>/dev/null || echo 0; }
+memory_kb() { awk '/^VmRSS:/{print $2}' "/proc/$pid/status" 2>/dev/null || echo 0; }
+say "{\"cmd\":\"open\",\"path\":\"$PWD/fixtures/out/25-g25.mp4\",\"id\":1}"
+say '{"cmd":"loop","on":true,"id":6}'
+say '{"cmd":"play","id":2}'
+for _ in $(seq 100); do [ "$(grep -c ' on screen$' "$work/hidden.err")" -ge 5 ] && break; sleep 0.1; done  # §7 allowed: polling for the clip to play
+swaymsg workspace hidden >/dev/null
+for _ in $(seq 100); do grep -q '"state":"paused"' "$work/hidden.out" && break; sleep 0.1; done  # §7 allowed: polling for the pause
+check "hidden: the playing clip pauses" "grep -q '\"state\":\"paused\"' '$work/hidden.out'"
+ticks=$(window_ticks)
+sleep 2  # §7 allowed: the time measured
+ticks=$(($(window_ticks) - ticks))
+check "hidden, paused: the window's thread rests ($ticks ticks of 200)" "lives && [ $ticks -lt 30 ]"
+# A host may play on all the same: for the two seconds until the next pause nothing piles up.
+say '{"cmd":"play","id":7}'
+for _ in $(seq 100); do grep -q '"event":"ok","id":7' "$work/hidden.out" && break; sleep 0.1; done  # §7 allowed: polling for the reply
+ticks=$(window_ticks) memory=$(memory_kb)
+sleep 1.5  # §7 allowed: the time measured
+ticks=$(($(window_ticks) - ticks)) memory=$(($(memory_kb) - memory))
+check "hidden, playing: the window's thread rests ($ticks ticks of 150)" "lives && [ $ticks -lt 25 ]"
+check "hidden, playing: memory does not grow with the frames ($memory kB in 1.5 s)" "lives && [ $memory -lt 10000 ]"
+# The two seconds count from the play, not from a frame gone to while paused before it.
+say '{"cmd":"pause","id":8}'
+say '{"cmd":"seek","frame":20,"id":9}'
+sleep 2.5  # §7 allowed: longer than the time a hidden window plays on
+say '{"cmd":"play","id":10}'
+for _ in $(seq 100); do grep -q '"event":"ok","id":10' "$work/hidden.out" && break; sleep 0.1; done  # §7 allowed: polling for the reply
+sleep 1  # §7 allowed: half the time a hidden window plays on
+last_state=$(grep '"event":"state"' "$work/hidden.out" | tail -1 || true)
+check "hidden, playing after a seek at rest: a second later it still plays" "[[ '$last_state' == *playing* ]]"
+say '{"cmd":"pause","id":3}'
+say '{"cmd":"seek","frame":77,"id":4}'
+for _ in $(seq 100); do grep -q '"event":"ok","id":4' "$work/hidden.out" && break; sleep 0.1; done  # §7 allowed: polling for the reply
+swaymsg workspace 1 >/dev/null
+for _ in $(seq 100); do last_shown=$(grep ' on screen$' "$work/hidden.err" | tail -1); [[ $last_shown == *"frame 77 on screen" ]] && break; sleep 0.1; done  # §7 allowed: polling for the frame on screen
+check "shown again: the frame gone to while hidden is on screen" "[[ '$last_shown' == *'frame 77 on screen' ]]"
+say '{"cmd":"quit","id":5}'
 exec 3>&-
 wait "$pid" || true
 

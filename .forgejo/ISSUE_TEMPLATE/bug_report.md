@@ -13,7 +13,7 @@ labels:
 
 ## Host
 
-<!-- machine where it happened, e.g. serval -->
+<!-- machine where it happened, e.g. the test server -->
 
 ## Steps to reproduce
 
@@ -27,5 +27,5 @@ labels:
 
 ## Evidence
 
-<!-- Link to the evidence in odofad/test-evidence, e.g. http://10.66.0.27:3000/odofad/test-evidence/src/branch/main/<repo>/... Do not attach screenshots or logs here. -->
+<!-- Link to the evidence in odofad/test-evidence, e.g. <the Forgejo server>/odofad/test-evidence/src/branch/main/<repo>/... Do not attach screenshots or logs here. -->
 

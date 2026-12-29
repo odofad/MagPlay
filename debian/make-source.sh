@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Makes the source package Launchpad builds from (build plan M5.1): vendors every crate
-# into vendor/ (offline, from the local crate cache), writes debian/copyright from them,
-# and runs dpkg-buildpackage for the source alone. The PPA upload is the owner's (M5.2).
+# Makes the source package on a computer without the package site's build tool (build plan
+# M5.1), the way that tool does: the upstream tarball holds the tree and every crate, in
+# vendor/ (offline, from the local crate cache), and debian/ comes beside it.
 #
 #   debian/make-source.sh            the source package, in the parent folder
 #   debian/make-source.sh --binary   and the .deb too (needs the build dependencies)
@@ -21,12 +21,18 @@ for crate in pathlib.Path("vendor").iterdir():
         continue
     data = json.loads(checksums.read_text())
     for name in list(data["files"]):
-        if name == "Cargo.toml.orig" or name.endswith((".dll", ".exe", ".lib", ".so", ".dylib")):
+        if name.endswith((".orig", ".dll", ".exe", ".lib", ".so", ".dylib")):
             (crate / name).unlink(missing_ok=True)
             del data["files"][name]
     checksums.write_text(json.dumps(data))
 PY
-python3 -I debian/make-copyright.py share/third-party.txt vendor > debian/copyright
+# Some crates carry files that only their owner may read.
+chmod -R a+rX vendor
+source=$(dpkg-parsechangelog -S Source)
+version=$(dpkg-parsechangelog -S Version)
+upstream=${version%-*}
+tar --exclude=./debian --exclude=./target --exclude=./fixtures/out --exclude-vcs \
+  --transform="s,^\.,$source-$upstream," -czf "../${source}_$upstream.orig.tar.gz" .
 if [ "${1:-}" = "--binary" ]; then
   dpkg-buildpackage -us -uc
 else

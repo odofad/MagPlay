@@ -119,6 +119,25 @@ pub fn block_on<F: Future>(future: F) -> F::Output {
     }
 }
 
+/// How MagPlay asks `wgpu` for the graphics of `display`: Vulkan or GL, and no driver
+/// debugging, in a debug build as in a release build. `wgpu` 31.0.1 would turn it on in a debug
+/// build, and its listener for EGL's messages reads a name that Mesa leaves out when EGL
+/// cannot start: MagPlay then crashed where there was no graphics card to use.
+///
+/// The environment has the last word: `WGPU_BACKEND=gl` (or `vulkan`) holds MagPlay to one
+/// backend, for measurements, and `WGPU_VALIDATION=1` turns the debugging on.
+#[must_use]
+pub fn instance_of(display: Box<dyn wgpu::wgt::WgpuHasDisplayHandle>) -> wgpu::InstanceDescriptor {
+    let mut descriptor = wgpu::InstanceDescriptor::new_with_display_handle(display);
+    descriptor.backends = wgpu::Backends::VULKAN | wgpu::Backends::GL;
+    descriptor.flags = without_driver_debugging(descriptor.flags);
+    descriptor.with_env()
+}
+
+fn without_driver_debugging(flags: wgpu::InstanceFlags) -> wgpu::InstanceFlags {
+    flags.difference(wgpu::InstanceFlags::VALIDATION | wgpu::InstanceFlags::DEBUG)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,5 +190,12 @@ mod tests {
         assert_eq!(drawing_of(wgpu::DeviceType::Other, "llvmpipe (LLVM 22.1.2, 256 bits)"), Drawing::Software);
         assert_eq!(drawing_of(wgpu::DeviceType::IntegratedGpu, "AMD Radeon 780M (RADV PHOENIX)"), Drawing::Gpu);
         assert_eq!(drawing_of(wgpu::DeviceType::Other, "Mesa Intel(R) HD Graphics 4000 (IVB GT2)"), Drawing::Gpu);
+    }
+
+    #[test]
+    fn a_debug_build_asks_for_no_driver_debugging_either() {
+        // wgpu's own choice follows the build; with it, EGL failing to start is a crash.
+        let flags = without_driver_debugging(wgpu::InstanceFlags::debugging());
+        assert!(!flags.intersects(wgpu::InstanceFlags::VALIDATION | wgpu::InstanceFlags::DEBUG), "{flags:?}");
     }
 }

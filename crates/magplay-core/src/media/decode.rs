@@ -352,11 +352,13 @@ pub enum Decoded {
 }
 
 /// Decodes `path`'s video from frame `from` on a thread named `decode`, sending at most `capacity` frames
-/// ahead. Dropping the receiver stops the thread.
+/// ahead. Dropping the receiver stops the thread. The file is opened on that thread too, so
+/// the caller never waits for it: a file or a decoder that cannot be opened is
+/// [`Decoded::Failed`], `unreadable`.
 ///
 /// # Errors
 ///
-/// `unreadable` if the decoder cannot be opened; the thread is not started then.
+/// `decode_failed` if the thread cannot be started.
 pub fn spawn(path: PathBuf, info: &MediaInfo, from: FrameNumber, capacity: usize) -> Result<Receiver<Decoded>, Error> {
     spawn_span(path, info, from, Span::From, capacity)
 }
@@ -373,11 +375,15 @@ pub fn spawn_span(
     span: Span,
     capacity: usize,
 ) -> Result<Receiver<Decoded>, Error> {
-    let decoder = VideoDecoder::open_span(&path, info, from, span)?;
+    let info = info.clone();
     let (sender, receiver) = mpsc::sync_channel(capacity);
     std::thread::Builder::new()
         .name("decode".into())
-        .spawn(move || run(decoder, &sender))
+        .spawn(move || match VideoDecoder::open_span(&path, &info, from, span) {
+            Ok(decoder) => run(decoder, &sender),
+            // The receiver may be gone by now: nobody is waiting for the news then.
+            Err(e) => drop(sender.send(Decoded::Failed(e))),
+        })
         .map_err(|e| Error::new(ErrorCode::DecodeFailed, format!("cannot start the decode thread: {e}")))?;
     Ok(receiver)
 }

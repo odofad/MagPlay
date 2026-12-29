@@ -49,7 +49,7 @@ crates/
       main.rs           # thin: parse arguments, set up the log, call run()
       protocol/         # JSON Lines reader and writer, the only stdout writer
       run/              # the loop: commands to the player, frames to the screen, sound
-debian/                 # the package; make-source.sh vendors the crates and writes copyright
+debian/                 # the package; make-source.sh vendors the crates, as the package site's tool does
 share/                  # magplay.1 and third-party.txt
 fixtures/
   make.sh               # makes the test clips (testing guidelines §5)

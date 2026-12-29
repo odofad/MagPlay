@@ -56,6 +56,7 @@ fn main() -> ExitCode {
             drop(ending);
         },
         |command| magplay_core::log_info!("a key gave {command:?}"),
+        || (),
     );
     match shown {
         Ok(()) => ExitCode::SUCCESS,

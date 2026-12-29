@@ -1,6 +1,6 @@
 # Prompt: spike S0 on the roaming stick
 
-For a Claude Code session on the roaming stick, in a clone of this repo. Written 19 December 2026. The roaming stick is a USB stick with Ubuntu Server 26.04 that is docked into different machines; it replaced dora and eagle as the pre-alpha machine (`PLAN.md` §11). It is docked first into an old ThinkPad.
+For a Claude Code session on the roaming stick, in a clone of this repo. Written 19 December 2026. The roaming stick is a USB stick with Ubuntu Server 26.04 that is docked into different machines; it replaced test machine A and test machine B as the pre-alpha machine (`PLAN.md` §11). It is docked first into an old ThinkPad.
 
 ## The task
 

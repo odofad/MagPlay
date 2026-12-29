@@ -184,3 +184,17 @@ fn a_decoder_opened_on_a_gop_through_n_gives_the_keyframe_at_or_before_n_through
         }
     }
 }
+
+#[test]
+fn the_file_is_opened_on_the_decode_thread_and_a_failure_comes_down_the_channel() {
+    // The player's loop starts decoding at every seek and at every group backwards: it must
+    // not wait for the file, and hears of a failure as it hears of any other.
+    let manifest = Manifest::load();
+    let info = probe(&manifest.path_of(manifest.clip("25-g25.mp4"))).expect("probes");
+    let decoded = spawn(PathBuf::from("/nowhere/gone.mp4"), &info, FrameNumber(40), 4).expect("started");
+    match decoded.recv_timeout(std::time::Duration::from_secs(10)).expect("a last word") {
+        Decoded::Failed(e) => assert_eq!(e.code(), ErrorCode::Unreadable),
+        other => panic!("expected a failure, got {other:?}"),
+    }
+    assert!(decoded.recv().is_err(), "nothing after it");
+}

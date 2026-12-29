@@ -1,0 +1,15 @@
+# One Magvault window, for the stick's check: a terminal on the left, MagPlay on the right,
+# nothing to arrange. sway runs it from a console, or inside another desktop as one window.
+# Magvault's package brings the real one; this file only answers whether the idea works.
+#
+#   LEFT='foot' sway -c docs/prompts/one-window.sway
+#
+# LEFT is what runs on the left; the whole thing ends when it does. There are no key
+# bindings on purpose: every key belongs to the programs.
+default_border none
+default_floating_border none
+focus_follows_mouse no
+# MagPlay takes the right, about three eighths of the width, and never the keyboard.
+no_focus [app_id="^magplay$"]
+for_window [app_id="^magplay$"] move right, resize set width 37 ppt
+exec sh -c '$LEFT; swaymsg exit'

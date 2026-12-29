@@ -1,6 +1,7 @@
 #!/usr/bin/make -f
-# MagPlay's package (build plan M5.1). Built offline from the vendored crates in vendor/
-# (debian/make-source.sh puts them there), with Ubuntu's Rust, as Launchpad builds.
+# MagPlay's package (build plan M5.1). Built offline, with Ubuntu's Rust, from the crates in
+# vendor/ of the source package: the package site's build tool puts them there, and
+# debian/make-source.sh does the same without it.
 
 export CARGO_HOME = $(CURDIR)/debian/cargo-home
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
@@ -14,12 +15,19 @@ override_dh_auto_configure:
 
 override_dh_auto_build:
 	cargo build --release --locked --offline --frozen -p magplay
+	python3 -I debian/make-copyright.py share/third-party.txt vendor > debian/copyright
 
 override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	cargo test --release --locked --offline --frozen -p magplay-core --lib -- time:: command:: error:: log::
+endif
 
 override_dh_auto_install:
 	install -D -m 0755 target/release/magplay $(CURDIR)/debian/magplay/usr/bin/magplay
 
 override_dh_auto_clean:
-	rm -rf target $(CARGO_HOME)
+	rm -rf target $(CARGO_HOME) debian/copyright
+
+# dh_clean deletes *.orig files, and cargo checks every file of a crate.
+override_dh_clean:
+	dh_clean -Xvendor

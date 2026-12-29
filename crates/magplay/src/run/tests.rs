@@ -306,7 +306,7 @@ fn no_device_is_said_once_after_hello_and_magplay_plays_silent() {
 }
 
 #[test]
-fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
+fn play_and_toggle_start_sound_from_the_frame_due_and_pausing_stops_it() {
     use magplay_core::sound::engine::SoundEngine;
     use magplay_core::sound::NullAudioSink;
     let (producer, consumer) = SoundEngine::ring_for(48_000);
@@ -338,14 +338,24 @@ fn play_starts_sound_from_the_frame_due_and_pause_stops_it() {
     assert!(sink.available() > 0, "the sound thread fills the ring once play starts");
     let playhead = state.sound.as_ref().and_then(SoundEngine::playhead).expect("sound plays");
     assert!((playhead.as_secs_f64() - 2.0).abs() < 1e-6, "from frame 50 at 25 fps: {playhead:?}");
-    let (events, _) = state.input(Input::Line(br#"{"cmd":"pause"}"#.to_vec()));
-    state.follow(&events);
-    let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let playing = |state: &Loop<'_>| state.sound.as_ref().and_then(SoundEngine::playhead).is_some();
-    while playing(&state) && std::time::Instant::now() < deadline {
-        std::thread::yield_now();
+    // By the host's lines, then by the key, which sends `toggle` both times.
+    let line = |text: &str| Input::Line(text.as_bytes().to_vec());
+    let inputs = [
+        (line(r#"{"cmd":"pause"}"#), false),
+        (line(r#"{"cmd":"play"}"#), true),
+        (Input::Own(Command::Toggle), false),
+        (Input::Own(Command::Toggle), true),
+    ];
+    for (nth, (input, want)) in inputs.into_iter().enumerate() {
+        let (events, _) = state.input(input);
+        state.follow(&events);
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        while playing(&state) != want && std::time::Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert_eq!(playing(&state), want, "sound plays or not after input {nth}");
     }
-    assert!(!playing(&state), "paused: no sound plays");
 }
 
 #[test]
@@ -390,4 +400,30 @@ fn above_1x_sound_stops_and_the_window_hears_the_rate() {
     wait_until(&state, true);
     let told: Vec<String> = screen.0.lock().expect("lock").iter().filter(|n| n.starts_with("rate ")).cloned().collect();
     assert_eq!(told, ["rate Forward1", "rate Forward4", "rate Forward1"]);
+}
+
+#[test]
+fn a_playing_clip_pauses_when_the_window_is_not_seen_and_a_resting_one_says_nothing() {
+    let manifest = magplay_core::fixture::Manifest::load();
+    let path = manifest.path_of(manifest.clip("25-g1.mp4"));
+    let open = format!(r#"{{"cmd":"open","path":{},"frame":3}}"#, serde_json::to_string(&path).expect("path"));
+    let screen = Noted::default();
+    let mut state = Loop {
+        player: Player::new(Box::new(magplay_core::clock::ManualClock::new())),
+        feed: None,
+        screen: &screen,
+        muted: Muted::Off,
+        sound: None,
+        choice: SoundChoice::default(),
+        rate: Rate::Pause,
+        overlay: (Overlay::Shown, None),
+        fresh: Fresh::Yes,
+    };
+    assert_eq!(state.input(Input::Unseen), (vec![], None), "no clip");
+    state.input(Input::Line(open.into_bytes()));
+    assert_eq!(state.input(Input::Unseen), (vec![], None), "paused");
+    state.input(Input::Line(br#"{"cmd":"play"}"#.to_vec()));
+    let (events, ended) = state.input(Input::Unseen);
+    assert_eq!(ended, None);
+    assert!(matches!(events[..], [Event::State { state: PlayState::Paused }, Event::Position(_)]), "{events:?}");
 }

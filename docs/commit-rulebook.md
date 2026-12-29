@@ -50,7 +50,8 @@ Examples:
 
 - Media files of any kind, including test clips. Fixtures are made by script (`fixtures/make.sh`) into `fixtures/out/`, which git ignores.
 - Generated files that are already ignored (`target/`, `fixtures/out/`, vendored crates).
-- Secrets, keys, tokens, or paths that identify a real machine beyond the documented test hosts.
+- Secrets, keys or tokens.
+- Anything that identifies a person or a machine: people's names, machine names, addresses, a real clip's or production's name. Say the role ("the owner", "the test server", "test machine A") or use a made-up example. A test report names the hardware (processor, graphics card, driver), because the numbers depend on it.
 - A drive-by reformat of unrelated files.
 - Comments that record history or test dates (coding rulebook §6).
 - Test reports, screenshots, captures and logs: they go to `odofad/test-evidence`.

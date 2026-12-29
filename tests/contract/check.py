@@ -81,12 +81,22 @@ def drive(process: subprocess.Popen, lines: list, fixtures: str) -> list:
         if wanted is not None:
             out.append(f"WAITED {WAIT_S} S FOR {wanted}: NOT SEEN")
 
+    # MagPlay plays on the real clock, so the lines between two waits go in one write: on a
+    # busy machine no time is lost between them on this side.
+    together = []
+
+    def send():
+        process.stdin.write("".join(together).encode())
+        process.stdin.flush()
+        together.clear()
+
     for line in lines:
         if line.startswith("# wait:"):
+            send()
             read_until(line[len("# wait:"):].strip(), time.monotonic() + WAIT_S)
-            continue
-        process.stdin.write((line.replace("@FIXTURES@", fixtures) + "\n").encode())
-        process.stdin.flush()
+        else:
+            together.append(line.replace("@FIXTURES@", fixtures) + "\n")
+    send()
     process.stdin.close()
     read_until(None, time.monotonic() + TIMEOUT_S)
     return out

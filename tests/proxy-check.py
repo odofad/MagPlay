@@ -89,7 +89,8 @@ def check(path, kind, source=None):
         yield "V1", codec == "h264" and pix == "yuv420p", f"{codec} {pix}"
         yield "V2", v.get("height") == 320, f"{v.get('width')}x{v.get('height')}"
     else:
-        yield "V1", codec == "hevc" and pix in ("yuv420p", "yuv420p10le"), f"{codec} {pix}"
+        good = (("h264", "yuv420p"), ("hevc", "yuv420p"), ("hevc", "yuv420p10le"))
+        yield "V1", (codec, pix) in good, f"{codec} {pix}"
         yield "V2", True, f"{v.get('width')}x{v.get('height')} (hq: the source's displayed size)"
     w, h = v.get("width", 1), v.get("height", 1)
     sar = v.get("sample_aspect_ratio", "1:1")

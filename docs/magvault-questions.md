@@ -37,9 +37,9 @@ Will Magvault only send `open` once a fetched proxy is fully in the local cache?
 ## B. Where MagPlay runs, and its window
 
 **Q4. Which machines will log with MagPlay, and how do loggers reach them?**
-Is the Logging screen always run on a machine with a desktop in front of the logger (not over SSH)? Which GPUs do those machines have? Is dora like them?
+Is the Logging screen always run on a machine with a desktop in front of the logger (not over SSH)? Which GPUs do those machines have? Is test machine A like them?
 *Why:* MagPlay needs a desktop session and a GPU (Vulkan, or GL as the fallback). Over SSH with no display it can only report `no_gpu`.
-*Default:* local desktop sessions on Ubuntu 26.04; dora stands in for them.
+*Default:* local desktop sessions on Ubuntu 26.04; test machine A stands in for them.
 *Blocks:* the hardware tests from M1.
 
 **Q5. Where should the player window be, next to the terminal?**
@@ -55,7 +55,7 @@ On Wayland a program cannot make itself always-on-top; the logger can, from the 
 *Blocks:* M4.3.
 
 **Q7. Would you rather MagPlay ran through XWayland, to get position and on-top back?**
-The cost: XWayland windows can look soft on scaled (HiDPI) screens, and it is the older path. The spike (S0.4) will show what works on dora before anything is decided.
+The cost: XWayland windows can look soft on scaled (HiDPI) screens, and it is the older path. The spike (S0.4) will show what works on test machine A before anything is decided.
 *Why:* it trades picture quality for window control.
 *Default:* native Wayland, as Q5.
 *Blocks:* M4.3.
@@ -116,7 +116,7 @@ MagPlay writes its log to standard error and to its own daily files (same line f
 *Default:* both; Magvault decides whether to copy.
 *Blocks:* nothing.
 
-**Q18. Can you give us a few real proxies for testing on dora?**
+**Q18. Can you give us a few real proxies for testing on test machine A?**
 Two or three 320p proxies and one HQ proxy, from material that may be shown in test reports (no real people's names in the titles). They stay out of git.
 *Blocks:* the M1 hardware test.
 

@@ -1,4 +1,4 @@
-magplay (0.0.0) resolute; urgency=medium
+magplay (0.1.0~alpha1-1) resolute; urgency=medium
 
   * First package (build plan M5.1): the player as of milestone M4, built
     offline from vendored crates with Ubuntu 26.04's Rust.

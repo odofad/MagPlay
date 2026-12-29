@@ -121,6 +121,12 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
             window.close();
         }
     };
+    let unseen = own.clone();
+    let on_unseen = move || {
+        if unseen.send(protocol::Input::Unseen).is_err() {
+            magplay_core::log_debug!("the window went unseen after the player had ended");
+        }
+    };
     let on_key = move |pressed| {
         let input = match pressed {
             Pressed::Command(command) => protocol::Input::Own(command),
@@ -133,7 +139,7 @@ fn with_window(lines: Receiver<protocol::Input>, own: Sender<protocol::Input>) -
     // A panic in the window's loop (a drawing fault) is exit 1 like any other, said by the
     // panic hook; nothing of MagPlay's is used after it.
     let started = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        magplay_view::window::run(magplay_view::state::default_path(), on_ready, on_key)
+        magplay_view::window::run(magplay_view::state::default_path(), on_ready, on_key, on_unseen)
     }));
     match started {
         Err(_) => ExitCode::from(1),
